@@ -1,0 +1,47 @@
+\section{Open Challenges and Research Directions}
+\label{sec:challenges}
+
+We derive five challenges, each tied to layers of the taxonomy and to evidence from the preceding sections. Table~\ref{tab:challenges} summarises them.
+
+\begin{table*}[t]
+\caption{Research Challenges, the Layers They Concern and First Steps}
+\label{tab:challenges}
+\centering
+\footnotesize
+\begin{tabular}{L{3.4cm}L{1.3cm}L{5.6cm}L{5.6cm}}
+\toprule
+\textbf{Challenge} & \textbf{Layers} & \textbf{Evidence of the gap} & \textbf{First steps} \\
+\midrule
+C1 Decision-aware representation and prediction & L1, L2, L5 & One SSL-for-slicing study in 559 screened records; point forecasts dominate; forecasts help rules but not learners & SSL on slice telemetry evaluated as controller state; quantile and cost-aware forecasts; report the oracle-gap fraction \\
+C2 Verifiable twins & L3 & 18\% of full-text studies give the twin a role; fidelity rarely checked against an independent reference & Fidelity tables against packet-level or testbed references; gates with false-approval budgets per slice \\
+C3 Learners that earn their place & L4 & 16\% have an optimisation or oracle comparator, 2 an MPC-style one; tuned rules rival learners & Baseline ladder with tuned rules, forecast-MPC and bounds; regime analysis; constrained MARL with tail constraints \\
+C4 Open closed-loop data and benchmarks & Cross-cutting & 68\% own simulators; 7\% real cellular traffic; 64\% no statistics; 14\% release code & Unified dataset; fixed Milan/NetMob protocol; benchmark harness with twin and baselines \\
+C5 Deployable, trustworthy loops & L3--L5 & Few studies state O-RAN placement or measure latency; attacks on RL slicing demonstrated & rApp/xApp placement with measured latency; lifecycle per TS 28.105; secured, explainable twins \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\subsection*{C1. Decision-Aware Representation and Prediction (L1, L2, L5)}
+
+Representation learning and forecasting in the slicing literature are optimised for their own losses, not for the decision they serve. SSL has been studied for traffic classification and intrusion detection, but in 559 screened slicing records only one study learns a self-supervised representation for a slicing decision (Section~\ref{sec:method-map}), and the companion study found no gain from pretraining. Forecasts are mostly point estimates trained on squared error, although slice SLAs penalise under-provisioning far more than over-provisioning; and the evidence that forecasts help learned controllers is mixed, with both FAROS and the companion study finding that forecast-aware learners do not beat a rule or a tuned MPC \cite{eftekhari2026faros,companion2026}. Promising directions are SSL on cell- and slice-level telemetry, evaluated by the value of the representation as controller state; quantile, distributional or conformal forecasts from which a controller chooses its own risk level per slice \cite{koenker1978,salinas2020deepar,angelopoulos2021conformal}; forecasters trained on the decision's cost, as decision-focused learning proposes \cite{elmachtoub2022spo,mandi2024dfl}; and coupling patterns P3 and P5, which use predictions in critics, models and training rather than only as inputs. Every forecasting study for slicing should report the fraction of the oracle gap that its forecast recovers for the intended controller.
+
+\subsection*{C2. Verifiable Twins (L3)}
+
+Standards ask twins to verify changes before deployment \cite{itu3090,tgpp28915,tgpp28561}, but in the audited literature twins are mostly sandboxes and KPI predictors whose fidelity is assumed. A twin used as a gate should report its decision errors and their cost; a twin used as a sandbox should report how a policy trained in it performs on a reference it was not built from. OpenTwin's conformal fidelity gate and drift detector \cite{zhang2026opentwin}, fidelity-aware fallback \cite{almohammedi2026twin} and DT-LNS's predictive uncertainty \cite{li2024dtlns} are the right building blocks; what is missing is their application to slice-level KPIs with per-slice false-approval budgets, temporal graph twins that predict both load evolution and its KPI consequences, and measured synchronisation intervals. The O-RAN DT-RAN use cases do not yet include slice-allocation validation \cite{orangrgdt}, and Y.3091 capability levels \cite{itu3091} have not been reported for any slicing twin; both are natural targets for contributions to standards.
+
+\subsection*{C3. Learners That Earn Their Place (L4)}
+
+The case for MARL in slicing rests on comparisons that rarely include the strongest non-learned alternatives. Calibrated rules matched or beat learners in several of the most careful recent studies \cite{eftekhari2026faros,rosales2025,zhang2026rlscale,doherty2025rmsa}, and in the companion study the PPO-family learners exceed a tuned rule and an MPC by about one hundredth of the reward, below a perfect-information bound. The question for the field is therefore not ``does MARL beat a static split?'' but ``in which regimes---bursts, strong interference coupling, distribution shift, network growth---does MARL close more of the gap to the optimisation bound than a tuned rule or a forecast-informed MPC, and at what tuning and training cost?''. Answering it requires the baseline ladder of Section~\ref{sec:data}, equal tuning budgets, per-regime analysis, constrained MARL with per-slice tail constraints \cite{zangooei2024cmars,gu2023macpo}, size-independent critics evaluated at city scale \cite{yang2018}, and policies that remain valid when the traffic mix changes.
+
+\subsection*{C4. Open Closed-Loop Data and Benchmarks (Cross-Cutting)}
+
+Two thirds of the audited studies generate their own data, fewer than one in ten use real cellular traffic, almost two thirds report no variability over runs and one in seven releases code (Section~\ref{sec:audit}). Progress requires (i) a public dataset that joins real per-slice demand, topology, logged actions and outcomes, along the specification of Section~\ref{sec:data}---per-service city data such as NetMob23 \cite{martinezdurive2023netmob} and operator-released KPI series are starting points; (ii) a fixed protocol for Milan and NetMob23 forecasting, with regular and holiday windows, full-area and crop evaluation, and a baseline ladder; (iii) a benchmark harness that couples a calibrated twin with standard baselines (tuned rules, MPC, IPPO/MAPPO) so that new controllers are evaluated against the same opponents; and (iv) reporting standards that journals can check, such as the checklist of Table~\ref{tab:checklist}.
+
+\subsection*{C5. Deployable and Trustworthy Loops (L3--L5)}
+
+A slicing loop that works in simulation must still be placed, operated and defended. Few studies state whether their controller is an rApp, an xApp or a dApp, and fewer measure decision latency on a RIC; LLM coordinators are confined to the non-real-time loop by their latency \cite{wang2026coslice}. Lifecycle management---retraining after a traffic-mix change, monitoring, rollback---is specified for AI/ML models in TS~28.105 \cite{tgpp28105} but not evaluated in slicing studies. Attacks on RL-based slicing are demonstrated \cite{shi2021attack,wang2023robustslicing,tashman2026adversarial}, the twin is a high-value target \cite{alcaraz2022dtsec}, and xApp conflicts, including hallucinated LLM proposals, need arbiters with guarantees \cite{xia2026xtruce}. Explanations exist \cite{jabbari2026sia,rezazadeh2023explanatio} but have not been shown to change operator decisions. Real-stack platforms \cite{cheng2024oranslice,polese2024colosseumdt,liu2025willm} are where these questions can be answered, at small scale first.
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+This survey has reviewed digital-twin-assisted network slicing for 6G through the predict--allocate--verify loop, with self-supervised learning, temporal graph neural networks and multi-agent reinforcement learning as its learning components. Each component is well developed on its own, and the standards for slices, control loops and network twins already describe a verify-before-deploy loop. The weaknesses lie at the interfaces and in the evidence. A systematic search of 14{,}779 records found the components combined in very few primary studies, and a coded audit of 91 studies found that most generate their own data, report no variability over runs, release no code and compare learned controllers with static or untuned baselines rather than with tuned rules, optimisers or bounds. A companion city-scale case study on real traffic showed what changes when those practices are applied: the gain of learned controllers shrinks to a small but robust margin over a tuned rule and an MPC, the value of a forecast depends on the controller that uses it, and a twin gate is judged by its decision errors. The five challenges we derive---decision-aware prediction, verifiable twins, learners that earn their place, open closed-loop data and benchmarks, and deployable trustworthy loops---define what is needed to turn the AI-native slicing loop from a set of promising components into a verified system.

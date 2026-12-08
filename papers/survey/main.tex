@@ -1,0 +1,66 @@
+% Survey paper -- FYP A09
+\documentclass[journal,twoside,web]{ieeecolor}
+\usepackage{generic}
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{url}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,fit,calc}
+\usepackage[hidelinks]{hyperref}
+\usepackage[caption=false,font=normalsize,labelfont=sf,textfont=sf]{subfig}
+
+\newcommand{\yes}{$\bullet$}
+\newcommand{\pt}{$\circ$}
+\newcommand{\no}{--}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+
+% Numbers of the companion case study, generated from reports/unified/*.json by src/unified/paper_numbers.py
+\input{generated/numbers.tex}
+
+
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
+    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+\markboth{\journalname, VOL. XX, NO. XX, XXXX 2027}
+{Sabapathy \MakeLowercase{\textit{et al.}}: Digital Twin-Assisted Network Slicing for 6G Using SSL, TGNN and MARL: A Survey}
+
+\begin{document}
+
+\title{Digital Twin-Assisted Network Slicing for 6G Using Self-Supervised Learning, Temporal Graph Neural Networks and Multi-Agent Reinforcement Learning: A Survey}
+
+\author{Sundaresan Sabapathy\href{https://orcid.org/0000-0002-6378-9913}{\includegraphics[width=4mm,scale=0.3]{id.png}}~\IEEEmembership{Senior Member,~IEEE}, Keerthivasan S V, Krish S, Sriranjana C, Thrishala S N
+\thanks{S. Sabapathy, K. S V, K. S, S. C and T. S N are with the Department of Artificial Intelligence, Amrita School of Artificial Intelligence, Coimbatore-641112, Amrita Vishwa Vidyapeetham, India (Corresponding author e-mail: s\_sundaresan@cb.amrita.edu).}}
+
+\maketitle
+
+\begin{abstract}
+AI-native 6G networks are expected to manage network slices proactively: learn representations of network state from unlabelled telemetry, predict per-slice demand over the cell topology, allocate resources with many cooperating agents, and verify each decision in a network digital twin before it reaches the live network. This article is a survey of that loop. Self-supervised learning (SSL), temporal graph neural networks (TGNNs), multi-agent reinforcement learning (MARL) and network digital twins each have dedicated surveys, but the interfaces between them, which decide whether the loop works, do not. We propose a five-layer taxonomy (represent, predict, twin, allocate, couple), summarise the 3GPP, GSMA, O-RAN, ITU-T, IRTF, ETSI and ITU-R documents that define slices, control loops and twins, and give tutorials on the three learning families. A systematic search of arXiv and Crossref-indexed IEEE, ACM and other records (14{,}779 retrieved, 583 screened) shows that the components are rarely combined, and a coded audit of 91 primary studies shows how the evidence is produced: of 74 studies coded from full text, 68\% generate their own data, 7\% use real cellular traffic, 64\% report no variability over runs, 14\% release code and 16\% compare against an optimisation or oracle reference. We review SSL and traffic foundation models, temporal GNN forecasters and graph twins, and MARL with its safety mechanisms; analyse five coupling patterns between forecast, twin and controller; map datasets and testbeds onto the loop; and propose an evaluation practice, a reproducibility checklist and a unified dataset specification. A city-scale case study on real traffic illustrates the practice, and five research challenges conclude the survey.
+\end{abstract}
+
+\begin{IEEEkeywords}
+6G, network slicing, digital twin, self-supervised learning, foundation models, temporal graph neural networks, traffic forecasting, multi-agent reinforcement learning, O-RAN, survey, reproducibility.
+\end{IEEEkeywords}
+
+\input{sections/intro}
+\input{sections/method}
+\input{sections/background}
+\input{sections/tutorial}
+\input{sections/ssl}
+\input{sections/tgnn}
+\input{sections/marl}
+\input{sections/twin}
+\input{sections/audit}
+\input{sections/data}
+\input{sections/trust}
+\input{sections/case}
+\input{sections/challenges}
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}

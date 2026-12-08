@@ -29,6 +29,7 @@ import argparse
 import datetime as dt
 import json
 import math
+import os
 import sys
 import time
 import zlib
@@ -47,7 +48,8 @@ from unified.env import (CALIBRATION, SLICES, ModelConfig, UnifiedSlicingEnv,  #
                          equal_split, headroom, proportional)
 
 MILAN = r"E:\FYP DATA\6G\data\raw\milan_telecom_italia_full\data"
-BASE = Path(r"E:\FYP DATA\6G\data\processed\unified_twin")
+# FYP_TWIN_BASE overrides where the processed twin files live (e.g. a local copy while the project drive is offline)
+BASE = Path(os.environ.get("FYP_TWIN_BASE", r"E:\FYP DATA\6G\data\processed\unified_twin"))
 COMMIT_ROOT = Path(__file__).resolve().parents[2] / "reports" / "unified_twin"
 START = dt.date(2013, 11, 1)
 REAL_DAYS, PER_DAY = 62, 144

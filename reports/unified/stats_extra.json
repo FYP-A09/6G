@@ -1,0 +1,144 @@
+{
+  "bootstrap_resamples": 10000,
+  "week": {
+    "maddpg_shared": {
+      "n": 10,
+      "reward_iqm": 0.90005,
+      "reward_iqm_ci": [
+        0.89523,
+        0.90153
+      ],
+      "gain_mean": -0.00097,
+      "gain_mean_ci_boot": [
+        -0.00626,
+        0.00238
+      ],
+      "gain_iqm": 0.0011,
+      "gain_iqm_ci": [
+        -0.00373,
+        0.00257
+      ],
+      "cohens_dz": -0.12,
+      "prob_improvement": 0.8,
+      "wilcoxon_p": 0.1376953125,
+      "wilcoxon_p_holm": 0.1377
+    },
+    "ippo": {
+      "n": 10,
+      "reward_iqm": 0.90778,
+      "reward_iqm_ci": [
+        0.90748,
+        0.90802
+      ],
+      "gain_mean": 0.00872,
+      "gain_mean_ci_boot": [
+        0.00846,
+        0.00895
+      ],
+      "gain_iqm": 0.00878,
+      "gain_iqm_ci": [
+        0.00848,
+        0.00902
+      ],
+      "cohens_dz": 20.84,
+      "prob_improvement": 1.0,
+      "wilcoxon_p": 0.0009765625,
+      "wilcoxon_p_holm": 0.00586
+    },
+    "mappo": {
+      "n": 10,
+      "reward_iqm": 0.90807,
+      "reward_iqm_ci": [
+        0.90777,
+        0.90823
+      ],
+      "gain_mean": 0.00898,
+      "gain_mean_ci_boot": [
+        0.0087,
+        0.00919
+      ],
+      "gain_iqm": 0.00907,
+      "gain_iqm_ci": [
+        0.00878,
+        0.00923
+      ],
+      "cohens_dz": 21.06,
+      "prob_improvement": 1.0,
+      "wilcoxon_p": 0.0009765625,
+      "wilcoxon_p_holm": 0.00586
+    }
+  },
+  "holiday": {
+    "maddpg_shared": {
+      "n": 10,
+      "reward_iqm": 0.97722,
+      "reward_iqm_ci": [
+        0.97405,
+        0.97967
+      ],
+      "gain_mean": 0.00915,
+      "gain_mean_ci_boot": [
+        0.00669,
+        0.01149
+      ],
+      "gain_iqm": 0.0097,
+      "gain_iqm_ci": [
+        0.00655,
+        0.01223
+      ],
+      "cohens_dz": 2.23,
+      "prob_improvement": 1.0,
+      "wilcoxon_p": 0.0009765625,
+      "wilcoxon_p_holm": 0.00586
+    },
+    "ippo": {
+      "n": 10,
+      "reward_iqm": 0.98215,
+      "reward_iqm_ci": [
+        0.9815,
+        0.98263
+      ],
+      "gain_mean": 0.01454,
+      "gain_mean_ci_boot": [
+        0.01408,
+        0.01498
+      ],
+      "gain_iqm": 0.01463,
+      "gain_iqm_ci": [
+        0.01397,
+        0.0151
+      ],
+      "cohens_dz": 18.87,
+      "prob_improvement": 1.0,
+      "wilcoxon_p": 0.0009765625,
+      "wilcoxon_p_holm": 0.00586
+    },
+    "mappo": {
+      "n": 10,
+      "reward_iqm": 0.98228,
+      "reward_iqm_ci": [
+        0.98202,
+        0.98262
+      ],
+      "gain_mean": 0.01482,
+      "gain_mean_ci_boot": [
+        0.01461,
+        0.01505
+      ],
+      "gain_iqm": 0.01478,
+      "gain_iqm_ci": [
+        0.01452,
+        0.01508
+      ],
+      "cohens_dz": 39.05,
+      "prob_improvement": 1.0,
+      "wilcoxon_p": 0.0009765625,
+      "wilcoxon_p_holm": 0.00586
+    }
+  },
+  "inference_ms_cpu_single_thread": {
+    "25": 0.178,
+    "10000": 27.808,
+    "actor_parameters": 19332
+  }
+}

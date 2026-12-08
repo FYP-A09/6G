@@ -1,0 +1,96 @@
+\section{L3 and L5: The Twin in the Loop and the Coupling of Stages}
+\label{sec:twin}
+
+The twin and coupling layers are where the components of the previous three sections meet. This section classifies what twins do in slicing studies, how their fidelity is established, and the patterns by which forecasts and twins are coupled to controllers.
+
+\subsection{Roles of the Twin}
+
+Table~\ref{tab:twins} classifies twin designs for slicing by role and fidelity. Four roles recur, and 19 of the 91 audited studies give the twin one of them (Section~\ref{sec:audit}).
+
+\emph{Training sandbox.} The twin replaces the live network as the environment in which an agent explores. A neural-network twin built from historical data and calibrated with environment data lets a DDQN agent learn slice resource management offline \cite{zhang2023dtdrl}; a neural twin with a queueing-specific output layer accelerates DRL admission control and improves resource utilisation by over 40\% against a directly trained dueling DQN \cite{tao2025dtadmission}; a DDPG agent allocates bandwidth to eMBB slices in non-terrestrial networks inside a synchronised twin \cite{ali2025}; and distributed MADDPG agents allocate resources inside a twin of industrial slices \cite{tang2023dtslicing}. Atlas calibrates its learned simulator by Bayesian optimisation before training in it, which is the sandbox role with an explicit sim-to-real step \cite{liu2022atlas}.
+
+\emph{What-if verifier and gate.} The twin predicts the effect of a configuration before it is applied. GNN twins predict end-to-end slice latency \cite{wang2022gnndt}, per-slice QoS \cite{abdelbasset2023} and service KPIs under virtualisation \cite{attentionvirt2025}. As a \emph{gate}, the twin accepts or rejects individual actions: DT-LNS pre-verifies the SLA-violation risk of candidate actions with a twin that reports predictive uncertainty \cite{li2024dtlns}; LLM negotiating agents consult a twin that predicts latency distributions and tail risk before proposing \cite{chergui2025llm,chergui2026mitigating}; and outside slicing, OpenTwin gates energy-saving xApp actions with conformal guarantees \cite{zhang2026opentwin}. This is the verify-before-deploy role of ITU-T Y.3090 \cite{itu3090} and the policy-verification use case of 3GPP TR~28.915 \cite{tgpp28915}.
+
+\emph{Forecast generator.} The twin produces the future states on which decisions are based: per-slice twins with sequential models in a twin-as-a-service architecture \cite{dtaas2025}, a twin with Bi-LSTM forecasting for provisioning \cite{sengendo2025}, an adaptive twin with spatio-temporal forecasting feeding federated MARL \cite{ayepah2024}, and a self-optimising NDT that predicts voice and SMS traffic \cite{selfopt2026}.
+
+\emph{Architecture and platform.} Native NDT architectures define the lifecycle (design, runtime) and the data-collection layer that keeps a twin synchronised \cite{nativendt2025}; twin-driven end-to-end slicing has been proposed at the architectural level \cite{dte2e2023}; AI-native twin frameworks combine prediction, abstraction and decision models \cite{wu2024ainativendt}; and Colosseum provides an O-RAN twin with hardware in the loop and real protocol stacks \cite{polese2024colosseumdt,bonati2021colosseum}.
+
+\begin{table*}[t]
+\caption{Digital Twin Designs for Slicing: Role, Fidelity and Validation}
+\label{tab:twins}
+\centering
+\footnotesize
+\begin{tabular}{L{3.8cm}L{2.3cm}L{3.1cm}L{3.2cm}L{3.8cm}}
+\toprule
+\textbf{Work} & \textbf{Role} & \textbf{Fidelity} & \textbf{Data (as stated)} & \textbf{What is validated} \\
+\midrule
+Native NDT architecture \cite{nativendt2025} & Architecture, what-if & Gray-box (protocol + learned) & Operator-inspired scenario & Prediction error in a signalling scenario \\
+GNN twin for slicing \cite{wang2022gnndt} & What-if verifier & GNN surrogate & Several topologies & Latency prediction on unseen topologies \\
+FED-DT \cite{abdelbasset2023} & What-if verifier & Federated graph model & Proof-of-concept simulation & QoS estimation \\
+Virtualisation-aware NDT \cite{attentionvirt2025} & What-if verifier & Attention GNN surrogate & Simulation & KPI error against state-of-the-art models \\
+DT-LNS \cite{li2024dtlns} & Gate & DNN with uncertainty & Not stated in abstract & SLA risk of candidate actions \\
+DT-enhanced DRL \cite{zhang2023dtdrl} & Training sandbox & Learned dynamics, calibrated & Simulation & Learning efficiency vs DRL \\
+DT-accelerated admission \cite{tao2025dtadmission} & Training sandbox & Neural queueing model & Simulation (Poisson requests) & Utilisation vs dueling DQN \\
+DT-assisted MADDPG \cite{tang2023dtslicing} & Training sandbox & Not stated & Simulation & Convergence and equilibrium rate \\
+AI-driven DT with NTNs \cite{ali2025} & Training sandbox & Custom simulator & Synthetic & Latency vs static allocation \\
+Atlas \cite{liu2022atlas} & Calibrated sandbox & Learned simulator, BO-calibrated & OAI prototype & Regret vs state of the art \\
+DTaaS \cite{dtaas2025} & Forecast generator & Sequence models per slice & SimPy simulation & SLA compliance, over-provisioning \\
+Sengendo \& Granelli \cite{sengendo2025} & Forecast generator & Bi-LSTM & Operator KPI dataset & Efficiency vs static rules \\
+Adaptive DT + FL \cite{ayepah2024} & Forecast generator & Spatio-temporal forecaster & Simulation & Allocation with federated MARL \\
+OpenTwin \cite{zhang2026opentwin} & Gate (energy saving) & Calibrated simulator, conformal & Simulation and testbeds & False approvals vs budget \\
+Companion study \cite{companion2026} & Gate + environment & Surrogate QoS model, Simu5G check & Milan traffic & False approvals and rejections \\
+\bottomrule
+\end{tabular}
+\\[2pt]
+\footnotesize Roles and fidelity as described by the authors; ``not stated'' = not given in the abstract for studies without open full text.
+\end{table*}
+
+\subsection{Fidelity and Synchronisation}
+
+The value of a twin depends on how faithfully it predicts the outcomes of decisions it has not seen. Learned surrogates in the RouteNet line are trained on packet-level simulation and validated on held-out topologies and traffic \cite{rusek2020routenet,ferriol2023routenetfermi}. Most slicing twins, however, are evaluated inside the same model that generates their data, so their fidelity to a real network is unknown. A twin used as a sandbox transfers its errors to the policy (the sim-to-real gap); a twin used as a gate rejects good actions and approves bad ones in proportion to its error. Three recent designs make fidelity explicit. OpenTwin learns the simulator configuration that reproduces streamed measurements, certifies the twin by re-simulation, calibrates it online with a drift detector, and bounds the error rate of each trust decision by an operator budget \cite{zhang2026opentwin}. A twin-fidelity-aware arbiter monitors the error between predicted and observed utility and stops trusting the twin when the error exceeds a threshold \cite{almohammedi2026twin}. MORPH fuses measured and simulated throughput to reduce the fidelity gap during training \cite{dorcheh2026morph}. ITU-T Y.3091 lists interactive mapping and trustworthiness among the capability dimensions of a twin \cite{itu3091}, but no slicing study reports a capability level. The survey of simulators as precursors of twins \cite{manalastas2024simdt} and ray-traced radio twins \cite{hoydis2023sionna} cover the physical-layer side of fidelity.
+
+Synchronisation---how often the twin's state is updated from the network, with which data and at what cost---is discussed architecturally \cite{nativendt2025,lin2023dtn} but rarely measured, and no audited slicing study reports a synchronisation interval together with its effect on decisions.
+
+\subsection{Coupling Patterns}
+
+The coupling layer is the least surveyed and, we argue, the most decisive. We identify five patterns (Table~\ref{tab:coupling}).
+
+\begin{table*}[t]
+\caption{Coupling Patterns Between Predictor, Twin and Allocator}
+\label{tab:coupling}
+\centering
+\footnotesize
+\begin{tabular}{L{2.8cm}L{4.4cm}L{3.0cm}L{3.0cm}L{3.0cm}}
+\toprule
+\textbf{Pattern} & \textbf{Mechanism} & \textbf{Strength} & \textbf{Weakness} & \textbf{Examples} \\
+\midrule
+P1 Forecast as state & Forecast appended to the agent's observation & Simple; learner decides how to use it & Learner may ignore it; uncertainty lost & \cite{nagib2023,lotfi2023lstm,eftekhari2026faros,wu2021ton,jabbari2026sia} \\
+P2 Forecast as constraint or size & Forecast sizes a reserved share or masks unsafe actions & Direct effect on SLA; interpretable & Point forecast hides risk & \cite{bega2020deepcog,bega2020aztec,chergui2020,sengendo2025} \\
+P3 Forecast in critic or model & Forecast or learned model conditions the value function or a planner & Uses prediction for credit assignment or lookahead & Rarely studied for slicing & \cite{zhang2023dtdrl,alcaraz2023kernel,farhoudi2026} \\
+P4 Twin in the loop & Twin trains the agent (sandbox) or checks proposals (gate) & Safety during exploration & Bounded by twin fidelity & \cite{tao2025dtadmission,li2024dtlns,zhang2026opentwin} \\
+P5 End-to-end & Forecaster trained on the control loss & Forecast tuned to decision cost & Complex; data hungry & \cite{bega2020deepcog} (cost-aware loss); \cite{elmachtoub2022spo,mandi2024dfl} \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\textbf{P1 Forecast as state.} The most common pattern appends a forecast to the agent's observation. Forecast-aided DRL for O-RAN slicing with real VR gaming traffic was proposed to accelerate the convergence of slicing agents \cite{nagib2023}; an LSTM forecasting rApp feeds a distributed DRL slicing xApp \cite{lotfi2023lstm}; FAROS gives MAPPO an eight-step QoS forecast \cite{eftekhari2026faros}; and a spatio-temporal forecast in the state of a DDPG agent was used for base-station sleep control on real traffic \cite{wu2021ton}. The weakness is that a learner can ignore an input that it can approximately infer from the current state, the time of day and its neighbours. SIA, an interpreter for forecast-augmented DRL agents, found temporal misalignment in how forecasts were integrated and improved a RAN-slicing agent's reward by 25\% by refining actions online without retraining \cite{jabbari2026sia}; the FAROS learner, with its forecast, did not exceed a fixed rule \cite{eftekhari2026faros}; and the companion study found that even the true next demand did not measurably help its learned controllers (Section~\ref{sec:case}). Whether a learner uses a forecast must therefore be measured, with an oracle forecast as the reference.
+
+\textbf{P2 Forecast as constraint or size.} A forecast sizes the share reserved for a slice---DeepCog's capacity forecast is the archetype \cite{bega2020deepcog}---or masks actions predicted to violate an SLA. The effect on SLAs is direct and interpretable, and rule-based controllers of this kind are the strong baselines that learned controllers must beat.
+
+\textbf{P3 Forecast in critic or model.} The forecast conditions the critic or a learned dynamics model used for planning, so that it affects credit assignment or lookahead rather than only the policy input. Learned twins used as models for training \cite{zhang2023dtdrl}, kernel-based model-based RL \cite{alcaraz2023kernel} and predictive MARL that approaches oracle performance when its predictions are accurate \cite{farhoudi2026} are steps in this direction; forecast-informed MPC belongs here too and is rarely used as a comparator.
+
+\textbf{P4 Twin in the loop.} The twin trains the agent (sandbox) or checks each proposal (gate). A gate that predicts outcomes with the forecast protects against exploratory or untrusted actions, but it can also reject good actions when the forecast is wrong; its net value depends on the quality of the proposals and on the twin's fidelity, which is why gates should report false-approval and false-rejection rates \cite{zhang2026opentwin}.
+
+\textbf{P5 End-to-end.} The forecaster is trained on the control objective rather than on prediction error, as decision-focused learning proposes \cite{elmachtoub2022spo,mandi2024dfl}; DeepCog's cost-aware loss is a step in this direction \cite{bega2020deepcog}. We found no study that trains a forecaster jointly with a MARL slice allocator.
+
+\subsection{How Much Is a Forecast Worth?}
+
+Forecast-aided controllers are usually compared only with the same controller without a forecast. Two references make the value of prediction interpretable: the same controller acting on the \emph{true} future demand (an oracle), which bounds what any forecast can give, and a strong rule or an optimiser acting on the forecast, which shows whether learning adds anything beyond prediction. The fraction of the oracle gap that a realistic forecast recovers is a comparable quantity that the literature rarely reports. In the companion study, the forecast recovers about one fifth of the gap between acting on current demand and acting on perfect foresight for a default headroom rule, at three network sizes alike, but does not help a tuned MPC or learned controllers \cite{companion2026}; predictive MARL for UAV-enabled MEC reports the opposite tendency, approaching oracle performance as its predictions become accurate \cite{farhoudi2026}. The two results are compatible: a forecast is worth most to a controller that cannot otherwise hedge, and least to one whose margins or policy already absorb the uncertainty.
+
+\subsection{Error Propagation}
+
+A forecast error affects slices asymmetrically. Under-prediction of a URLLC or mMTC slice's demand leads to SLA violations; over-prediction leaves resources idle and only reduces what eMBB receives. Point-forecast losses such as squared error treat both errors alike. Quantile forecasts with a controller that chooses the quantile per slice \cite{koenker1978,salinas2020deepar}, capacity-forecasting losses as in DeepCog \cite{bega2020deepcog}, or conformal bounds on the forecast \cite{angelopoulos2021conformal} align the forecast with the asymmetric cost of the decision. For a gate, the same asymmetry applies: a false approval of a URLLC allocation is far costlier than a false rejection that falls back to a safe rule.
+
+\textbf{Lessons learned.} Twins in slicing studies are mostly sandboxes and KPI predictors whose fidelity is assumed; gates are emerging, and the best of them report decision errors against a budget. Forecasts help rules most and learners least, and the oracle-gap fraction is the quantity that makes this visible.
+
+\textbf{Open issues.} Validated twin fidelity for slice-level KPIs; gates with calibrated, per-slice false-approval budgets; and coupling patterns P3 and P5, which use predictions for credit assignment and training rather than only as inputs.

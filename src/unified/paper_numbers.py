@@ -1,0 +1,321 @@
+"""Write the LaTeX tables and macros of the technical paper from the result files, so no number is typed by hand.
+
+Reads   reports/unified/paper_stats.json, forecast_ablation.json, forecast_city_v2.json, marl_v2_best_{9,100}.json,
+        marl_v2_scaling_{9,25,100}.json, marl_v2_scaling_refs.json, marl_v2_tuned_expert_rich.json, marl_v2_gate.json,
+        marl_v2_simu5g.json, marl_v2_ppo_simu5g.json, marl_v2_shift_*.json, simu5g_sweep.json
+Writes  papers/technical/generated/{numbers.tex, tab_controllers.tex, tab_ablation.tex, tab_value.tex, tab_sizes.tex}
+        papers/technical/figures/controllers_seeds.pdf, forecast_ablation.pdf
+
+Run: python src/unified/paper_numbers.py
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import numpy as np
+from scipy import stats
+
+ROOT = Path(__file__).resolve().parents[2]
+REP = ROOT / "reports" / "unified"
+OUT = ROOT / "papers" / "technical" / "generated"
+FIG = ROOT / "papers" / "technical" / "figures"
+J = lambda name: json.loads((REP / name).read_text(encoding="utf-8"))
+F3 = lambda x: f"{x:.3f}"
+
+
+def ci(x):
+    x = np.asarray(x, float)
+    return float(x.mean()), float(stats.t.ppf(0.975, len(x) - 1) * x.std(ddof=1) / np.sqrt(len(x))) if len(x) > 1 else float("nan")
+
+
+def macro(name, value):
+    return f"\\newcommand{{\\{name}}}{{{value}}}\n"
+
+
+def pm(m, h, d=3):
+    return f"{m:.{d}f} $\\pm$ {h:.{d}f}"
+
+
+def main():
+    OUT.mkdir(parents=True, exist_ok=True)
+    FIG.mkdir(parents=True, exist_ok=True)
+    ps = J("paper_stats.json")
+    mac = ""
+    names = {"maddpg_shared": "Shared MADDPG (off-policy)", "ippo": "IPPO (shared actor)", "mappo": "MAPPO (neighbourhood critic)"}
+    keys = {"maddpg_shared": "MADDPG", "ippo": "IPPO", "mappo": "MAPPO"}
+    wkey = {"week": "Week", "holiday": "Hol"}
+
+    # ---------------- controllers table (25 cells, two windows) ----------------
+    rules = [("equal_split", "Equal split"), ("expert_current", "Expert rule, current demand"),
+             ("expert_forecast", "Expert rule, TGNN forecast"), ("simple_tuned_current", "Tuned expert (2 targets), current"),
+             ("simple_tuned_forecast", "Tuned expert (2 targets), TGNN"), ("rich_tuned_current", "Rich tuned expert (36 targets), current"),
+             ("rich_tuned_forecast", "Rich tuned expert (36 targets), TGNN"), ("expert_oracle", "Expert rule, true next demand (oracle)")]
+    rows = []
+    for k, label in rules:
+        w = np.mean(ps["rules"]["week"][k]["per_day"]); h = np.mean(ps["rules"]["holiday"][k]["per_day"])
+        rows.append(f"{label} & {F3(w)} & {F3(h)} & --- & --- \\\\")
+        mac += macro(f"rule{k.replace('_', '').replace('tuned', 'Tuned')}Week", F3(w)) + macro(f"rule{k.replace('_', '').replace('tuned', 'Tuned')}Hol", F3(h))
+    mpc = J("mpc_baseline.json")
+    mpc_rows = [("mpc_current", "MPC on the twin model, current demand"), ("mpc_forecast", "MPC on the twin model, TGNN forecast"),
+                ("mpc_oracle", "MPC, true next demand (optimisation bound)")]
+    rows.append("\\midrule")
+    for k, label in mpc_rows:
+        w = np.mean(mpc["windows"]["week"][k]["per_day"]); h = np.mean(mpc["windows"]["holiday"][k]["per_day"])
+        rows.append(f"{label} & {F3(w)} & {F3(h)} & --- & --- \\\\")
+        mac += macro(k.replace("_", "").replace("current", "Cur").replace("forecast", "Fc").replace("oracle", "Orc") + "Week", F3(w))
+        mac += macro(k.replace("_", "").replace("current", "Cur").replace("forecast", "Fc").replace("oracle", "Orc") + "Hol", F3(h))
+    mac += macro("mpcMs", f"{mpc['windows']['week']['decision_ms_per_step']:.0f}")
+    tf = mpc["tuning"]["forecast"]["params"]
+    mac += macro("mpcMarginE", f"{tf['m_e']:.2f}") + macro("mpcMarginU", f"{tf['m_u']:.2f}") + macro("mpcMarginM", f"{tf['m_m']:.2f}") + macro("mpcLam", f"{tf['lam']:.2f}")
+    # paired per-day gain of every learner seed over the forecast MPC
+    for wn in ("week", "holiday"):
+        ref = np.array(mpc["windows"][wn]["mpc_forecast"]["per_day"])
+        for fam in ("maddpg_shared", "ippo", "mappo"):
+            runs = ps["controllers"][wn]["runs"].get(fam, [])
+            if not runs:
+                continue
+            g = [float((np.array(x["per_day"]) - ref).mean()) for x in runs]
+            mm, hh = ci(g)
+            mac += macro(f"gm{keys[fam]}{wkey[wn]}", f"{mm:+.4f}") + macro(f"gmci{keys[fam]}{wkey[wn]}", f"{hh:.4f}")
+            mac += macro(f"winsm{keys[fam]}{wkey[wn]}", int(np.sum(np.array(g) > 0)))
+    rows.append("\\midrule")
+    for fam in ("maddpg_shared", "ippo", "mappo"):
+        if fam not in ps["controllers"]["week"]["summary"]:
+            continue
+        sw, sh = ps["controllers"]["week"]["summary"][fam], ps["controllers"]["holiday"]["summary"][fam]
+        n = sw["reward"]["n"]
+        rows.append(f"{names[fam]}, $n={n}$ & {pm(sw['reward']['mean'], sw['reward']['ci95'], 4)} & {pm(sh['reward']['mean'], sh['reward']['ci95'], 4)} & "
+                    f"{sw['gain_over_rich']['mean']:+.4f} [{sw['seeds_beating_rich']}/{n}] & {sh['gain_over_rich']['mean']:+.4f} [{sh['seeds_beating_rich']}/{n}] \\\\")
+        for wn, s in (("week", sw), ("holiday", sh)):
+            K = keys[fam] + wkey[wn]
+            if wn == "week":
+                mac += macro(f"n{keys[fam]}", n)
+            mac += macro(f"r{K}", f"{s['reward']['mean']:.4f}") + macro(f"ci{K}", f"{s['reward']['ci95']:.4f}") + macro(f"sd{K}", f"{s['reward']['sd']:.4f}")
+            mac += macro(f"g{K}", f"{s['gain_over_rich']['mean']:+.4f}") + macro(f"gci{K}", f"{s['gain_over_rich']['ci95']:.4f}")
+            mac += macro(f"gs{K}", f"{s['gain_over_simple']['mean']:+.4f}") + macro(f"wins{K}", s["seeds_beating_rich"])
+            mac += macro(f"p{K}", f"{s['wilcoxon_p_gain_over_rich']:.3g}" if s["wilcoxon_p_gain_over_rich"] is not None else "n/a")
+            mac += macro(f"days{K}", f"{s['days_seed_average_beats_rich']}/{s['days']}")
+    (OUT / "tab_controllers.tex").write_text("\n".join(rows) + "\n", encoding="utf-8")
+
+    # ---------------- forecast value on both windows ----------------
+    vrows = []
+    for wn in ("week", "holiday"):
+        r = ps["rules"][wn]
+        fv = r["forecast_value"]
+        cur, fc, orc = (np.mean(r[k]["per_day"]) for k in ("expert_current", "expert_forecast", "expert_oracle"))
+        g = fv["paired_gain_forecast_over_current"]
+        sla = lambda k: " / ".join(f"{r[k]['slice_sla_ok'][s]:.2f}" for s in ("eMBB", "URLLC", "mMTC"))
+        vrows.append(f"{'Held-out week' if wn == 'week' else 'Holiday window'} & {F3(cur)} & {F3(fc)} & {F3(orc)} & {g['mean']:+.3f} $\\pm$ {g['ci95']:.3f} & "
+                     f"{g['days_positive']}/{g['days']} & {100 * fv['gap_recovered']:.0f}\\% \\\\")
+        K = wkey[wn]
+        mac += macro(f"fvGain{K}", f"{g['mean']:+.3f}") + macro(f"fvGap{K}", f"{100 * fv['gap_recovered']:.0f}")
+        mac += macro(f"fvDays{K}", f"{g['days_positive']}/{g['days']}")
+        mac += macro(f"slaCur{K}", sla("expert_current")) + macro(f"slaFc{K}", sla("expert_forecast")) + macro(f"slaOrc{K}", sla("expert_oracle"))
+    (OUT / "tab_value.tex").write_text("\n".join(vrows) + "\n", encoding="utf-8")
+
+    # ---------------- forecast ablation ----------------
+    fa = J("forecast_ablation.json")
+    label = {"persistence": "Persistence", "same_time_yesterday": "Same time yesterday", "time_of_day_average": "Time-of-day average",
+             "tgnn_v2": "City TGNN (full)", "no_graph": "\\quad without graph (GRU only)", "global_scale": "\\quad without per-cell scale",
+             "core_only": "\\quad trained on the core only"}
+    arows = []
+    for k in ("persistence", "same_time_yesterday", "time_of_day_average", "tgnn_v2", "no_graph", "global_scale", "core_only"):
+        if k not in fa["results"]["week"]["city_10000"]:
+            continue
+        cells = []
+        for wn in ("week", "holiday"):
+            res = fa["results"][wn]
+            city = res["city_10000"][k]["better_than_persistence"]
+            outer = res["outer_9600"][k]["better_than_persistence"]
+            share = res["cells_beating_persistence"][k]
+            cells.append(" & ".join(f"{100 * v:+.0f}" for v in city) + f" & {100 * outer[0]:+.0f} & {100 * share:.0f}")
+            if k in ("tgnn_v2", "no_graph", "global_scale", "core_only"):
+                kk = {"tgnn_v2": "Full", "no_graph": "NoGraph", "global_scale": "Global", "core_only": "Core"}[k]
+                mac += macro(f"fa{kk}{wkey[wn]}", "/".join(f"{100 * v:+.0f}" for v in city))
+                mac += macro(f"fa{kk}Cells{wkey[wn]}", f"{100 * share:.0f}")
+                mac += macro(f"fa{kk}Outer{wkey[wn]}", f"{100 * outer[0]:+.0f}")
+        arows.append(f"{label[k]} & " + " & ".join(cells) + " \\\\")
+        if k == "time_of_day_average":
+            arows.append("\\midrule")
+    (OUT / "tab_ablation.tex").write_text("\n".join(arows) + "\n", encoding="utf-8")
+
+    # ---------------- network size (9 / 25 / 100 cells) ----------------
+    refs = J("marl_v2_scaling_refs.json")
+    rich = J("marl_v2_tuned_expert_rich.json")
+    srows = []
+    for n, f in ((9, "marl_v2_best_9.json"), (25, None), (100, "marl_v2_best_100.json")):
+        r = refs[str(n)]
+        eq, cur, fc, orc = (np.mean(r[k]) for k in ("equal_split", "expert_current_default", "expert_forecast_default", "expert_oracle"))
+        tuned = np.mean(r["expert_forecast_tuned"])
+        rich_fc = rich[str(n)]["forecast"]["test_mean"]
+        if f is None:
+            runs = ps["controllers"]["week"]["runs"]["maddpg_shared"]
+            means = [x["mean"] for x in runs]
+        else:
+            means = [s["test_mean"] for s in J(f)["seeds"].values()]
+        m, h = ci(means) if len(means) > 1 else (means[0], float("nan"))
+        single = [x["mean"] for x in J(f"marl_v2_scaling_{n}.json")["runs"] if x["config"].startswith("single")]
+        marl_short = [x["mean"] for x in J(f"marl_v2_scaling_{n}.json")["runs"] if x["config"] == "marl"]
+        marl_cell = f"{m:.3f} $\\pm$ {h:.3f}" if len(means) > 1 else f"{m:.3f}"
+        srows.append(f"{n} & {F3(eq)} & {F3(cur)} & {F3(fc)} & {F3(tuned)} & {F3(rich_fc)} & {F3(orc)} & {F3(max(single))} & {marl_cell} ($n={len(means)}$) \\\\")
+        mac += macro(f"gapRec{'ABC'[[9, 25, 100].index(n)]}", f"{100 * (fc - cur) / (orc - cur):.0f}")
+        mac += macro(f"single{'ABC'[[9, 25, 100].index(n)]}", F3(max(single)))
+        mac += macro(f"marlShort{'ABC'[[9, 25, 100].index(n)]}", F3(np.mean(marl_short)))
+    (OUT / "tab_sizes.tex").write_text("\n".join(srows) + "\n", encoding="utf-8")
+
+    # ---------------- gate decision quality (gate_eval.json) ----------------
+    ge = J("gate_eval.json")
+    glabel = {"maddpg_sigma_0.0": "MADDPG, $\\sigma=0$", "maddpg_sigma_0.5": "MADDPG, $\\sigma=0.5$", "maddpg_sigma_1.0": "MADDPG, $\\sigma=1$",
+              "maddpg_sigma_2.0": "MADDPG, $\\sigma=2$", "equal_split": "Equal split"}
+    grows = []
+    pc = lambda x: f"{100 * x:.1f}"
+    for k, lab in glabel.items():
+        cells = []
+        for wn in ("week", "holiday"):
+            r = ge["windows"][wn][k]
+            g = r["plain"]
+            cells.append(f"{F3(r['without_gate'])} & {F3(g['reward'])} & {pc(g['approval_rate'])} & {pc(g['false_approval_rate'])} & {pc(g['false_rejection_rate'])}")
+        grows.append(f"{lab} & " + " & ".join(cells) + " \\\\")
+    (OUT / "tab_gate.tex").write_text("\n".join(grows) + "\n", encoding="utf-8")
+    for wn in ("week", "holiday"):
+        W = wkey[wn]
+        mac += macro(f"gateFb{W}", F3(ge["windows"][wn]["fallback_alone"]))
+        good = ge["windows"][wn]["maddpg_sigma_0.0"]
+        for v, V in (("plain", "Plain"), ("conformal_0.05", "ConfA"), ("conformal_0.2", "ConfB")):
+            mac += macro(f"gate{V}R{W}", F3(good[v]["reward"])) + macro(f"gate{V}Appr{W}", pc(good[v]["approval_rate"]))
+            mac += macro(f"gate{V}FA{W}", pc(good[v]["false_approval_rate"])) + macro(f"gate{V}FR{W}", pc(good[v]["false_rejection_rate"]))
+        mac += macro(f"gateNoGate{W}", F3(good["without_gate"]))
+    mac += macro("confShiftA", f"{ge['conformal_shift']['0.05']:.3f}") + macro("confShiftB", f"{ge['conformal_shift']['0.2']:.3f}")
+
+    # ---------------- robust statistics (stats_extra.json) ----------------
+    se = J("stats_extra.json")
+    for wn in ("week", "holiday"):
+        for fam in ("maddpg_shared", "ippo", "mappo"):
+            r = se[wn][fam]
+            K = keys[fam] + wkey[wn]
+            mac += macro(f"dz{K}", f"{r['cohens_dz']:.1f}") + macro(f"holm{K}", f"{r['wilcoxon_p_holm']:.3f}")
+            mac += macro(f"iqmg{K}", f"{r['gain_iqm']:+.4f}") + macro(f"bootlo{K}", f"{r['gain_mean_ci_boot'][0]:+.4f}") + macro(f"boothi{K}", f"{r['gain_mean_ci_boot'][1]:+.4f}")
+    inf = se["inference_ms_cpu_single_thread"]
+    mac += macro("infSmall", f"{inf['25']:.2f}") + macro("infCity", f"{inf['10000']:.0f}")
+
+    # ---------------- forecast-quality sweep (forecast_quality.json) ----------------
+    fqp = ROOT / "reports" / "unified" / "forecast_quality.json"
+    if fqp.exists():
+        fq = J("forecast_quality.json")
+        import matplotlib.pyplot as plt
+        for wn in ("week", "holiday"):
+            W = wkey[wn]
+            r0, r1, r2 = (fq["windows"][wn][a] for a in ("0.0", "1.0", "2.0"))
+            for key, M in (("expert_forecast", "Rule"), ("mpc_forecast", "Mpc")):
+                mac += macro(f"fq{M}Zero{W}", F3(r0[key])) + macro(f"fq{M}One{W}", F3(r1[key])) + macro(f"fq{M}Two{W}", F3(r2[key]))
+            for key, M in (("ippo", "Ippo"), ("mappo", "Mappo")):
+                mac += macro(f"fq{M}Zero{W}", f"{r0[key]['mean']:.4f}") + macro(f"fq{M}One{W}", f"{r1[key]['mean']:.4f}") + macro(f"fq{M}Two{W}", f"{r2[key]['mean']:.4f}")
+        plt.rcParams.update({"font.size": 8, "font.family": "serif"})
+        fig, axes = plt.subplots(1, 2, figsize=(7.0, 2.4), sharey=False)
+        for ax, wn, title in zip(axes, ("week", "holiday"), ("Held-out week", "Holiday window")):
+            al = [float(a) for a in fq["alphas"]]
+            rr = fq["windows"][wn]
+            ax.plot(al, [rr[str(a)]["expert_forecast"] for a in fq["alphas"]], "o-", ms=3, label="Expert rule")
+            ax.plot(al, [rr[str(a)]["mpc_forecast"] for a in fq["alphas"]], "s-", ms=3, label="MPC")
+            ax.plot(al, [rr[str(a)]["ippo"]["mean"] for a in fq["alphas"]], "^-", ms=3, label="IPPO (10 seeds)")
+            ax.plot(al, [rr[str(a)]["mappo"]["mean"] for a in fq["alphas"]], "v-", ms=3, label="MAPPO (10 seeds)")
+            ax.axvline(1.0, color="grey", lw=0.6, ls=":")
+            ax.set_title(title); ax.set_xlabel(r"forecast error scale $a$ (0 = perfect, 1 = TGNN)"); ax.grid(alpha=0.3)
+        axes[0].set_ylabel("mean daily reward"); axes[1].legend(fontsize=7, loc="lower left")
+        fig.tight_layout(); fig.savefig(FIG / "forecast_quality.pdf"); plt.close(fig)
+
+    # ---------------- forecasting baselines (forecast_baselines.json) ----------------
+    if (REP / "forecast_baselines.json").exists():
+        fb = J("forecast_baselines.json")["results"]
+        flabel = {"seasonal_naive_day": "Seasonal naive (day)", "seasonal_naive_week": "Seasonal naive (week)",
+                  "time_of_day_average": "Time-of-day average", "linear": "Ridge on lags", "lightgbm": "LightGBM",
+                  "stid": "STID \\cite{shao2022stid}", "tgnn_v2": "TGNN (ours, recursive)"}
+        fkey = {"seasonal_naive_day": "SnDay", "seasonal_naive_week": "SnWeek", "time_of_day_average": "Tod", "linear": "Ridge",
+                "lightgbm": "Lgbm", "stid": "Stid", "tgnn_v2": "Tgnn"}
+        hkey = {"h1": "One", "h3": "Three", "h6": "Six"}
+        avg = lambda v: 100 * float(np.mean(v))
+        cols = [(wn, reg) for wn in ("week", "holiday") for reg in ("city_10000", "center_900")]
+        frows = []
+        for k, lab in flabel.items():
+            cells = []
+            for wn, reg in cols:
+                for h in ("h1", "h3", "h6"):
+                    v = avg(fb[wn][h][k][reg]["better_than_persistence"])
+                    others = [avg(fb[wn][h][o][reg]["better_than_persistence"]) for o in flabel]
+                    txt = "$<{-}100$" if v < -100 else f"{v:.1f}"
+                    cells.append(f"\\textbf{{{txt}}}" if v == max(others) else txt)
+            frows.append(f"{lab} & " + " & ".join(cells) + " \\\\")
+        (OUT / "tab_fcbase.tex").write_text("\n".join(frows) + "\n", encoding="utf-8")
+        for wn in ("week", "holiday"):
+            W = wkey[wn]
+            for h, H_ in hkey.items():
+                for k, K in fkey.items():
+                    r = fb[wn][h][k]["city_10000"]
+                    mac += macro(f"fb{K}{H_}{W}", "/".join(f"{100 * v:.0f}" for v in r["better_than_persistence"]))
+                    mac += macro(f"fbAvg{K}{H_}{W}", f"{avg(r['better_than_persistence']):.1f}")
+                    mac += macro(f"fbCells{K}{H_}{W}", f"{100 * fb[wn][h]['cells_beating_persistence'][k]:.0f}")
+                mac += macro(f"fbNrmsePers{H_}{W}", "/".join(f"{v:.2f}" for v in fb[wn][h]["persistence"]["city_10000"]["nrmse"]))
+                mac += macro(f"fbNrmseTgnn{H_}{W}", "/".join(f"{v:.2f}" for v in fb[wn][h]["tgnn_v2"]["city_10000"]["nrmse"]))
+                bk = max(fkey, key=lambda k: avg(fb[wn][h][k]["city_10000"]["better_than_persistence"]))
+                mac += macro(f"fbBest{H_}{W}", flabel[bk].split(" \\cite")[0])
+
+    # ---------------- fixed results quoted in the text ----------------
+    fc2 = J("forecast_city_v2.json")["regions"]
+    mac += macro("cityGain", "/".join(f"{100 * v:.0f}" for v in fc2["city_10000"]["tgnn_v2"]["better_than_persistence"]))
+    mac += macro("outerGain", "/".join(f"{100 * v:.0f}" for v in fc2["outer_9600"]["tgnn_v2"]["better_than_persistence"]))
+    gate = J("marl_v2_gate.json")
+    mac += macro("gateFallback", F3(gate["fallback_alone"]))
+    sw = J("simu5g_sweep.json")
+    mac += macro("simuKnee", f"{100 * sw['knee_p95_doubles_at_utilisation']['simu5g']:.0f}")
+    mac += macro("surrKnee", f"{100 * sw['knee_p95_doubles_at_utilisation']['surrogate']:.0f}")
+    mac += macro("simuRho", f"{sw['spearman_rank_correlation_p95_normalised']:.2f}")
+    (OUT / "numbers.tex").write_text("% generated by src/unified/paper_numbers.py -- do not edit\n" + mac, encoding="utf-8")
+    survey = ROOT / "papers" / "survey" / "generated"
+    survey.mkdir(parents=True, exist_ok=True)
+    (survey / "numbers.tex").write_text((OUT / "numbers.tex").read_text(encoding="utf-8"), encoding="utf-8")
+
+    # ---------------- figures ----------------
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    plt.rcParams.update({"font.size": 8, "font.family": "serif"})
+    fig, axes = plt.subplots(1, 2, figsize=(7.0, 2.4), sharey=False)
+    colors = {"maddpg_shared": "#4C72B0", "ippo": "#DD8452", "mappo": "#55A868"}
+    for ax, wn in zip(axes, ("week", "holiday")):
+        runs = ps["controllers"][wn]["runs"]
+        for i, fam in enumerate(("maddpg_shared", "ippo", "mappo")):
+            if fam not in runs:
+                continue
+            g = [x["gain_over_rich"] for x in runs[fam]]
+            ax.scatter(np.full(len(g), i) + np.random.default_rng(i).uniform(-0.12, 0.12, len(g)), g, s=12, color=colors[fam], alpha=0.8)
+            m, h = ci(g)
+            ax.errorbar(i + 0.3, m, yerr=h, fmt="o", color="k", ms=3, capsize=2, lw=0.8)
+        ax.axhline(0, color="0.4", lw=0.6, ls="--")
+        ax.set_xticks(range(3)); ax.set_xticklabels(["Shared\nMADDPG", "IPPO", "MAPPO"])
+        ax.set_title({"week": "Held-out week (16-22 Dec)", "holiday": "Holiday window (23-31 Dec)"}[wn])
+        ax.set_ylabel("Reward gain over rich tuned expert")
+        ax.grid(axis="y", lw=0.3, alpha=0.5)
+    fig.tight_layout()
+    fig.savefig(FIG / "controllers_seeds.pdf"); plt.close(fig)
+
+    fig, ax = plt.subplots(figsize=(3.4, 2.3))
+    order = [k for k in ("tgnn_v2", "no_graph", "global_scale", "core_only") if k in fa["results"]["week"]["city_10000"]]
+    short = {"tgnn_v2": "Full", "no_graph": "No graph", "global_scale": "Global\nscale", "core_only": "Core-only\ntraining"}
+    x = np.arange(len(order)); wbar = 0.13
+    for j, (wn, hatch) in enumerate((("week", ""), ("holiday", "///"))):
+        for s, col in enumerate(("#4C72B0", "#DD8452", "#55A868")):
+            vals = [100 * fa["results"][wn]["city_10000"][k]["better_than_persistence"][s] for k in order]
+            ax.bar(x + (j * 3 + s - 2.5) * wbar, np.maximum(vals, -60), wbar, color=col, hatch=hatch, edgecolor="white", lw=0.3,
+                   label=f"{['eMBB', 'URLLC', 'mMTC'][s]}" if j == 0 else None)
+    ax.axhline(0, color="k", lw=0.6)
+    ax.set_xticks(x); ax.set_xticklabels([short[k] for k in order])
+    ax.set_ylabel("MSE reduction vs persistence (%)")
+    ax.legend(fontsize=6, ncol=3, loc="lower left")
+    ax.set_title("City-wide; plain = week, hatched = holiday", fontsize=7)
+    fig.tight_layout(); fig.savefig(FIG / "forecast_ablation.pdf"); plt.close(fig)
+    print("wrote", OUT, FIG)
+
+
+if __name__ == "__main__":
+    main()

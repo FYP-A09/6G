@@ -1,0 +1,76 @@
+\section{Tutorial: The Learning Building Blocks}
+\label{sec:tutorial}
+
+\noindent\fbox{\parbox{0.96\columnwidth}{\small\textbf{Learning objectives.} After this section the reader should be able to (i) tell generative, contrastive and predictive SSL objectives apart and state how a pretrained encoder is evaluated; (ii) classify a temporal GNN by its graph assumption and say whether it can forecast for nodes unseen in training; (iii) place a MARL algorithm in the independent/CTDE/value-factorisation/mean-field spectrum and name the mechanisms that add constraints or safety; and (iv) state why a forecast trained on squared error may be the wrong input for a provisioning decision.}}
+
+\subsection{Self-Supervised Learning}
+\label{sec:tut-ssl}
+
+SSL learns an encoder from a \emph{pretext} task defined on unlabelled data and reuses it for \emph{downstream} tasks \cite{liu2023sslsurvey}. Three families of pretext task recur. \emph{Generative or masked} objectives hide part of the input and reconstruct it, as in masked autoencoders \cite{he2022mae}. \emph{Contrastive} objectives pull two views of the same sample together and push other samples apart, as in SimCLR \cite{chen2020simclr}, SCARF for tables \cite{bahri2022scarf}, TS2Vec for time series \cite{yue2022ts2vec}, and Deep Graph Infomax and GraphCL for graphs \cite{velickovic2019dgi,you2020graphcl}. \emph{Predictive or autoregressive} objectives forecast the next token or value; scaled up, they underlie the foundation models (FMs) of language, of time series and of network traffic (Section~\ref{sec:ssl}).
+
+An encoder is judged by three protocols: a \emph{frozen} encoder with a linear probe, which tests the representation itself; \emph{fine-tuning} on the downstream task; and a \emph{label-fraction sweep}, which tests the claim that SSL helps when labels are scarce. For network data, two choices dominate the outcome. The first is the unit and tokenisation of the input (bytes, packets, flows, bursts, KPI time series or graph snapshots). The second is the set of augmentations or masks, which encodes the invariances the representation will have; an augmentation that changes the meaning of a flow (for example, by shuffling packets of a handshake) teaches the wrong invariance. A third issue, leakage between pretraining and evaluation data, is discussed with the evidence in Section~\ref{sec:ssl}.
+
+\subsection{Temporal Graph Neural Networks}
+\label{sec:tut-tgnn}
+
+A GNN computes a node's representation by repeatedly aggregating messages from its neighbours; graph convolutions, attention over neighbours and sampled, inductive aggregation as in GraphSAGE \cite{hamilton2017} are the common layers \cite{jiang2022gnn}. Temporal GNNs add time in one of three ways (Table~\ref{tab:tgnn-families}). \textbf{Static graph, dynamic signals:} most traffic forecasters treat the topology as fixed and the node features as time series. DCRNN places diffusion convolutions inside a recurrent cell \cite{li2018dcrnn}, STGCN alternates graph and temporal convolutions \cite{yu2018stgcn}, Graph WaveNet learns an adaptive adjacency matrix with dilated temporal convolutions \cite{wu2019gwnet}, and MTGNN learns the graph structure jointly with the forecaster \cite{wu2020mtgnn}. \textbf{Discrete-time dynamic graphs:} when edges and nodes change between snapshots, EvolveGCN evolves the GNN weights over time \cite{pareja2020evolvegcn}. \textbf{Continuous-time dynamic graphs:} TGN processes timestamped events with temporal embeddings and memory modules \cite{rossi2020tgn}. A survey of GNNs for temporal graphs organises these models and their open challenges \cite{longa2023tgnn}.
+
+\textbf{Inductive versus transductive.} Models with node-specific embeddings or a learned $N\times N$ adjacency (Graph WaveNet, AGCRN, MTGNN) cannot forecast for nodes that were not in the training graph without retraining, and their memory grows with $N^2$. Inductive aggregators can be applied to new cells, new cities and network growth, which matters for twins that must follow a changing network \cite{hamilton2017,ngo2024flexible}.
+
+\textbf{Simple baselines.} An MLP with spatial and temporal identity embeddings (STID) was proposed as a concise alternative to STGNNs and reported the best accuracy and efficiency on its benchmarks \cite{shao2022stid}, and one-layer linear models were reported to outperform transformer forecasters on long-term benchmarks \cite{zeng2023dlinear}. The BasicTS benchmark runs these and the graph models under one protocol \cite{shao2024basicts}. Any claim that a graph helps should be tested against them. Pretraining has also been applied to spatio-temporal forecasting, by masked pretraining on long histories (STEP) \cite{shao2022step} and by contrastive auxiliary tasks \cite{liu2022stgcl}.
+
+\begin{table}[t]
+\caption{Families of Temporal Graph Models and Their Fit to Network Twins}
+\label{tab:tgnn-families}
+\centering
+\scriptsize
+\begin{tabular}{@{}L{1.55cm}L{1.9cm}L{1.0cm}L{3.2cm}@{}}
+\toprule
+\textbf{Family} & \textbf{Examples} & \textbf{Unseen nodes} & \textbf{Typical network use} \\
+\midrule
+Static graph, recurrent or convolutional & DCRNN, STGCN & Partly & Cell-level traffic forecasting on a fixed grid or site graph \\
+Learned adjacency or node embeddings & Graph WaveNet, MTGNN & No & Forecasting on fixed node sets; $N^2$ memory \\
+Inductive aggregation & GraphSAGE-based, FLEXIBLE & Yes & Growing networks, transfer across areas \\
+Discrete-time dynamic & EvolveGCN & Yes & Changing topologies, anomaly detection \\
+Continuous-time & TGN & Yes & Event streams: flows, alarms, mobility \\
+Graph surrogate of a network & RouteNet(-Fermi) & Yes & KPI prediction for unseen topologies and configurations \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Multi-Agent Reinforcement Learning}
+\label{sec:tut-marl}
+
+\textbf{Single-agent foundations.} An agent observes a state, takes an action and receives a reward in a Markov decision process; deep RL approximates value functions or policies with neural networks. The algorithms that appear most often in slicing are DQN and its double and dueling variants for discrete actions, DDPG, TD3 and SAC for continuous shares, and PPO \cite{feriani2021marl}.
+
+\textbf{Multi-agent formulations.} With several agents and partial observations, the problem becomes a decentralised POMDP (Dec-POMDP) \cite{oliehoek2016}. The main paradigms \cite{feriani2021marl,li2022marl} are:
+\emph{independent learners}, which treat other agents as part of the environment (independent PPO, IPPO, is a surprisingly strong cooperative baseline \cite{dewitt2020ippo});
+\emph{centralised training with decentralised execution} (CTDE), in which actors use local observations and a critic sees more during training---MADDPG \cite{lowe2017} and MAPPO \cite{yu2022mappo};
+\emph{value factorisation}, which decomposes a joint value into per-agent terms (VDN, QMIX) \cite{sunehag2018vdn,rashid2018qmix}; and
+\emph{mean-field} methods, which replace the neighbours' joint action by its mean so that a critic does not grow with the number of agents \cite{yang2018}.
+\emph{Parameter sharing}, selective or full, lets one network serve many homogeneous agents \cite{christianos2021}; it is what makes a per-cell policy applicable to networks of any size. Benchmark studies show that rankings among these algorithms depend strongly on implementation details and evaluation protocol \cite{papoudakis2021,gorsane2022}.
+
+\textbf{Constraints and safety.} SLA targets are naturally constraints rather than reward terms. Constrained MDPs are solved with Lagrangian relaxation or trust-region methods, with multi-agent counterparts such as MACPO and MAPPO-Lagrangian \cite{gu2023macpo}. \emph{Shields} block or replace unsafe actions at run time \cite{alshiekh2018shield}, and conformal prediction gives distribution-free error bounds that can calibrate such shields \cite{angelopoulos2021conformal}.
+
+\textbf{Models and data.} Model-based RL learns a dynamics model and plans or trains in it---a learned twin is such a model. Offline RL learns from logged data without exploration \cite{levine2020offline}, which needs logged actions, something no public slicing dataset provides (Section~\ref{sec:data}).
+
+\textbf{From prediction to decision.} A forecaster trained to minimise squared error treats over- and under-prediction alike, whereas a provisioning decision does not: under-provisioning a URLLC slice violates its SLA, over-provisioning wastes capacity. Three remedies recur in this survey: predicting a quantile or a full distribution \cite{koenker1978,salinas2020deepar}; training the predictor on the decision's loss (``predict, then optimise'' and decision-focused learning) \cite{elmachtoub2022spo,mandi2024dfl}; and feeding the forecast to a model-predictive controller (MPC) that optimises the decision against a model over a receding horizon. In a randomised trial of video-streaming controllers with real users, sophisticated and learned controllers struggled to beat a simple buffer-based rule, and the scheme that did beat it combined classical control with a network predictor trained in situ \cite{yan2020puffer}. Table~\ref{tab:marl-paradigms} summarises how the MARL paradigms fit slicing.
+
+\begin{table}[t]
+\caption{MARL Paradigms and Their Fit to Slice Allocation}
+\label{tab:marl-paradigms}
+\centering
+\scriptsize
+\begin{tabular}{@{}L{1.45cm}L{3.1cm}L{3.1cm}@{}}
+\toprule
+\textbf{Paradigm} & \textbf{Strength for slicing} & \textbf{Weakness for slicing} \\
+\midrule
+Independent (IPPO, IQL) & Scales to any number of cells; no communication & Non-stationarity; ignores interference coupling explicitly \\
+CTDE actor-critic (MADDPG, MAPPO) & Critic can see neighbours' load and actions; decentralised execution & Critic input grows with neighbourhood; training cost \\
+Value factorisation (VDN, QMIX) & Credit assignment for a shared SLA objective & Discrete actions; monotonicity assumptions \\
+Mean-field & Critic size independent of the number of neighbours & Homogeneity assumption across cells \\
+Constrained (Lagrangian, MAPPO-L) & SLA as explicit constraint & Constraint satisfaction only in expectation \\
+Hierarchical / coordinator & Separates slice-level intent from cell-level control & Interface between levels must be designed \\
+\bottomrule
+\end{tabular}
+\end{table}

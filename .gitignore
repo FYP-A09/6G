@@ -35,3 +35,17 @@ Thumbs.db
 # Python bytecode cache
 __pycache__/
 *.pyc
+
+# LaTeX build files for the papers (PDFs are kept)
+papers/**/*.aux
+papers/**/*.log
+papers/**/*.bbl
+papers/**/*.blg
+papers/**/*.out
+papers/**/build*.txt
+papers/**/bib.txt
+papers/**/*-eps-converted-to.pdf
+
+# Local dataset exports and run logs
+exports/
+reports/**/*.log

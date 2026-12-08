@@ -1,0 +1,57 @@
+\section{Case Study: A City-Scale Slicing Twin on Real Traffic}
+\label{sec:case}
+
+This section summarises a companion technical study by the authors \cite{companion2026}, which is under review, as a worked example of the loop and of the evaluation practice of Section~\ref{sec:data}. All numbers below are taken from that study's released result files; the full design and analysis are in \cite{companion2026}, and this survey does not duplicate them.
+
+\subsection{Set-Up}
+
+\textbf{Twin.} The twin covers the 10{,}000 cells of the Telecom Italia Milan grid \cite{barlacchi2015}. Each cell carries its real Internet, call and SMS activity, mapped to eMBB, URLLC and mMTC demand; cells interfere through load-coupled capacity; and per-slice quality of service follows a latency curve calibrated on RAN telemetry and checked against a packet-level Simu5G sweep \cite{nardini2020}. The control interval is 10 minutes, which places the controllers in the non-real-time RIC as rApps (Table~\ref{tab:timescales}); its URLLC target corresponds to a 5G-Advanced URLLC-class 5QI rather than to IMT-2030 HRLLC (Section~\ref{sec:bg-slicing}). In Y.3090 terms, the forecaster and the QoS surrogate are functional models of the twin layer, the controllers are network applications, and an approved allocation is the southbound control update \cite{itu3090}.
+
+\textbf{Layers.} L1: masked and contrastive pretraining were tried as encoders and gave no gain over raw features (Section~\ref{sec:ssl}). L2: a temporal GNN (GraphSAGE with a gated recurrent unit) is trained on random patches of the whole city with a per-cell scale \cite{hamilton2017,kim2022revin}. L3: a one-step twin gate predicts each proposal's outcome with the forecast and either approves it or falls back to a tuned rule. L4: parameter-shared per-cell controllers---an off-policy MADDPG variant with a neighbourhood critic, IPPO and MAPPO \cite{lowe2017,dewitt2020ippo,yu2022mappo}---use one 19{,}332-parameter actor at any network size. L5: the forecast enters the state of the learners (P1), sizes the headroom of the rules (P2) and drives an MPC (P3), and the twin gates proposals (P4).
+
+\textbf{Protocol.} Learners are trained on days 1--40 with ten seeds each, checkpoints and rule targets are chosen on days 41--44 or on training days, and nothing is tuned on the test windows: a held-out week (16--22 December 2013) and an unseen holiday window (23--31 December 2013). The comparison includes the full baseline ladder of Section~\ref{sec:data}: an equal split, a default expert rule, rules tuned per time of day and cell class, an MPC that optimises against the twin's QoS model, and oracle versions with the true next demand. Statistics are Student-$t$ intervals over seeds, paired Wilcoxon tests with Holm correction, paired effect sizes, bootstrap intervals and interquartile means \cite{agarwal2021}.
+
+\subsection{Results}
+
+Table~\ref{tab:case} collects the main numbers for the 25-cell network.
+
+\begin{table}[t]
+\caption{Companion Case Study: Mean Daily Reward, 25 Cells \cite{companion2026}}
+\label{tab:case}
+\centering
+\scriptsize
+\begin{tabular}{@{}L{3.4cm}cc@{}}
+\toprule
+\textbf{Controller} & \textbf{Held-out week} & \textbf{Holiday window} \\
+\midrule
+Equal split & \ruleequalsplitWeek & \ruleequalsplitHol \\
+Default rule, current demand & \ruleexpertcurrentWeek & \ruleexpertcurrentHol \\
+Default rule, TGNN forecast & \ruleexpertforecastWeek & \ruleexpertforecastHol \\
+Rich tuned rule, current demand & \rulerichTunedcurrentWeek & \rulerichTunedcurrentHol \\
+Rich tuned rule, TGNN forecast & \rulerichTunedforecastWeek & \rulerichTunedforecastHol \\
+MPC on twin model, current / forecast & \mpcCurWeek{} / \mpcFcWeek & \mpcCurHol{} / \mpcFcHol \\
+Shared MADDPG (10 seeds) & \rMADDPGWeek{} $\pm$ \ciMADDPGWeek & \rMADDPGHol{} $\pm$ \ciMADDPGHol \\
+IPPO (10 seeds) & \rIPPOWeek{} $\pm$ \ciIPPOWeek & \rIPPOHol{} $\pm$ \ciIPPOHol \\
+MAPPO (10 seeds) & \rMAPPOWeek{} $\pm$ \ciMAPPOWeek & \rMAPPOHol{} $\pm$ \ciMAPPOHol \\
+\midrule
+Default rule, oracle demand & \ruleexpertoracleWeek & \ruleexpertoracleHol \\
+MPC, oracle demand & \mpcOrcWeek & \mpcOrcHol \\
+\bottomrule
+\end{tabular}
+\\[2pt]
+\footnotesize Learners: mean $\pm$ Student-$t$ 95\% CI over seeds. All learners see the TGNN forecast.
+\end{table}
+
+\textbf{Forecasting.} Over all 10{,}000 cells, the TGNN reduces mean squared error relative to persistence by \faFullWeek\% for eMBB/URLLC/mMTC on the held-out week and by \faFullHol\% on the holiday window, and beats persistence in \faFullCellsWeek\% of cells on the week. Removing the graph layers gives \faNoGraphWeek\% on the week: at a 10-minute horizon the graph adds little, as Section~\ref{sec:tgnn} anticipated.
+
+\textbf{Value of the forecast.} For the default rule, the forecast raises the reward by \fvGainWeek{} on the week (better on \fvDaysWeek{} days), which is \fvGapWeek\% of the gap between acting on current demand and acting on the true next demand, and by \fvGainHol{} (\fvGapHol\% of the gap) on the holiday window; the fraction recovered on the week is the same, \gapRecA\%, \gapRecB\% and \gapRecC\%, at three network sizes. The gain lies in the slices with tight targets: per-slice SLA compliance (eMBB/URLLC/mMTC) is \slaCurWeek{} with current demand, \slaFcWeek{} with the forecast and \slaOrcWeek{} with the true demand. The same forecast does not raise the MPC (\mpcCurWeek{} with current demand and \mpcFcWeek{} with the forecast on the week), whose tuned safety margins already hedge the uncertainty, and does not measurably help the learned controllers.
+
+\textbf{Learners against tuned rules and MPC.} Tuning matters as much as forecasting: the rich tuned rule with the forecast scores \rulerichTunedforecastWeek{} on the week against \ruleexpertforecastWeek{} for the default rule. Against that tuned rule, the PPO-family learners gain \gIPPOWeek{} (IPPO) and \gMAPPOWeek{} (MAPPO) on the held-out week, positive on \winsMAPPOWeek{} of \nMAPPO{} seeds, with Holm-corrected $p=\holmMAPPOWeek$ (the smallest attainable with ten seeds) and interquartile-mean gain \iqmgMAPPOWeek{}; on the holiday window the gains are \gIPPOHol{} and \gMAPPOHol{}. The off-policy learner is level with the rule on the week (\gMADDPGWeek; bootstrap interval [\bootloMADDPGWeek, \boothiMADDPGWeek]). The MPC that optimises against the twin's QoS model scores \mpcFcWeek{} on the week against \rMAPPOWeek{} for MAPPO; on the holiday window MAPPO exceeds it by only \gmMAPPOHol{}, and IPPO is level with it. With perfect information the MPC reaches \mpcOrcWeek{} and \mpcOrcHol{}, above every controller.
+
+\textbf{Twin gate.} When proposals are good (trained actors without added noise), the plain gate approves \gatePlainApprWeek\% of them on the week, with false approvals in \gatePlainFAWeek\% and false rejections in \gatePlainFRWeek\% of per-cell decisions, and leaves the reward essentially unchanged (\gateNoGateWeek{} without and \gatePlainRWeek{} with the gate). When proposals are poor, it rejects most of them and the reward rises to that of the fallback rule (\gateFbWeek{} on the week). A conformally calibrated variant at $\alpha=0.05$ approves only \gateConfAApprWeek\% of good proposals and falls to the fallback's reward (\gateConfARWeek); at $\alpha=0.2$ it approves \gateConfBApprWeek\% with \gateConfBFAWeek\% false approvals.
+
+\textbf{Fidelity and cost.} Simu5G's delay curve and the surrogate's agree in order (Spearman $\rho=\simuRho$ on normalised 95th-percentile delay) but not in shape: the packet-level delay stays flat to about \simuKnee\% of capacity, while the surrogate's rises from about \surrKnee\%. One forward pass of the shared actor takes \infSmall~ms for 25 cells and \infCity~ms for 10{,}000 cells on one CPU thread, against \mpcMs~ms for the MPC at 25 cells. Learned controllers trained on the ordinary traffic mix lose to a re-tuned rule under an unseen mix unless they are trained on randomised mixes.
+
+\subsection{What the Case Study Illustrates}
+
+The case study is a single system with a modelled QoS layer, and its absolute numbers are not claims about a real network. Its value for this survey lies in four observations that each depend on a practice the audit found rare. (i) Without the tuned rule and the MPC, the learners would appear to gain far more than they do; with them, the learners' margin over the best non-learned controller is of the order of one hundredth of the reward scale, statistically robust but small, and the perfect-information bound shows how much remains. (ii) The value of a forecast depends on the controller that uses it: about one fifth of the oracle gap for a default rule, none measurable for a tuned MPC or a learner---the pattern of Section~\ref{sec:twin} and of the video-streaming trial \cite{yan2020puffer}. (iii) A gate's worth is visible only through its decision errors, and a conformal guarantee can be too conservative to be useful at a strict level. (iv) Ten seeds with paired tests make a margin of \gMAPPOWeek{} interpretable, which a single run could not. These observations motivate challenges C1 and C3 in the next section.

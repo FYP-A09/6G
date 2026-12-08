@@ -49,18 +49,45 @@ Everything below was run on real data; numbers come from `reports/` and the
 
 ### Final results (supersede the rows above where they differ)
 
-All on the held-out week 16-22 Dec 2013, checkpoints and rule targets chosen on validation days 41-44; every number is in `reports/unified/`.
+Held-out week 16-22 Dec 2013 unless stated, plus an unseen holiday window 23-31 Dec; checkpoints and rule targets chosen on validation days 41-44;
+every number is in `reports/unified/` (`paper_stats.json` for the 25-cell comparison). Intervals are Student-t 95% CIs over training seeds.
 
-- **MARL (25 cells):** off-policy shared MARL, 4,000 episodes, ensemble 0.904, +0.026 over the grid-tuned expert (7/7 days) but only level with the richly tuned
-  rule (0.899). IPPO/MAPPO (12 runs, 8,000 episodes) all reach about 0.908, +0.009 +/- 0.002 over the rich rule on every day (`marl_v2_ppo.json`).
-  Oracle rule with the true next demand: 0.920.
-- **9 / 100 cells:** off-policy MARL +0.024 / +0.023 over the tuned expert (100 cells is one seed).
-- **Forecast value:** +0.03 reward for the rule-based controller; not shown to help the learned controller.
-- **Digital Twin gate:** protects against poor proposals (recovers the fallback reward, 0.877), no gain for a good controller (`marl_v2_gate.json`).
+- **MARL (25 cells, ten seeds each):** rich tuned rule (36 targets) 0.899 on the week, 0.968 on the holiday window; oracle rule 0.920 / 0.987.
+  - Off-policy shared MADDPG (4,000 episodes): 0.898 +/- 0.006, gain over the rich rule -0.001 +/- 0.006 (8/10 seeds above it), so level with
+    the rule on the week; +0.009 +/- 0.003 on the holiday window (10/10). Ensemble of the ten actors: 0.905.
+  - IPPO / MAPPO (8,000 episodes): 0.9077 / 0.9080 +/- 0.0003, +0.009 over the rich rule on every seed (Wilcoxon p = 0.001);
+    +0.015 on the holiday window, every seed.
+  - On the holiday window the untuned expert rules fall below the equal split (0.826 current, 0.871 forecast vs 0.887); tuning restores their lead.
+- **9 / 100 cells (5 / 3 seeds):** shared MADDPG 0.927 +/- 0.006 / 0.884 +/- 0.021, level with the rich tuned rule (0.928 / 0.887) and above the
+  two-target tuned rule (0.909 / 0.865); the ensembles gain +0.026 / +0.025 over the latter on 7/7 days.
+- **Forecast value:** the forecast recovers 20% of the current-to-oracle gap for the rule at 9, 25 and 100 cells (+0.029 reward, 7/7 days), 28% on
+  the holiday window (+0.045, 9/9 days); not shown to help the learned controllers.
+- **Forecaster ablation** (`forecast_ablation.json`, one seed per variant, equal budget): removing the graph, the per-cell scale or the whole-city
+  training each stays within a few points of the full TGNN city-wide (week +18/+33/+31% MSE reduction vs persistence for the full model). Either
+  transfer remedy alone fixes the old centre-trained failure (10.8x persistence's error came from a model with neither); the graph helps only
+  slightly on the holiday window.
+- **Model-predictive control** (`mpc_baseline.json`): an MPC that optimises against the twin's QoS model with tuned safety margins scores
+  0.898 on the week and 0.981 on the holiday window, with or without the forecast; MAPPO beats it by +0.010 on the week (10/10 seeds) but only
+  +0.001 on the holiday window. With the true next demand the MPC reaches 0.928 / 0.990, above every controller (optimisation bound).
+- **Forecast-quality sweep** (`forecast_quality.json`): scaling the TGNN's error from 0x to 2x moves the default rule from 0.920 to 0.755,
+  the MPC from 0.901 to 0.875 and the learners only from 0.911 to 0.902: the forecast matters to the rule, hardly to the MPC or the learners.
+- **Digital Twin gate** (`gate_eval.json`, ten seeds, both windows): recovers the fallback reward for poor proposals; for the trained actor
+  it approves 74% of proposals with 2.8% false approvals and 2.0% false rejections of all decisions, and leaves the reward unchanged. A
+  conformally calibrated gate (alpha 0.05) is too conservative to be useful.
+- **Forecasting baselines** (`forecast_baselines.json`): city-wide MSE reduction vs persistence at 10/30/60 min. On the held-out week the TGNN
+  leads at 10 min (18/33/31% for eMBB/URLLC/mMTC vs LightGBM 11/29/28%, STID 10/28/29%) and 30 min; LightGBM draws level at 60 min.
+  On the holiday window ridge, LightGBM and STID fall to about persistence on eMBB while the TGNN keeps 15/21/23% at 10 min.
+  Seasonal-naive and time-of-day predictors are far worse than persistence at every horizon.
+- **Statistics** (`stats_extra.json`): Holm-corrected Wilcoxon p = 0.006 for the PPO-family gains on both windows, Cohen's d_z about 20;
+  the off-policy learner's bootstrap interval on the week includes zero. The shared actor takes 0.18 ms per decision for 25 cells and
+  28 ms for 10,000 cells on one CPU thread.
 - **Simu5G:** the surrogate agrees with the packet-level load sweep on ordering (rank correlation 0.93) but not on shape (knee at 68% vs 93% of capacity)
   (`simu5g_sweep.json`). On a Simu5G-shaped curve the learned controllers still lead (`marl_v2_simu5g.json`).
 - **SSL:** no gain on 5G-NIDD or on the Milan forecaster (`ssl_milan_*.json`, two runs per variant): a negative result.
 - **Thesis:** `thesis/` holds the LaTeX source and PDFs (`A09_Thesis_FULL.pdf`, plus `A09_Thesis_COLOR_pages.pdf` and `A09_Thesis_BW_pages.pdf` for printing).
+- **Papers:** `papers/technical/` (forecast-informed multi-agent control, target IEEE TNSM) and `papers/survey/` (DT-assisted slicing
+  with SSL/TGNN/MARL, target IEEE COMST), both in the `ieeecolor` journal style. The technical paper's tables and numbers are generated
+  from the result files by `src/unified/paper_numbers.py` (into `papers/technical/generated/`); do not type results into it by hand.
 
 ### Reproducing
 
@@ -79,7 +106,20 @@ python src/unified/ssl_nidd.py           # SSL label-efficiency study on 5G-NIDD
 python src/unified/figures.py
 python src/unified/twin_dataset.py --block 20 --days 364    # Digital Twin dataset (needs the Milan files)
 python -m pytest tests/ -q
+
+# Papers (ten seeds per learner at 25 cells; a second, holiday test window 23-31 Dec)
+python src/unified/marl_v2_best.py train <seed>          # seeds 0-9;  marl_v2_ppo.py train <ippo|mappo> <seed> likewise
+python src/unified/forecast_ablation.py train <no_graph|global_scale|core_only> && python src/unified/forecast_ablation.py report
+python src/unified/paper_stats.py         # every 25-cell checkpoint and rule on both test windows, CIs over seeds
+python src/unified/mpc_baseline.py        # MPC on the twin model (current / forecast / oracle), tuned on training days
+python src/unified/forecast_quality.py    # forecast-error sweep for rule, MPC, IPPO, MAPPO (after mpc_baseline.py)
+python src/unified/gate_eval.py           # gate false-approval / false-rejection rates, conformal variant
+python src/unified/forecast_baselines.py  # seasonal, ridge, LightGBM, STID and TGNN at 1/3/6 steps, MAE/RMSE/NRMSE
+python src/unified/stats_extra.py         # IQM, bootstrap CIs, Cohen's d_z, Holm correction, actor inference time
+python src/unified/paper_numbers.py       # writes papers/technical/generated/*.tex and the paper figures
 ```
+
+If the project drive is offline, copy `milan_full_grid_62d.npy` to a local folder and set `FYP_TWIN_BASE` to it.
 
 ### Known issues and open work
 
@@ -92,9 +132,8 @@ python -m pytest tests/ -q
 - `torch_geometric_temporal`'s `GConvGRU` does not install on Windows; it does build in WSL2 Ubuntu, but
   `TGNNPredictor` still uses a plain `GRUCell`.
 - The orchestrator still uses placeholder SSL embeddings for B5G and an untrained TGNN.
-- The unified-environment QoS is a calibrated surrogate, not a packet-level simulator; Simu5G is not yet used to validate its latency curve.
-- The long-trained MARL result (beats the tuned expert) is at 25 cells; 9 and 100 cells use the shorter protocol, 100 cells with one seed.
-- There is no Digital Twin approve/reject gate in the unified pipeline yet; the controllers are tested in the environment, not gated by a twin.
+- The unified-environment QoS is a calibrated surrogate, not a packet-level simulator; a one-cell Simu5G sweep checks its ordering but its knee sits at lower load.
+- Ten seeds per learner only at 25 cells; 9 and 100 cells have 5 and 3 seeds (a 100-cell run takes about two hours on the CPU).
 - Trained controllers lose to a hand-tuned rule when the traffic mix changes without retraining (6G-growth, massive-IoT mixes).
 
 ## Getting started

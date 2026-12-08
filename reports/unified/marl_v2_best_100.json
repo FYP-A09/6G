@@ -25,22 +25,54 @@
       "test_mean": 0.8884,
       "gain_over_tuned": 0.0231,
       "days_positive": 7
+    },
+    "1": {
+      "episodes": 4000,
+      "validation": 0.8895,
+      "test_per_day": [
+        0.8742,
+        0.8688,
+        0.8659,
+        0.8659,
+        0.868,
+        0.9269,
+        0.9613
+      ],
+      "test_mean": 0.8901,
+      "gain_over_tuned": 0.0249,
+      "days_positive": 7
+    },
+    "2": {
+      "episodes": 4000,
+      "validation": 0.8775,
+      "test_per_day": [
+        0.8566,
+        0.8522,
+        0.8464,
+        0.8474,
+        0.8506,
+        0.9163,
+        0.9542
+      ],
+      "test_mean": 0.8748,
+      "gain_over_tuned": 0.0095,
+      "days_positive": 7
     }
   },
   "ensemble": {
     "test_per_day": [
-      0.8726,
-      0.8666,
-      0.8631,
-      0.8623,
-      0.8672,
-      0.9273,
-      0.9596
+      0.8748,
+      0.869,
+      0.8653,
+      0.8657,
+      0.8698,
+      0.9275,
+      0.9616
     ],
-    "test_mean": 0.8884,
-    "gain_over_tuned": 0.0231,
-    "ci95": 0.0057,
+    "test_mean": 0.8905,
+    "gain_over_tuned": 0.0252,
+    "ci95": 0.0051,
     "days_positive": 7,
-    "actors": 1
+    "actors": 3
   }
 }

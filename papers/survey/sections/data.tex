@@ -1,0 +1,90 @@
+\section{Datasets, Benchmarks and Evaluation Practice}
+\label{sec:data}
+
+The audit shows that the field lacks shared data and shared protocols. This section maps the public resources onto the stages of the loop, sets out an evaluation practice for each stage, and proposes a reproducibility checklist and a specification for a unified slicing dataset.
+
+\subsection{Datasets, Simulators and Testbeds by Stage of the Loop}
+
+Table~\ref{tab:datasets} maps public datasets, simulators and testbeds onto the stages of the loop. Four observations follow. First, real spatial traffic is available---Milan and Trentino \cite{barlacchi2015} at 235~m and 10-minute resolution, and NetMob23 with the demand of 68 mobile services at 100~m resolution over 20 French metropolitan areas for 77 days \cite{martinezdurive2023netmob}---but has no slices, no allocations and no QoS. NetMob23's per-service demand is the closest public proxy for per-slice demand and has not, to our knowledge, been used for slicing control. Second, slice-labelled datasets---the B5G slicing dataset \cite{farreras2024b5g} and the synthetic DeepSlice and 6G slicing sets \cite{botez2025}---have labels and QoS but no time structure over a real topology. Third, packet and flow datasets---5G-NIDD from a 5G test network \cite{samarakoon2022,siriwardhana2025nidd}, CIC-IDS2017 \cite{sharafaldin2018cicids}, UNSW-NB15 \cite{moustafa2015unsw}, ISCX VPN-nonVPN \cite{drapergil2016vpn} and CESNET-QUIC22 \cite{luxemburk2023cesnet}---are the pretraining and evaluation corpora of traffic FMs (Section~\ref{sec:ssl}) but carry no slice structure; LTE and 5G measurement datasets with channel and context metrics support KPI forecasting \cite{raca2018lte,raca2020fiveg}. Fourth, real-stack platforms (Colosseum, OpenRAN Gym, ORANSlice, FlexRIC, OAI, srsRAN, WiLLM) produce slice-level telemetry and accept actions, but at the scale of a few cells. No public dataset joins real spatial traffic, a topology, per-slice demand, allocation actions and SLA outcomes, which is exactly what a closed-loop slicing study needs.
+
+\begin{table*}[t]
+\caption{Public Datasets, Simulators and Testbeds Mapped to the Stages of the Loop}
+\label{tab:datasets}
+\centering
+\footnotesize
+\begin{tabular}{L{4.0cm}L{4.6cm}cccccL{2.6cm}}
+\toprule
+\textbf{Resource} & \textbf{Content} & \textbf{Real} & \textbf{L1} & \textbf{L2} & \textbf{L3} & \textbf{L4} & \textbf{Missing for the loop} \\
+\midrule
+Telecom Italia Milan/Trentino \cite{barlacchi2015} & SMS, call, Internet per 235~m cell, 10~min, two months & \yes & \yes & \yes & \pt & \pt & Slices, actions, QoS \\
+NetMob23 \cite{martinezdurive2023netmob} & Demand of 68 services, 100~m, 20 French cities, 77 days & \yes & \yes & \yes & \pt & \pt & Actions, QoS, topology \\
+LTE / 5G channel-context datasets \cite{raca2018lte,raca2020fiveg} & Throughput with channel and context metrics & \yes & \yes & \yes & \no & \no & Slices, topology \\
+5G-NIDD \cite{samarakoon2022,siriwardhana2025nidd} & Flows from a 5G test network, benign and attacks & \yes & \yes & \no & \no & \no & Topology, slices \\
+CIC-IDS2017, UNSW-NB15 \cite{sharafaldin2018cicids,moustafa2015unsw} & Testbed-generated flows with attack labels & \pt & \yes & \no & \no & \no & Cellular context \\
+ISCX VPN-nonVPN, CESNET-QUIC22 \cite{drapergil2016vpn,luxemburk2023cesnet} & Encrypted and QUIC traffic (backbone for CESNET) & \yes & \yes & \no & \no & \no & Cellular context \\
+B5G slicing dataset \cite{farreras2024b5g} & Packet-level simulated eMBB/URLLC/mIoT flows, delay/jitter/loss & \no & \no & \pt & \yes & \pt & RAN, time series \\
+DeepSlice / 6G slicing sets \cite{botez2025} & Synthetic session records labelled by slice type & \no & \pt & \no & \no & \no & Time, topology \\
+GNNet / RouteNet data \cite{rusek2020routenet,ferriol2023routenetfermi} & Per-path delay for topologies and routings & \no & \no & \no & \yes & \no & RAN, slices \\
+\midrule
+Simu5G \cite{nardini2020} & OMNeT++ 5G NR system-level simulator & \no & \no & \no & \yes & \yes & Real traffic input \\
+ns-3 5G-LENA, ns-O-RAN \cite{patriciello2019lena,lacava2023nsoran} & ns-3 5G NR module; O-RAN E2 integration & \no & \no & \no & \yes & \yes & Real traffic input \\
+Colosseum / OpenRAN Gym / ColO-RAN \cite{bonati2021colosseum,bonati2023openrangym,polese2023coloran} & Emulated O-RAN with SDRs in the loop, slicing xApps & \pt & \no & \pt & \yes & \yes & Scale, city traffic \\
+OAI, srsRAN, FlexRIC, ORANSlice \cite{nikaein2014oai,schmidt2021flexric,cheng2024oranslice} & Open protocol stacks, RIC SDK, slicing platform & \pt & \no & \no & \yes & \yes & Scale, traffic \\
+WiLLM \cite{liu2025willm} & OAI platform with multi-slice scheduling for LLM services & \pt & \pt & \pt & \yes & \yes & Scale \\
+Sionna RT \cite{hoydis2023sionna} & Differentiable ray tracing for radio twins & \no & \no & \no & \yes & \no & Traffic, control \\
+\bottomrule
+\end{tabular}
+\\[2pt]
+\footnotesize ``Real'' = measured rather than simulated or synthetic (\pt{} = emulated with real radios or generated in a testbed). L1--L4: the resource can train or test that stage (\pt{} = only with substantial modelling).
+\end{table*}
+
+\subsection{Evaluation Practice by Stage}
+
+\textbf{Forecasters (L2).} Report persistence, seasonal-naive, ARIMA or Holt--Winters, a linear or tree model on lags, STID and at least one strong graph model such as Graph WaveNet \cite{zhang2018mobihoc,shao2022stid,wu2019gwnet}; ablate the graph; report MAE, RMSE and a scale-free error per slice, per regime (ordinary and holiday periods) and for the whole area as well as a dense crop; and report the forecast's value to the controller, not only its error (Section~\ref{sec:twin}). Benchmark runners make the baselines cheap \cite{shao2024basicts}.
+
+\textbf{Twins (L3).} Compare the twin's predictions with a reference independent of its training data---a packet-level simulator, an emulator or a testbed---across load levels, and list the effects the twin abstracts (retransmissions, scheduler dynamics, signalling, processing delay) \cite{dorcheh2026morph}. For a gate, report the approval rate, false approvals and false rejections against the realised outcome, the reward cost of interventions, and, where a guarantee is claimed, the calibration of the bound \cite{zhang2026opentwin,angelopoulos2021conformal}.
+
+\textbf{Controllers (L4).} Three practices make reported gains interpretable.
+\emph{Runs and intervals.} Train ten or more independent seeds, report interval estimates over seeds, and prefer robust aggregates such as the interquartile mean with bootstrap intervals and performance profiles \cite{agarwal2021}; seeds are an intrinsic source of variance \cite{henderson2018}, and cooperative MARL needs standardised protocols and ablations that isolate the source of improvement \cite{gorsane2022,papoudakis2021}. For paired comparisons over $n$ seeds, report effect sizes and correct for multiple comparisons (for example, Holm's procedure); with $n=10$ an exact two-sided Wilcoxon signed-rank test cannot give $p<0.002$, so a ``smallest possible'' $p$-value is not evidence of a large effect.
+\emph{A baseline ladder.} The 2026 survey of DRL for AI-RAN asks for three classes of baseline: heuristic or rule-based, non-DRL optimisation or model-based, and documented DRL baselines \cite{lu2026airan}. For slicing we recommend the ladder static split $\rightarrow$ default rule $\rightarrow$ rule tuned on the training data with a documented budget $\rightarrow$ the same rule with the forecast $\rightarrow$ forecast-informed MPC $\rightarrow$ oracle rule or MPC $\rightarrow$ perfect-information bound, plus IPPO and MAPPO as learned baselines \cite{dewitt2020ippo,yu2022mappo}. Each controller's position is then the fraction of the gap between the static split and the bound that it closes. Calibration of the rule, not the choice of learning algorithm, was the decisive factor in a benchmark of six DRL algorithms against a rule \cite{zhang2026rlscale}.
+\emph{Shift and timing.} Test on periods, traffic mixes and network sizes not seen in training, and measure inference and action-delivery latency on the platform where the controller would run, rather than assuming it \cite{lu2026airan}.
+
+\subsection{Reproducibility Checklist}
+
+Table~\ref{tab:checklist} lists the items that, in the audit, most often prevent results in this area from being reproduced or compared. It adapts general machine-learning and RL reproducibility practice \cite{pineau2021reproducibility,agarwal2021,gorsane2022} to the slicing loop.
+
+\begin{table}[t]
+\caption{Reproducibility Checklist for AI-Native Slicing Studies}
+\label{tab:checklist}
+\centering
+\footnotesize
+\begin{tabular}{L{1.3cm}L{6.4cm}}
+\toprule
+\textbf{Item} & \textbf{Report} \\
+\midrule
+Data & Source and licence; which parts are measured and which modelled; mapping of services to slices; preprocessing; release or generator \\
+Splits & Training, validation and test periods by date; no test-period use for tuning or checkpoint selection; one shifted test period \\
+SLA & Targets with their standard notion (PER, availability or air-interface reliability) and closest 5QI \\
+Forecaster & Persistence, seasonal, linear and graph baselines; several metrics; whole area, not only a dense crop; value to the controller \\
+Twin & Fidelity against an independent reference; abstracted effects; synchronisation interval; gate decision errors \\
+Controller & MDP or Dec-POMDP specification (observations, actions, reward, discount, interval); ten or more seeds; intervals and effect sizes; training budget \\
+Baselines & Tuned rule with a documented budget; MPC or optimisation bound; IPPO/MAPPO; oracle where defined \\
+Placement & O-RAN loop (rApp, xApp, dApp) and measured decision latency \\
+Negative results & Ablations that did not help, with the same detail \\
+Artefacts & Code, environment, configuration, seeds; hardware and run time \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Specification of a Unified Slicing Dataset}
+
+We propose that a dataset for closed-loop slicing research provide, for each cell, slice and decision interval:
+\begin{enumerate}
+\item \emph{Demand}: per-slice offered traffic, ideally measured, with its mapping to slices documented (per-service data such as NetMob23 \cite{martinezdurive2023netmob} or a decomposition method \cite{zhang2020microscope} can supply it);
+\item \emph{Topology}: cell positions and adjacency, and the interference or load coupling between cells;
+\item \emph{Action}: the resource share allocated to each slice by a logged behaviour policy, so that offline RL is possible \cite{levine2020offline};
+\item \emph{Outcome}: per-slice utilisation, latency (median and tail), jitter, loss, served fraction and SLA outcome;
+\item \emph{Context}: calendar, events and scenario labels (e.g., traffic-mix changes, outages);
+\item \emph{Splits}: fixed training, validation and test periods, including at least one period with a different regime.
+\end{enumerate}
+Where demand is real but outcomes are modelled, as is unavoidable without operator access, the dataset should separate measured from modelled columns, state the calibration source of every model, and report a comparison with a packet-level simulator. A datasheet should accompany the release \cite{gebru2021datasheets}, and licences of the source data must be respected (the Milan data are released under the Open Database License, whose share-alike terms apply to derived databases).

@@ -1,0 +1,91 @@
+\section{L4: Multi-Agent Reinforcement Learning for Slice Allocation}
+\label{sec:marl}
+
+The allocate layer turns forecasts and twin predictions into resource decisions. Multi-agent formulations follow from the structure of the network: each cell, slice, tenant or domain is an agent, and agents interact through interference, shared transport and shared computing. Recent reviews cover MARL for slicing by algorithm family \cite{peerj2026marl} and deep RL for O-RAN by application \cite{lu2026airan}; here we organise the literature by what the agents control, how they are kept safe, and how strong the evidence for their gains is.
+
+\subsection{Problem Formulations}
+
+\textbf{Who is an agent.} Four choices recur. \emph{Per-cell agents} partition each cell's resources among slices and coordinate with neighbours that interfere with them: coordinated multi-agent DRL for inter-cell slicing \cite{hu2022icc}, its distributed and transfer-learning extensions with load-coupled interference \cite{hu2023network,hu2023ojcoms}, graph attention between base stations in dense networks \cite{shao2021gatmarl}, and correlated Q-learning across gNBs \cite{zhou2021ran}. \emph{Per-slice agents} each pursue one slice's SLA and compete for a shared budget: OnSlicing's individualised agents \cite{liu2021onslicing}, CMARS, which handles a variable number of slices \cite{zangooei2024cmars}, and CoSlice \cite{wang2026coslice}. \emph{Per-tenant or per-domain agents} trade or place resources across owners and domains \cite{boateng2023cooperativ,panitsas2025slicepilot,mayaleh2026orion}. \emph{Per-device agents} control mobile infrastructure such as UAV or virtual base stations together with slices \cite{bista2025uavmarl,farhoudi2026,zhou2023multi}. FAROS uses a fourth variant, one agent per traffic cluster \cite{eftekhari2026faros}.
+
+\textbf{What is decided and how often.} Actions are PRB shares per slice and cell, bandwidth shares, admission of slice requests, placement of virtual network functions, or the transmit power and position of aerial nodes. Rewards combine SLA satisfaction with resource use, and some add a reconfiguration penalty to limit signalling \cite{li2026}. Control intervals range from milliseconds (xApps) to minutes (rApps); few studies state where in the O-RAN hierarchy their controller would run, a gap also noted by the AI-RAN survey \cite{lu2026airan}.
+
+\subsection{Algorithms in Use}
+
+The audit (Section~\ref{sec:audit}) finds 30 of the 74 full-text studies multi-agent. MADDPG variants dominate continuous-action formulations: an improved MADDPG for multi-objective RAN slicing \cite{imaddpg2023}, a central--distributed MADDPG for space--air--ground networks \cite{zhou2023multi}, a twin-assisted MADDPG with a dual-channel critic for industrial slicing \cite{tang2023dtslicing}, MADDPG for resource trading \cite{boateng2023cooperativ} and an incremental MADDPG validated on an edge testbed \cite{li2023incrementa}. MAPPO appears in FAROS \cite{eftekhari2026faros}, in an attention-enhanced variant for latency spikes \cite{fatehi2026interpreta} and in UAV studies, one of which compares MAPPO, MADDPG and MADQN \cite{bista2025uavmarl,farhoudi2026}. Value decomposition is used for explainable allocation \cite{salehi2025prioritize} and, with conservative Q-learning, for offline MARL from logged data \cite{eldeeb2026xai}. Distributed TD3 agents with a centrally trained ``generalist'' fine-tuned into local ``specialists'' address transfer across cells \cite{hu2023ojcoms}. A multi-agent stochastic-game formulation with parallel decisions and a reconfiguration-aware reward is evaluated on an ns-3-based simulator \cite{li2026}. Learned communication protocols between slice agents \cite{rezazadeh2023intelligib}, hierarchical and meta-learning designs \cite{lotfi2025meta} and LLM coordinators \cite{wang2026coslice} add structure above the agents. Mean-field critics, which keep the critic's size independent of the number of neighbours \cite{yang2018}, are absent from the audited slicing literature except in the companion study (Section~\ref{sec:case}).
+
+Single-agent DRL remains the reference against which most MARL designs are compared, and its strongest systems are experimental. OnSlicing learns online on an OpenAirInterface testbed with a constraint-aware policy update, proactive switching to a rule-based policy and offline imitation of that rule at the start \cite{liu2021onslicing}. Atlas calibrates a learned simulator to the real network, trains offline in it and learns safely online, reporting 63.9\% and 85.7\% lower regret than the state of the art \cite{liu2022atlas}. ColO-RAN, OpenRAN Gym and PandORA train and evaluate slicing and scheduling xApps on Colosseum with 7 base stations and 42 users, and PandORA's benchmark of 23 xApps shows that reward design, action space and decision timescale change the outcome \cite{polese2023coloran,bonati2022closedloop,tsampazi2024pandora}. OSC-RIC and srsRAN closed loops \cite{barker2025real} and time-varying latency SLAs in OpenRAN Gym \cite{raftopoulos2024} extend this line.
+
+Table~\ref{tab:marl} summarises representative studies.
+
+\begin{table*}[t]
+\caption{Representative Learning-Based Slice Allocation Studies}
+\label{tab:marl}
+\centering
+\footnotesize
+\begin{tabular}{L{2.8cm}L{2.3cm}L{2.6cm}L{2.9cm}L{2.4cm}L{2.4cm}}
+\toprule
+\textbf{Work} & \textbf{Agents} & \textbf{Learner} & \textbf{Environment / data} & \textbf{Safety or twin} & \textbf{Statistics (audit)} \\
+\midrule
+OnSlicing \cite{liu2021onslicing} & Per slice & Online DRL, constraint-aware update & OAI end-to-end testbed & Switching to a rule & None reported \\
+Atlas \cite{liu2022atlas} & Single & BO + Bayesian NN + safe GP & OAI/ODL/edge prototype & Calibrated learned simulator & None reported \\
+TL-DIRP \cite{hu2023ojcoms} & Per cell & Distributed TD3, transfer & System-level simulator, load-coupled interference & -- & None reported \\
+GAT-MARL \cite{shao2021gatmarl} & Per BS & Graph attention + DQN/A2C & Simulated dense network & -- & None reported \\
+COQRA \cite{zhou2021ran} & Per gNB & Correlated Q-learning & MATLAB, five gNBs & -- & 10 runs, 95\% CI \\
+CMARS \cite{zangooei2024cmars} & Per slice, variable count & Constrained cooperative MARL & Not stated in abstract & Lagrangian SLA constraint & Not determinable \\
+DT-LNS \cite{li2024dtlns} & Single & Safe RL & Not stated in abstract & Twin pre-verifies SLA risk & Not determinable \\
+SafeSlice \cite{nagib2025safeslice} & Single & Safe DRL & Simulation, real VR gaming traffic & Projection to nearest safe action & None reported \\
+PandORA \cite{tsampazi2024pandora} & Single xApp & 23 DRL agents & Colosseum emulator & -- & Averaged repetitions \\
+SliceWise \cite{wu2026slicewise} & Multi-agent & D3QN + LSTM encoding & O-RAN simulation & Joint admission & 150 test episodes \\
+FAROS \cite{eftekhari2026faros} & Per traffic cluster (3) & MAPPO (CTDE) + LSTM forecast & Twinned commercial LTE traces; ns-3 check & Symbolic arbiter & 10 seeds, CIs, tests \\
+CoSlice \cite{wang2026coslice} & Per slice + LLM coordinator & CTDE (TD3 critics, PPO clipping) & ORANSlice + OAI RFsim, one gNB & -- & Single traffic seed \\
+Companion study \cite{companion2026} & Per cell, shared actor & MADDPG, IPPO, MAPPO & Milan city twin, 25-cell main comparison & One-step twin gate & 10 seeds, CIs, tests \\
+\bottomrule
+\end{tabular}
+\\[2pt]
+\footnotesize ``--'': none. ``Statistics'' as coded in the audit (Section~\ref{sec:audit}); ``not determinable'' for studies coded from abstracts.
+\end{table*}
+
+\subsection{Safety and Constraint Mechanisms}
+
+A slicing agent that explores on a live network can violate SLAs; one that has learned in a simulator can fail on unseen conditions. Four families of mechanism are used (Table~\ref{tab:safety}).
+\emph{Baseline switching} hands control to a rule when a learned estimator predicts an SLA miss, as in OnSlicing \cite{liu2021onslicing}; it is simple and auditable but slows learning, and it is only as good as the estimator.
+\emph{Projection layers} map each proposed action to the nearest action that a learned cost model deems safe, as in SafeSlice for instantaneous latency constraints \cite{nagib2025safeslice}.
+\emph{Constrained optimisation} treats SLAs as constraints of a constrained MDP: Lagrangian MARL in CMARS \cite{zangooei2024cmars}, a CVaR constraint for slice scaling on Milan traffic \cite{sulaiman2023}, and an adaptive Lagrangian PPO \cite{li2026ppo}; model-based RL with a kernel classifier and a self-assessment mechanism keeps violations acceptable during learning \cite{alcaraz2023kernel}.
+\emph{Pre-execution gates} evaluate each proposal before it is applied: FAROS's arbiter changed 22.61\% of the actor's proposals and removed the prohibited actions of its trace \cite{eftekhari2026faros}; DT-LNS pre-verifies the SLA risk of candidate actions in a twin with predictive uncertainty \cite{li2024dtlns}; OpenTwin admits an xApp action only when the conformal range of its predicted outcome lies in the safe region and keeps false approvals an order of magnitude below the operator's budget \cite{zhang2026opentwin}; a twin-fidelity-aware arbiter falls back to the best previously observed action when the twin's prediction error drifts \cite{almohammedi2026twin}; and xTRUCE arbitrates conflicting, possibly hallucinated LLM-generated xApp proposals under a constraint hierarchy \cite{xia2026xtruce}.
+Transfer learning \cite{nagib2023hybrid}, offline RL \cite{eldeeb2026xai}, explanation-guided training \cite{rezazadeh2023explanatio,salehi2025prioritize,fatehi2026interpreta} and symbolic distillation of anticipatory policies \cite{jabbari2026sia} complement these mechanisms by making a policy safer to start with or easier to inspect.
+
+\begin{table}[t]
+\caption{Safety and Constraint Mechanisms in Learned Slicing}
+\label{tab:safety}
+\centering
+\scriptsize
+\begin{tabular}{@{}L{1.5cm}L{2.0cm}L{2.0cm}L{2.0cm}@{}}
+\toprule
+\textbf{Family} & \textbf{Examples} & \textbf{Guarantee} & \textbf{Cost} \\
+\midrule
+Baseline switching & OnSlicing \cite{liu2021onslicing} & As good as the failure estimator & Slower learning; rule must exist \\
+Projection layer & SafeSlice \cite{nagib2025safeslice} & Per step, w.r.t.\ learned cost model & Model errors become unsafe actions \\
+Constrained RL & CMARS \cite{zangooei2024cmars}, \cite{sulaiman2023,li2026ppo} & In expectation or CVaR & Violations during training \\
+Pre-execution gate & FAROS \cite{eftekhari2026faros}, DT-LNS \cite{li2024dtlns}, OpenTwin \cite{zhang2026opentwin} & Bounded by twin fidelity; conformal budget in OpenTwin & Rejects good actions when the twin is wrong \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{How Strong Is the Evidence for Learned Controllers?}
+
+The evidence that MARL improves slicing decisions is weaker than the number of positive results suggests, for three reasons that the audit quantifies in Section~\ref{sec:audit}.
+
+\textbf{Baselines.} Most studies compare a proposed learner with other learners, a static split or an untuned heuristic. Where calibrated rules are included, they are hard to beat. FAROS, with ten seeds and corrected significance tests, reports that its fixed threshold rule scores a higher reward than the forecast-aware MAPPO controller (0.3015 against 0.2778) and makes no superiority claim \cite{eftekhari2026faros}. In ns-3 Wi-Fi slicing, a uniform split and an untrained LLM policy formed the Pareto front while four RL agents did not \cite{rosales2025}. Outside slicing, a calibrated autoscaling rule had the lowest cost on all six workloads against six DRL algorithms, although it trailed the best RL agents on bursty and flash traffic \cite{zhang2026rlscale}; in optical networks, simple heuristics matched or outperformed published RL solutions on recreated problems from five landmark papers \cite{doherty2025rmsa}; and in video streaming, learned controllers struggled to beat a buffer-based rule with real users \cite{yan2020puffer}. Optimisation and MPC-style comparators, which bound what any controller can achieve, appear in only 12 of the 74 audited full-text studies, and MPC-style ones in two \cite{wang2026coslice,sulaiman2026}. Hybrid designs that let RL prune the search of an exact solver \cite{zhu2021neuroplan} or that compare against an ILP optimum \cite{panitsas2025slicepilot} show how optimisation can be brought into the comparison.
+
+\textbf{Statistics.} Variability over independent training runs is rarely reported (Section~\ref{sec:audit}); in deep RL, results from few runs can reverse rankings \cite{henderson2018,agarwal2021}, and a meta-analysis of cooperative MARL recommends standardised protocols and ablations that show the true source of an improvement \cite{gorsane2022}.
+
+\textbf{Simulators.} Most studies train and test in their own simulator. Custom simulators can omit protocol-stack effects such as retransmissions and signalling overhead; MORPH trains agents that differ only in the source of their throughput feedback and finds that fusing OAI-measured and simulated throughput gives better SLA compliance on the OAI stack than either source alone \cite{dorcheh2026morph}. Real-stack platforms \cite{polese2023coloran,cheng2024oranslice,schmidt2021flexric} address fidelity but not scale.
+
+\textbf{Lessons learned.}
+\begin{itemize}
+\item Per-cell agents with parameter sharing scale to any network size; per-slice agents need a mechanism for a variable number of slices \cite{zangooei2024cmars}; both need an explicit treatment of the shared budget.
+\item SLAs belong in constraints or gates, not only in reward terms; the four safety families trade guarantee strength against learning speed and dependence on a model.
+\item The relevant question is not whether a learner beats a static split but how much of the gap between a tuned rule and an optimisation bound it closes, at what tuning cost.
+\end{itemize}
+
+\textbf{Open issues.} (i) Head-to-head comparisons of MARL with forecast-informed MPC and perfect-information bounds on real traffic; (ii) mean-field and other size-independent critics evaluated at city scale; (iii) constrained MARL with per-slice tail-latency constraints rather than averages; and (iv) transfer of policies trained in twins to real stacks, measured rather than assumed.

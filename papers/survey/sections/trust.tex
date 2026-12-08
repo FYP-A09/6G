@@ -1,0 +1,48 @@
+\section{Security, Trust and Cost}
+\label{sec:trust}
+
+A twin-assisted, learning-based slicing loop adds components that can be attacked, that must be trusted before they act, and that cost compute and energy. This section covers the three concerns as they apply across the layers of the taxonomy.
+
+\subsection{Attack Surface of the Loop}
+
+\textbf{Learned controllers.} Deep RL policies can be misled by small perturbations of their observations \cite{huang2017adv}, and slicing controllers have been attacked directly: an adversary that learns a surrogate of an RL slicing policy can jam selected resource blocks to disrupt it \cite{shi2021attack}, a learned jammer degrades a multi-agent slicing policy with multiple actors and a centralised critic, against which defensive training was studied \cite{wang2023robustslicing}, and adversarial manipulation of AI-driven RAN slicing has been linked to SLA violations and recovery strategies \cite{tashman2026adversarial}. Every MARL design that exchanges observations between cells adds a channel through which a compromised cell can mislead its neighbours.
+
+\textbf{Forecasters and encoders.} A forecaster trained on telemetry can be poisoned through that telemetry, and an encoder pretrained on traffic inherits any bias of its corpus; the dataset-shortcut and payload-dependency findings of Section~\ref{sec:ssl} are the benign version of the same weakness \cite{beltiukov2025demystify}.
+
+\textbf{The twin and the RIC.} The twin holds a near-complete model of the network and is therefore a high-value target; DT-specific threats are surveyed in \cite{alcaraz2022dtsec}, and the O-RAN architecture's openness widens the attack surface through third-party xApps, open interfaces and shared cloud infrastructure \cite{polese2023oran}. Conflicting or hallucinated actions from several xApps, including LLM-driven ones, call for arbiters with explicit safety guarantees \cite{xia2026xtruce,bakri2025mitigating}. ETSI ZSM's proof of concept on trustworthy zero-touch management used two twins as a sandbox to predict and mitigate attacks \cite{etsipoc15}, which shows that the same twin that validates a slice allocation can also be used to test a defence.
+
+\subsection{Trust Before Action}
+
+Trust in a learned slicing decision has three components: the twin's fidelity, the controller's predictability and the operator's ability to inspect both. Fidelity can be bounded: conformal gates bound the rate of false approvals by a budget set by the operator \cite{zhang2026opentwin,angelopoulos2021conformal}, and fidelity-aware arbiters stop trusting a drifting twin \cite{almohammedi2026twin}. ITU-T Y.3091 names trustworthiness among the capability dimensions of a digital-twin network \cite{itu3091}. Predictability is improved by constraints and gates (Section~\ref{sec:marl}). Inspectability is addressed by explanation-guided training \cite{rezazadeh2023explanatio}, explainable value decomposition \cite{salehi2025prioritize}, attention-based interpretation of MAPPO \cite{fatehi2026interpreta}, symbolic interpretation of forecast-augmented agents \cite{jabbari2026sia} and controllers written as readable code \cite{tarzjani2026evolving}. None of these yet comes with an operator study that shows the explanations change decisions.
+
+\subsection{Privacy}
+
+Slice telemetry reveals customer behaviour, and operators are reluctant to share it, which is one cause of the data scarcity documented in Section~\ref{sec:audit}. Federated learning keeps raw data local \cite{mcmahan2017fl}; it has been used to train slicing twins with differential privacy \cite{abdelbasset2023}, to train forecasters and allocators across industrial sites \cite{ayepah2024} and to detect faults across operator domains \cite{bourgerie2023}. Traffic FMs can be designed to exclude payloads and addresses from their inputs \cite{beltiukov2023netfound}. Aggregated, cell-level public data such as Milan and NetMob23 avoid user-level privacy issues by design \cite{barlacchi2015,martinezdurive2023netmob}, at the price of losing per-user structure.
+
+\subsection{Cost and Compute}
+
+Learned slicing has to pay for itself: if a controller gains one percent of reward over a tuned rule, its training, retraining, monitoring and twin must cost less than that gain is worth. Table~\ref{tab:cost} collects the cost drivers by layer with figures reported in the sources.
+
+\textbf{Training.} Foundation models are the most expensive component: netFound reports pretraining over 5{,}000~GPU-hours on a billion-token-scale corpus \cite{beltiukov2023netfound}. Energy and carbon accounting for such training is now expected in machine learning \cite{strubell2019} but is absent from the audited slicing studies. MARL controllers need thousands of simulated episodes per seed, which is why twins and surrogate simulators exist; packet-level simulators and emulators are orders of magnitude slower and cannot replay a city over weeks.
+
+\textbf{Inference.} Model choice changes inference cost by orders of magnitude. NetMamba reports up to 60 times faster inference than transformer baselines \cite{wang2024netmamba} and Traffic-MoE a 41\% reduction in inference latency \cite{zhou2026trafficmoe}. In CoSlice, the learned agents decide in milliseconds while the LLM coordinator takes hundreds of milliseconds per call, which places it in the non-real-time RIC \cite{wang2026coslice}. In the companion study, a 19{,}332-parameter shared actor takes \infSmall~ms for 25 cells and \infCity~ms for all 10{,}000 cells on one CPU thread, against \mpcMs~ms for an MPC at 25 cells \cite{companion2026}.
+
+\textbf{Lifecycle.} 3GPP TS 28.105 specifies AI/ML model management in the management plane \cite{tgpp28105}, and O-RAN defines an AI/ML workflow of training, deployment and monitoring \cite{polese2023oran}; each retraining after a traffic-mix change and each twin resynchronisation is an operational cost that slicing studies do not yet report.
+
+\begin{table}[t]
+\caption{Cost Drivers of the Slicing Loop, With Reported Figures}
+\label{tab:cost}
+\centering
+\scriptsize
+\begin{tabular}{@{}L{1.1cm}L{2.6cm}L{3.9cm}@{}}
+\toprule
+\textbf{Layer} & \textbf{Main cost driver} & \textbf{Reported figure} \\
+\midrule
+L1 SSL/FM & Pretraining corpus and compute & 5{,}000 GPU-hours, 4.2B-flow corpus \cite{beltiukov2023netfound}; Mamba inference up to 60$\times$ faster \cite{wang2024netmamba} \\
+L2 Forecast & Training on city-scale grids; $N^2$ adjacency for learned-graph models & Learned-adjacency models need an $N\times N$ matrix (Section~\ref{sec:tut-tgnn}) \\
+L3 Twin & Fidelity vs speed; resynchronisation & Conformal gate with drift detector \cite{zhang2026opentwin} \\
+L4 Control & Episodes per seed; decision latency & ms-scale agents vs hundreds of ms for an LLM coordinator \cite{wang2026coslice}; \infCity~ms for a 10{,}000-cell actor \cite{companion2026} \\
+Lifecycle & Retraining, monitoring & AI/ML management in TS 28.105 \cite{tgpp28105} \\
+\bottomrule
+\end{tabular}
+\end{table}

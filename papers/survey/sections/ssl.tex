@@ -1,0 +1,58 @@
+\section{L1: Self-Supervised Learning and Foundation Models for Network Data}
+\label{sec:ssl}
+
+The represent layer turns telemetry into features that the predict and allocate layers can use. In the slicing loop the case for SSL rests on two premises: that networks produce far more unlabelled data (packet traces, flow records, KPI counters, alarms) than labelled data, and that a representation learned once transfers across tasks, cells and operators. This section reviews the evidence for both premises in the three areas where it exists---traffic classification and security, telemetry and spatio-temporal forecasting, and large language models applied to networking---and then examines what has been done for slicing itself.
+
+\subsection{Traffic Foundation Models}
+
+\textbf{From pretrained encoders to foundation models.} ET-BERT pretrains a transformer on unlabelled encrypted traffic to obtain contextualised datagram-level representations and fine-tunes it for classification \cite{lin2022etbert}; the systematic review of network-traffic foundation models (NT-FMs) treats it as the first complete NT-FM \cite{perezjove2026}. YaTC replaces the BERT objective with a masked autoencoder over a multi-level flow representation \cite{zhao2023yatc}, and Mean MAE adds a teacher--student scheme with flow mixing so that reconstruction is not confined to isolated flows \cite{liu2026mmae}. NetGPT builds a generative pretrained model for both traffic understanding and traffic generation, with a unified text encoding of multi-pattern traffic \cite{meng2023netgpt}; Lens adds knowledge-guided masked-span prediction and reframes classification as closed-ended generation to cope with new classes \cite{li2024lens}. NetMamba replaces the transformer with a unidirectional Mamba state-space model and reports accuracy near 99\% on six public datasets with up to 60 times faster inference \cite{wang2024netmamba}, and Traffic-MoE routes tokens to sparse experts to cut inference latency for security analysis \cite{zhou2026trafficmoe}. Contrastive alternatives use generative and contrastive SSL for encrypted traffic \cite{towhid2026}, SSL with confident learning to handle noisy labels \cite{eslami2025sslcl}, and graph contrastive learning over flow graphs \cite{xu2024sslnids}. Table~\ref{tab:ssl} summarises representative models.
+
+\textbf{What the evaluations show.} The headline results are strong, but three independent lines of evidence qualify them. First, benchmarking: NetBench, built from seven public datasets and 20 tasks, was motivated by the observation that studies use different datasets and that improper train/test separation causes leakage \cite{qian2024netbench}. Second, representation quality: a study of four NFMs on five datasets found that all of them have anisotropic embedding spaces, inconsistent sensitivity to features, an inability to separate high-level context and a dependence on payload, and that fixing these issues raised $F_1$ by up to 0.35 without architectural changes \cite{beltiukov2025demystify}. netFound turns these diagnostics into design principles---protocol-aware tokenisation, operational-context embeddings, burst--flow hierarchical attention and payload-free inputs---and reports better frozen-encoder results and context discrimination than earlier models, with code, weights and a pretraining corpus of 4.2~billion flows released \cite{beltiukov2023netfound}. Third, synthesis: the systematic review of 51 NT-FM studies concludes that cross-task transfer remains limited, terabyte-scale corpora are scarce and efficiency techniques are only emerging \cite{perezjove2026}. The general machine-learning literature adds two cautions that apply directly: pretraining gains on tabular data often vanish against tuned models and gradient-boosted trees \cite{rubachev2022revisiting}, and security datasets are prone to sampling bias and leakage \cite{arp2022dos}.
+
+\begin{table*}[t]
+\caption{Representative Self-Supervised and Foundation Models for Network Data}
+\label{tab:ssl}
+\centering
+\footnotesize
+\begin{tabular}{L{3.0cm}L{3.4cm}L{2.5cm}L{3.2cm}L{3.5cm}}
+\toprule
+\textbf{Work} & \textbf{Objective / architecture} & \textbf{Input unit} & \textbf{Evaluated on} & \textbf{Note from the source} \\
+\midrule
+ET-BERT \cite{lin2022etbert} & Masked pretraining, transformer & Datagrams of encrypted flows & Encrypted traffic classification & First complete NT-FM per \cite{perezjove2026} \\
+YaTC \cite{zhao2023yatc} & Masked autoencoder, transformer & Multi-level flow representation & Traffic classification & Addresses labelling cost \\
+NetGPT \cite{meng2023netgpt} & Generative pretraining & Header/payload as unified text & Understanding and generation & Header-field shuffling for adaptation \\
+Lens \cite{li2024lens} & Knowledge-guided masked spans & Packets with textual context & Classification and generation & Generation framing for new classes \\
+NetMamba \cite{wang2024netmamba} & Pretraining, unidirectional Mamba & Byte-level flow representation & Six public datasets & Up to 60$\times$ faster inference \\
+netFound \cite{beltiukov2023netfound} & Pretraining, hierarchical attention & Bursts and flows, no payload & Frozen and fine-tuned benchmarks & Code, weights, 4.2B-flow corpus released \\
+Traffic-MoE \cite{zhou2026trafficmoe} & Sparse mixture of experts & Traffic tokens & Four security tasks & Throughput and latency gains \\
+MMAE \cite{liu2026mmae} & Teacher--student MAE, flow mixing & Bytes across flows & Encrypted traffic classification & Multi-granularity context \\
+Xu \emph{et al.} \cite{xu2024sslnids} & Graph contrastive learning & Flow graph (edges) & Multi-class intrusion detection & Unsupervised attack-type separation \\
+Dai \emph{et al.} \cite{dai2026stgcl} & Spatio-temporal graph contrastive & Timestamped flow graphs & Intrusion detection & SSL with a temporal GNN encoder \\
+STEP \cite{shao2022step} & Pretraining on long histories & Multivariate time series & STGNN forecasting & Pretraining extends STGNN context \\
+UoMo \cite{chai2025uomo} & Diffusion + transformer FM & Mobile traffic of many cities & Short/long-term forecasting, generation & Universal mobile-traffic model \\
+\bottomrule
+\end{tabular}
+\\[2pt]
+\footnotesize Entries are taken from each work's abstract; accuracy figures are not comparable across rows because datasets, splits and metrics differ \cite{qian2024netbench,perezjove2026}.
+\end{table*}
+
+\subsection{Self-Supervision for Telemetry and Spatio-Temporal Data}
+
+Closer to the slicing loop, SSL has been applied to time series and graphs rather than packets. TS2Vec learns contrastive representations of time series at multiple scales \cite{yue2022ts2vec}. For spatio-temporal graphs, STEP pretrains a model on very long histories and uses it to enrich an STGNN that otherwise sees only the last hour \cite{shao2022step}, and a systematic study of contrastive signals for spatio-temporal graph forecasting found that graph-level contrast in a joint-learning scheme helped most, while the model was insensitive to the semantics of the augmentations \cite{liu2022stgcl}. Universal mobile-traffic models such as UoMo pretrain on traffic from several urban environments for short- and long-term forecasting and generation \cite{chai2025uomo}, and Vision-LLM forecasting adapts pretrained language models to grid traffic \cite{yang2025stvision}. A timestamp-aware spatio-temporal graph contrastive model for intrusion detection, with an E-GraphSAGE and LSTM encoder and temporal, spatial and feature contrasts \cite{dai2026stgcl}, is the clearest bridge between the SSL and TGNN pillars in the networking literature. In the twin literature, one federated graph-learning NDT for slicing uses a self-supervision method to improve generalisation across large networks \cite{abdelbasset2023}.
+
+\subsection{Large Language Models in the Slicing Loop}
+
+LLMs are pretrained with self-supervised next-token prediction and have been adapted to telecommunications \cite{zhou2025llm} and to networking tasks such as prediction and optimisation \cite{wu2024netllm}. In the audited slicing studies they appear in four roles: as the encoder of the RL state, with prompt tuning or retrieval augmentation \cite{lotfi2025prompt,lotfi2025oran}; as a coordinator that sets per-slice preferences for learned agents, as in CoSlice, which serves a 4B-parameter model as a non-real-time rApp \cite{wang2026coslice}; as negotiating agents that consult a twin before proposing \cite{chergui2025llm,chergui2026mitigating}; and as a generator of controllers, either as an advisor to an RL placement policy \cite{mayaleh2026orion} or by evolving readable xApp code \cite{tarzjani2026evolving}. In a model-free Wi-Fi slicing comparison, an LLM policy that was neither trained nor fine-tuned appeared on the first Pareto front together with a uniform split, while four RL agents did not \cite{rosales2025}. These are promising results, but they inherit the evaluation issues of Section~\ref{sec:audit}: few report variability over runs, and the inference cost of an LLM (hundreds of milliseconds in CoSlice's measurements \cite{wang2026coslice}) confines it to the non-real-time loop.
+
+\subsection{SSL for Slicing: A Near-Empty Intersection}
+
+Among the 559 screened records only one learns a representation with a self-supervised objective for a slicing decision: a semi-supervised VAE with contrastive learning that maps network states to allocations and is compared with exhaustive search and DQN \cite{nouri2024generative}. Outside the screened set, the federated graph-learning twin above uses self-supervision \cite{abdelbasset2023}. We found no study that pretrains an encoder on cell- or slice-level telemetry and measures its value as the state of a slicing controller or as the input of a slice-demand forecaster. The companion study summarised in Section~\ref{sec:case} tried both on a flow-security dataset and on city traffic and found no gain from pretraining against raw features once duplicated rows and identifier columns were removed \cite{companion2026}; one negative result does not settle the question, but it shows how easily a positive one could be produced by an unclean split.
+
+\textbf{Lessons learned.}
+\begin{itemize}
+\item Traffic FMs are maturing quickly, but their reported gains depend on datasets, splits and leakage control as much as on the model; benchmark suites and representation diagnostics are now available and should be used \cite{qian2024netbench,beltiukov2025demystify}.
+\item The value of SSL is largest where hand-crafted features are poor and labels scarce (encrypted payloads, raw radio measurements, long multivariate histories); for aggregate cell traffic at minute scales, strong raw-feature baselines are hard to beat.
+\item LLMs enter the slicing loop as coordinators and policy generators rather than as encoders; their latency places them in the non-real-time RIC.
+\end{itemize}
+
+\textbf{Open issues.} (i) Pretraining on slice-level KPIs and RAN telemetry, with an evaluation of the representation as controller state rather than as a classifier input; (ii) leakage-safe protocols across cells and time for telemetry SSL; (iii) a public corpus of RAN telemetry comparable to the flow corpora released for traffic FMs \cite{beltiukov2023netfound}; and (iv) cost-aware comparison, since a pretrained encoder must pay for its pretraining compute with downstream gains (Section~\ref{sec:trust}).

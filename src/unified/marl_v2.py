@@ -45,10 +45,10 @@ CACHE = ROOT / "data" / "processed" / "unified" / "marl_v2_data.npz"
 HALO = 12  # 10x10 block plus a one-cell ring
 
 
-def build_data():
-    """Demand and v2 forecast for the central 25 cells over days 0-51 (cached)."""
-    if CACHE.exists():
-        z = np.load(CACHE)
+def build_data(days: int = TEST_DAYS[1], cache: Path = CACHE):
+    """Demand and v2 forecast for the central 25 cells over days 0..days-1 (cached; default days 0-51)."""
+    if cache.exists():
+        z = np.load(cache)
         return z["demand"], z["forecast"]
     cfg = ModelConfig()
     block = load_block_activity(MILAN)
@@ -60,7 +60,7 @@ def build_data():
     lo = 44
     cells = np.array([r * GRID + c for r in range(lo, lo + HALO) for c in range(lo, lo + HALO)])
     cs_h = cs[cells]
-    T = TEST_DAYS[1] * DAY
+    T = days * DAY
     D = np.zeros((T, HALO * HALO, 3), np.float32)
     for a in range(0, T, DAY):
         D[a:a + DAY] = np.asarray(grid[a:a + DAY])[:, cells] * scale
@@ -74,7 +74,7 @@ def build_data():
     with torch.no_grad():
         for t in range(DAY + WINDOW, T - 1):
             F[t] = (model(v2.make_window(D, t, compact, cs_h, 0), ei).numpy() * cs_h)
-    np.savez_compressed(CACHE, demand=D[:, idx25], forecast=F[:, idx25])
+    np.savez_compressed(cache, demand=D[:, idx25], forecast=F[:, idx25])
     return D[:, idx25], F[:, idx25]
 
 

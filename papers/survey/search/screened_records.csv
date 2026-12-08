@@ -1,0 +1,585 @@
+sources,ids,year,title,screening_decision,method_tags
+arXiv,arXiv:2311.16876,2023,Digital Twin-Enhanced Deep Reinforcement Learning for Resource Management in Networks Slicing,included,DT RL
+IEEE+arXiv,IEEE:10.1109/lwc.2025.3618622 arXiv:2505.08328,2025,AI-Driven Digital Twins: Optimizing 5G/6G Network Slicing with NTNs,included,DT RL FC
+arXiv,arXiv:2407.10987,2024,Adaptive Digital Twin and Communication-Efficient Federated Learning Network Slicing for 5G-enabled Internet of Things,included,DT MARL RL FC
+arXiv,arXiv:2310.19079,2023,Digital Twin-Driven Network Architecture for Video Streaming,included,DT
+arXiv,arXiv:2410.20151,2024,A Digital Twin-based Intelligent Network Architecture for Underwater Acoustic Sensor Networks,included,DT MARL RL FC
+arXiv,arXiv:2305.10273,2023,"Digital Twin for Non-Terrestrial Networks: Vision, Challenges, and Enabling Technologies",included,DT
+arXiv,arXiv:2310.09299,2023,Digital Twin Assisted Deep Reinforcement Learning for Online Admission Control in Sliced Network,included,DT RL
+arXiv,arXiv:2301.00519,2023,Holistic Network Virtualization and Pervasive Network Intelligence for 6G,included,DT
+arXiv,arXiv:2604.06882,2026,"Telecom World Models: Unifying Digital Twins, Foundation Models, and Predictive Planning for 6G",included,DT FC SSL
+arXiv,arXiv:2511.19175,2025,LLM-Based Agentic Negotiation for 6G: Addressing Uncertainty Neglect and Tail-Event Risk,included,DT FC SSL
+arXiv,arXiv:2511.01989,2025,A Modular DTaaS Architecture for Predictive Slice Management in 6G Systems,included,DT FC
+arXiv,arXiv:2601.19027,2026,Design and Evaluation of Next-Generation Cellular Networks through Digital and Physical Open and Programmable Platforms,included,DT
+arXiv,arXiv:2511.00955,2025,Optimizing Energy and Latency in 6G Smart Cities with Edge CyberTwins,included,DT RL
+arXiv,arXiv:2609.15704,2026,AI-Native Open RAN: A Roadmap from xApps and rApps to Autonomous Network Agents,included,DT RL FC
+arXiv,arXiv:2403.07903,2024,Multiple Access in the Era of Distributed Computing and Edge Intelligence,included,DT RL
+arXiv,arXiv:2608.02067,2026,Cross-Layer Optimization and System-Level Design of Next-Generation Wireless Networks via Intelligent RAN Control,included,DT RL
+arXiv,arXiv:2606.04975,2026,A Survey of Smart Grid Emerging Use Cases and Relevant 5G and 6G Capabilities and Features,excluded (E1/E2),
+arXiv,arXiv:2502.00715,2025,REAL: Reinforcement Learning-Enabled xApps for Experimental Closed-Loop Optimization in O-RAN with OSC RIC and srsRAN,included,DT RL
+arXiv,arXiv:2506.20762,2025,Drift-Adaptive Slicing-Based Resource Management for Cooperative ISAC Networks,included,DT
+arXiv,arXiv:2606.18272,2026,Mitigating Anchoring Bias in LLM-Based Agents for Energy-Efficient 6G Autonomous Networks,included,DT MARL SSL
+arXiv,arXiv:2602.11076,2026,Interpretable Attention-Based Multi-Agent PPO for Latency Spike Resolution in 6G RAN Slicing,included,MARL RL FC
+arXiv,arXiv:2312.07362,2023,Intelligible Protocol Learning for Resource Allocation in 6G O-RAN Slicing,included,MARL RL
+arXiv,arXiv:2611.23909,2026,CoSlice: Coordinated Multi-Agent Reinforcement Learning for 5G Network Slicing Allocation,included,MARL RL SSL
+arXiv,arXiv:2611.12638,2026,FAROS: Forecast-Aware Risk-Informed Online Reinforcement Learning for Proactive O-RAN Slicing,included,MARL RL FC
+arXiv,arXiv:2309.12783,2023,Multi-objective Optimization of Space-Air-Ground Integrated Network Slicing Relying on a Pair of Central and Distributed Learning Algorithms,included,MARL
+arXiv,arXiv:2512.03835,2025,"Multi-Agent Deep Reinforcement Learning for UAV-Assisted 5G Network Slicing: A Comparative Study of MAPPO, MADDPG, and MADQN",included,MARL RL
+arXiv,arXiv:2608.13982,2026,XAI-Guided Conservative Decentralized Execution for Offline Multi-Agent Network Slicing,included,MARL RL
+arXiv,arXiv:2611.23977,2026,OMNIS+: Semantic RAN Slicing and Quantization for Dynamic Split Neural Networks,included,MARL
+arXiv,arXiv:2501.00950,2025,Intent-based Radio Scheduler for RAN Slicing: Learning to deal with different network scenarios,included,MARL RL
+arXiv,arXiv:2310.17523,2023,Incremental DRL-Based Resource Management for Dynamic Network Slicing in an Urban-Wide Testbed,included,MARL RL
+IEEE+arXiv,IEEE:10.1109/tnse.2022.3157274 arXiv:2202.06435,2022,Dynamic SDN-based Radio Access Network Slicing with Deep Reinforcement Learning for URLLC and eMBB Services,included,MARL RL
+IEEE+arXiv,IEEE:10.1109/globecom48099.2022.10000763 arXiv:2301.03262,2022,Network Slicing via Transfer Learning aided Distributed Deep Reinforcement Learning,included,MARL RL
+Other+arXiv,Other:10.36227/techrxiv.171173194.46729464/v1 arXiv:2403.13721,2024,Large Language Models meet Network Slicing Management and Orchestration,included,MARL SSL
+arXiv,arXiv:2506.00574,2025,Prompt-Tuned LLM-Augmented DRL for Dynamic O-RAN Network Slicing,included,RL SSL
+Other+arXiv,Other:10.23919/softcom70073.2026.11761970 arXiv:2607.09295,2026,Multi-Agent Reinforcement Learning for SLA-Aware Network Slicing in UAV-Enabled MEC,included,MARL RL FC
+IEEE+arXiv,IEEE:10.1109/dcoss-iot58021.2023.00106 arXiv:2211.09713,2022,Deep Reinforcement Learning for Combined Coverage and Resource Allocation in UAV-aided RAN-slicing,included,MARL RL
+IEEE+arXiv,IEEE:10.1109/tmlcn.2023.3334236 arXiv:2311.11206,2023,"Robust Network Slicing: Multi-Agent Policies, Adversarial Attacks, and Defensive Strategies",excluded (E1/E2),
+IEEE+arXiv,IEEE:10.1109/iccworkshops57953.2023.10283684 arXiv:2303.15000,2023,Explanation-Guided Deep Reinforcement Learning for Trustworthy 6G RAN Slicing,included,MARL RL FC
+arXiv,arXiv:2501.15734,2025,Prioritized Value-Decomposition Network for Explainable AI-Enabled Network Slicing,included,MARL
+IEEE+arXiv,IEEE:10.1109/tvt.2021.3103416 arXiv:2108.05063,2021,Graph Attention Network-based Multi-agent Reinforcement Learning for Slicing Resource Management in Dense Cellular Network,included,MARL RL GNN
+Other+arXiv,Other:10.1007/s12243-021-00872-w arXiv:2201.11281,2021,Network slicing for vehicular communications: a multi-agent deep reinforcement learning approach,included,MARL RL
+arXiv,arXiv:2512.08322,2025,Collaborative Intelligence for UAV-Satellite Network Slicing: Towards a Joint QoS-Energy-Fairness MADRL Optimization,included,RL
+arXiv,arXiv:2504.17590,2025,Mitigating xApp conflicts for efficient network slicing in 6G O-RAN: a graph convolutional-based attention network approach,included,MARL RL GNN
+arXiv,arXiv:2509.18545,2025,SlicePilot: Demystifying Network Slice Placement in Heterogeneous Cloud Infrastructures,included,MARL RL
+arXiv,arXiv:2308.13793,2023,Cooperative Resource Trading for Network Slicing in Industrial IoT: A Multi-Agent DRL Approach,included,MARL RL
+arXiv,arXiv:2511.15002,2025,Task Specific Sharpness Aware O-RAN Resource Management using Multi Agent Reinforcement Learning,included,MARL RL
+IEEE+arXiv,IEEE:10.1109/pimrc50174.2021.9569358 arXiv:2107.01018,2021,RAN Resource Slicing in 5G Using Multi-Agent Correlated Q-Learning,included,MARL RL
+arXiv,arXiv:2202.12833,2022,Inter-Cell Slicing Resource Partitioning via Coordinated Multi-Agent Deep Reinforcement Learning,included,MARL RL
+arXiv,arXiv:2506.00576,2025,ORAN-GUIDE: RAG-Driven Prompt Learning for LLM-Augmented Reinforcement Learning in O-RAN Network Slicing,included,MARL RL SSL
+arXiv,arXiv:2608.14877,2026,Deep Reinforcement Learning for 6G AI-RAN: A Comprehensive Survey,excluded (E1/E2),
+arXiv,arXiv:2606.15073,2026,Towards Ubiquitous 6G Computing and Networking Convergence: Architecture and Mechanism for Cross-Domain Resource Coordination,included,MARL RL
+arXiv,arXiv:2012.15545,2020,Vehicular Network Slicing for Reliable Access and Deadline-Constrained Data Offloading: A Multi-Agent On-Device Learning Approach,included,MARL RL
+arXiv,arXiv:2508.07604,2025,Joint Scheduling and Resource Allocation in mmWave IAB Networks Using Deep RL,included,MARL RL
+arXiv,arXiv:2610.14903,2026,Conflict-Aware Autonomous Resource Orchestration for 5G Edge Slicing Using Multi-Agent Systems and LLMs,included,MARL SSL
+arXiv,arXiv:2104.07853,2021,On the Importance of Trust in Next-Generation Networked CPS Systems: An AI Perspective,included,MARL
+arXiv,arXiv:2601.06640,2026,Agentic AI Empowered Intent-Based Networking for 6G,included,MARL SSL
+arXiv,arXiv:2610.41563,2026,ORION: An Outcome-Driven LLM Advisor for RL-Based Multi-Domain 6G Slice Placement,included,MARL SSL
+arXiv,arXiv:2601.03281,2026,"$α^3$-Bench: A Unified Benchmark of Safety, Robustness, and Efficiency for LLM-Based UAV Agents over 6G Networks",included,SSL
+arXiv,arXiv:2310.17416,2023,Goals are Enough: Inducing AdHoc cooperation among unseen Multi-Agent systems in IMFs,included,MARL RL SSL
+IEEE+arXiv,IEEE:10.1109/mcom.007.2200555 arXiv:2206.11328,2022,Federated Deep Reinforcement Learning for Open RAN Slicing in 6G Networks,included,RL
+arXiv,arXiv:2512.23502,2025,Hierarchical Decision Mamba Meets Agentic AI: A Novel Approach for RAN Slicing in 6G,included,RL SSL
+IEEE+arXiv,IEEE:10.1109/dyspan60163.2024.10632750 arXiv:2312.10547,2023,Advancing RAN Slicing with Offline Reinforcement Learning,included,RL
+arXiv,arXiv:2502.00142,2025,Open RAN Slicing with Quantum Optimization,included,RL
+arXiv,arXiv:2401.11731,2024,Fast and Scalable Network Slicing by Integrating Deep Learning with Lagrangian Methods,included,RL
+arXiv,arXiv:2208.14538,2022,Boosting 5G on Smart Grid Communication: A Smart RAN Slicing Approach,included,RL
+arXiv,arXiv:2012.01991,2020,Dynamic RAN Slicing for Service-Oriented Vehicular Networks via Constrained Learning,included,RL
+arXiv,arXiv:2610.01424,2026,DRL-driven RAN Slicing Management: A V2X-oriented Approach In Multi-service Scenarios,included,RL
+IEEE+arXiv,IEEE:10.1109/mcomstd.0002.2100078 arXiv:2202.06439,2022,Communication and Computation O-RAN Resource Slicing for URLLC Services Using Deep Reinforcement Learning,included,RL
+IEEE+arXiv,IEEE:10.1109/tccn.2022.3204572 arXiv:2109.07999,2021,Learning from Peers: Deep Transfer Reinforcement Learning for Joint Radio and Cache Resource Allocation in 5G RAN Slicing,included,RL
+arXiv,arXiv:2608.30206,2026,Agentic Quantum Deep Reinforcement Learning for RAN Slicing,included,RL
+arXiv,arXiv:2604.01049,2026,Adversarial Attacks in AI-Driven RAN Slicing: SLA Violations and Recovery,included,RL
+arXiv,arXiv:2609.27659,2026,A DRL-Driven Optimization of RAN Slice Resource Partitioning for V2X SLA Compliance in 5G Networks,included,RL
+arXiv,arXiv:2506.09039,2025,Deep Reinforcement Learning-Based RAN Slicing with Efficient Inter-Slice Isolation in Tactical Wireless Networks,included,RL
+IEEE+arXiv,IEEE:10.1109/lcomm.2019.2922961 arXiv:1906.04594,2019,Deep Reinforcement Learning with Discrete Normalized Advantage Functions for Resource Management in Network Slicing,included,RL
+arXiv,arXiv:2603.10564,2026,Reflection-Driven Self-Improving Language Model Agents for Adaptive RAN Slicing,included,RL
+arXiv,arXiv:2405.17436,2024,Intelligent Hybrid Resource Allocation in MEC-assisted RAN Slicing Network,included,RL GNN
+arXiv,arXiv:2103.10277,2021,Deep Reinforcement Learning-Aided RAN Slicing Enforcement for B5G Latency Sensitive Services,included,RL FC
+arXiv,arXiv:1908.07326,2019,Secrecy Preserving in Stochastic Resource Orchestration for Multi-Tenancy Network Slicing,included,RL
+arXiv,arXiv:2208.12344,2022,Two-level Closed Loops for RAN Slice Resources Management Serving Flying and Ground-based Cars,included,RL
+IEEE+arXiv,IEEE:10.1109/globecom48099.2022.10001658 arXiv:2208.01736,2022,Federated Deep Reinforcement Learning for Resource Allocation in O-RAN Slicing,included,RL
+IEEE+arXiv,IEEE:10.1109/access.2018.2881964 arXiv:1805.06591,2018,Deep Reinforcement Learning for Resource Management in Network Slicing,included,RL
+IEEE+arXiv,IEEE:10.1109/camad50429.2020.9209299 arXiv:2009.06579,2020,Reinforcement Learning for Dynamic Resource Optimization in 5G Radio Access Network Slicing,included,RL
+IEEE+arXiv,IEEE:10.1109/jsac.2023.3336191 arXiv:2309.07265,2023,Safe and Accelerated Deep Reinforcement Learning-based O-RAN Slicing: A Hybrid Transfer Learning Approach,included,RL
+IEEE+arXiv,IEEE:10.1109/mnet.113.2100739 arXiv:2207.14766,2022,Deep Reinforcement Learning for End-to-End Network Slicing: Challenges and Solutions,included,RL
+IEEE+arXiv,IEEE:10.1109/globecom42002.2020.9322106 arXiv:2008.07614,2020,DeepSlicing: Deep Reinforcement Learning Assisted Resource Allocation for Network Slicing,included,RL
+arXiv,arXiv:2609.27337,2026,Evolving Inspectable O-RAN Slicing xApps with LLMs,included,RL FC SSL
+arXiv,arXiv:2301.03358,2022,Cost-Effective Two-Stage Network Slicing for Edge-Cloud Orchestrated Vehicular Networks,included,RL
+arXiv,arXiv:2501.10292,2025,Enhancing AI Transparency: XRL-Based Resource Management and RAN Slicing for 6G ORAN Architecture,included,RL
+IEEE+arXiv,IEEE:10.1109/tmlcn.2024.3470760 arXiv:2410.05153,2024,Smart Jamming Attack and Mitigation on Deep Transfer Reinforcement Learning Enabled Resource Allocation for Network Slicing,included,RL
+arXiv,arXiv:2507.18111,2025,Percentile-Based Deep Reinforcement Learning and Reward Based Personalization For Delay Aware RAN Slicing in O-RAN,included,RL
+arXiv,arXiv:2101.08724,2021,Adversarial Machine Learning for Flooding Attacks on 5G Radio Access Network Slicing,included,RL
+arXiv,arXiv:2208.14394,2022,Evolutionary Deep Reinforcement Learning for Dynamic Slice Management in O-RAN,included,RL
+arXiv,arXiv:2506.11882,2025,An Explainable AI Framework for Dynamic Resource Management in Vehicular Network Slicing,included,RL
+IEEE+arXiv,IEEE:10.1109/bigdata52589.2021.9671840 arXiv:2111.08397,2021,CLARA: A Constrained Reinforcement Learning Based Resource Allocation Framework for Network Slicing,included,RL
+IEEE+arXiv,IEEE:10.1109/globecom46510.2021.9685218 arXiv:2201.08990,2021,A Collaborative Statistical Actor-Critic Learning Approach for 6G Network Slicing Control,included,RL
+arXiv,arXiv:2101.06654,2021,Zero-touch Continuous Network Slicing Control via Scalable Actor-Critic Learning,included,RL
+arXiv,arXiv:2211.07466,2022,Reinforcement Learning Based Resource Allocation for Network Slices in O-RAN Midhaul,included,RL
+IEEE+arXiv,IEEE:10.1109/tits.2021.3109878 arXiv:2108.12014,2021,Semi-Decentralized Network Slicing for Reliable V2V Service Provisioning: A Model-free Deep Reinforcement Learning Approach,included,RL
+IEEE+arXiv,IEEE:10.1109/globecom54140.2023.10437780 arXiv:2309.00489,2023,How Does Forecasting Affect the Convergence of DRL Techniques in O-RAN Slicing?,included,RL FC
+Other+arXiv,Other:10.23919/cnsm46954.2019.9012702 arXiv:1908.03242,2019,Deep Reinforcement Learning for Network Slicing with Heterogeneous Resource Requirements and Time Varying Traffic Dynamics,included,RL
+IEEE+arXiv,IEEE:10.1109/ojvt.2022.3229229 arXiv:2101.05768,2021,How to Attack and Defend NextG Radio Access Network Slicing with Reinforcement Learning,included,RL
+arXiv,arXiv:2211.03088,2022,On the Specialization of FDRL Agents for Scalable and Distributed 6G RAN Slicing Orchestration,included,RL
+IEEE+arXiv,IEEE:10.1109/icmlcn64995.2025.11140546 arXiv:2503.12753,2025,SafeSlice: Enabling SLA-Compliant O-RAN Slicing via Safe Deep Reinforcement Learning,included,RL
+IEEE+arXiv,IEEE:10.1109/mlise70044.2026.11607516 arXiv:2605.03345,2026,QoS Assurance Mechanism for 5G Network Slicing Based on the Deep Reinforcement Learning PPO Algorithm,included,RL GNN
+IEEE+arXiv,IEEE:10.1109/globecom42002.2020.9322237 arXiv:2101.06617,2020,Continuous Multi-objective Zero-touch Network Slicing via Twin Delayed DDPG and OpenAI Gym,included,RL
+arXiv,arXiv:2309.13444,2023,Moving Target Defense based Secured Network Slicing System in the O-RAN Architecture,included,RL
+IEEE+arXiv,IEEE:10.1109/tnet.2022.3187310 arXiv:2105.07946,2021,Using Distributed Reinforcement Learning for Resource Orchestration in a Network Slicing Scenario,included,RL
+arXiv,arXiv:2401.05042,2024,DRL-based Latency-Aware Network Slicing in O-RAN with Time-Varying SLAs,included,RL
+IEEE+arXiv,IEEE:10.1109/jiot.2021.3091674 arXiv:2010.09916,2020,Deep Reinforcement Learning for Adaptive Network Slicing in 5G for Intelligent Vehicular Systems and Smart Cities,included,RL
+arXiv,arXiv:2111.01616,2021,OnSlicing: Online End-to-End Network Slicing with Reinforcement Learning,included,RL
+IEEE+arXiv,IEEE:10.1109/mnet.011.2000591 arXiv:2201.11295,2021,Network Slicing with MEC and Deep Reinforcement Learning for the Internet of Vehicles,included,RL
+IEEE+arXiv,IEEE:10.1109/mnet.2026.3663005 arXiv:2512.20997,2025,LLM-Empowered Agentic AI for QoE-Aware Network Slicing Management in Industrial IoT,included,RL SSL
+IEEE+arXiv,IEEE:10.1109/jsac.2019.2959185 arXiv:1905.03929,2019,GAN-powered Deep Distributional Reinforcement Learning for Resource Management in Network Slicing,included,RL
+arXiv,arXiv:2510.08769,2025,Prioritizing Latency with Profit: A DRL-Based Admission Control for 5G Network Slices,included,RL
+arXiv,arXiv:2608.01668,2026,LEO-Aware DRL Meta-Scheduler for 5G Non-Terrestrial Network Slicing,included,RL
+arXiv,arXiv:2506.15273,2025,Reinforcement Learning-Based Policy Optimisation For Heterogeneous Radio Access,included,RL
+arXiv,arXiv:2202.05131,2022,AI-based Robust Resource Allocation in End-to-End Network Slicing under Demand and CSI Uncertainties,included,RL
+arXiv,arXiv:2501.17014,2025,Network Slice-based Low-Altitude Intelligent Network for Advanced Air Mobility,included,RL
+arXiv,arXiv:2201.08985,2022,Actor-Critic-Based Learning for Zero-touch Joint Resource and Energy Control in Network Slicing,included,RL
+arXiv,arXiv:2611.33664,2026,SlicePlanner: Logic-Guided Agentic AI for Online QoS-Aware Network Slicing in Open RAN,included,RL
+arXiv,arXiv:2504.09187,2025,RSLAQ -- A Robust SLA-driven 6G O-RAN QoS xApp using deep reinforcement learning,included,RL
+arXiv,arXiv:2207.10390,2022,On the Implementation of a Reinforcement Learning-based Capacity Sharing Algorithm in O-RAN,included,RL
+IEEE+arXiv,IEEE:10.1109/globecom52923.2024.10901535 arXiv:2408.10376,2024,Self-Play Ensemble Q-learning enabled Resource Allocation for Network Slicing,included,RL
+IEEE+arXiv,IEEE:10.1109/ojcoms.2023.3273310 arXiv:2306.11552,2023,Inter-Cell Network Slicing With Transfer Learning Empowered Multi-Agent Deep Reinforcement Learning,included,MARL RL SSL
+IEEE+arXiv,IEEE:10.1109/tnsm.2021.3132103 arXiv:2105.06741,2021,A Heuristically Assisted Deep Reinforcement Learning Approach for Network Slice Placement,included,RL GNN
+arXiv,arXiv:2409.11258,2024,Attacking Slicing Network via Side-channel Reinforcement Learning Attack,included,RL
+IEEE+arXiv,IEEE:10.1109/icc51166.2024.10622444 arXiv:2403.09693,2024,A Constrained Deep Reinforcement Learning Optimization for Reliable Network Slicing in a Blockchain-Secured Low-Latency Wireless Network,included,RL
+arXiv,arXiv:2311.17347,2023,Data-driven Bandwidth Adaptation for Radio Access Network Slices,included,RL
+arXiv,arXiv:2608.29444,2026,RL-based Network Slice Embedding over Space Division Multiplexed Elastic Optical Networks,included,RL
+arXiv,arXiv:2410.23161,2024,Energy-Efficient Intra-Domain Network Slicing for Multi-Layer Orchestration in Intelligent-Driven Distributed 6G Networks: Learning Generic Assignment Skills with Unsupervised Reinforcement Learning,included,RL SSL
+arXiv,arXiv:2209.13532,2022,Toward Safe and Accelerated Deep Reinforcement Learning for Next-Generation Wireless Networks,included,RL
+arXiv,arXiv:2412.16673,2024,On Enhancing Network Throughput using Reinforcement Learning in Sliced Testbeds,included,RL
+arXiv,arXiv:2603.27364,2026,DRASTIC: A Dynamic Resource Allocation Framework over 6G Network Slicing in Task-aware Closed-Loop Tactile Internet Applications,included,RL
+arXiv,arXiv:2311.11668,2023,AIaaS for ORAN-based 6G Networks: Multi-time Scale Slice Resource Management with DRL,included,RL
+arXiv,arXiv:2510.18417,2025,On AI Verification in Open RAN,included,RL
+arXiv,arXiv:2109.12857,2021,DRL-based Slice Placement under Realistic Network Load Conditions,included,RL
+arXiv,arXiv:2204.03502,2022,A Hard and Soft Hybrid Slicing Framework for Service Level Agreement Guarantee via Deep Reinforcement Learning,included,RL
+arXiv,arXiv:2108.01544,2021,Controlled Deep Reinforcement Learning for Optimized Slice Placement,included,RL
+arXiv,arXiv:2004.06935,2020,Intelligent Slicing of Radio Resource Control Layer for Cellular IoT: Design and Implementation,included,RL
+arXiv,arXiv:2604.02461,2026,RL-Loop: Reinforcement Learning-Driven Real-Time 5G Slice Control for Connected and Autonomous Mobility Services,included,RL
+arXiv,arXiv:2203.03227,2022,Knowledge Transfer in Deep Reinforcement Learning for Slice-Aware Mobility Robustness Optimization,excluded (E1/E2),
+arXiv,arXiv:2601.22044,2026,SIA: Symbolic Interpretability for Anticipatory Deep Reinforcement Learning in Network Control,included,RL FC
+IEEE+arXiv,IEEE:10.1109/icdcs47774.2020.00028 arXiv:2003.12911,2020,EdgeSlice: Slicing Wireless Edge Computing Network with Decentralized Deep Reinforcement Learning,included,RL
+arXiv,arXiv:2110.04320,2021,Constraint-Aware Deep Reinforcement Learning for End-to-End Resource Orchestration in Mobile Networks,included,RL
+arXiv,arXiv:1812.06183,2018,Iris: Deep Reinforcement Learning Driven Shared Spectrum Access Architecture for Indoor Neutral-Host Small Cells,included,RL
+arXiv,arXiv:2307.01658,2023,SliceOps: Explainable MLOps for Streamlined Automation-Native 6G Networks,included,RL
+arXiv,arXiv:2512.13715,2025,Meta Hierarchical Reinforcement Learning for Scalable Resource Management in O-RAN,included,RL FC
+arXiv,arXiv:2401.06922,2024,Open RAN LSTM Traffic Prediction and Slice Management using Deep Reinforcement Learning,included,RL FC
+arXiv,arXiv:2305.06249,2023,Deep Reinforcement Learning Based Resource Allocation for Cloud Native Wireless Network,included,RL
+Other+arXiv,Other:10.21203/rs.3.rs-5538116/v1 arXiv:2412.04192,2024,Traffic-cognitive Slicing for Resource-efficient Offloading with Dual-distillation DRL in Multi-edge Systems,included,RL FC
+arXiv,arXiv:2501.09123,2025,Intelligent Backhaul Link Selection for Traffic Offloading in B5G Networks,included,RL
+arXiv,arXiv:2411.03686,2024,"Learn to Slice, Slice to Learn: Unveiling Online Optimization and Reinforcement Learning for Slicing AI Services",included,RL
+arXiv,arXiv:2502.02886,2025,Advancements in Mobile Edge Computing and Open RAN: Leveraging Artificial Intelligence and Machine Learning for Wireless Systems,included,RL
+arXiv,arXiv:2212.11755,2022,Towards Quantum-Enabled 6G Slicing,included,RL
+IEEE+arXiv,IEEE:10.1109/globecom54140.2023.10436900 arXiv:2502.05707,2023,Deep Reinforcement Learning for Backhaul Link Selection for Network Slices in IAB Networks,excluded (E1/E2),
+arXiv,arXiv:2112.09559,2021,ColO-RAN: Developing Machine Learning-based xApps for Open RAN Closed-loop Control on Programmable Experimental Platforms,included,RL
+arXiv,arXiv:2404.12713,2024,Energy Conserved Failure Detection for NS-IoT Systems,included,RL
+arXiv,arXiv:2512.05207,2025,Exploiting the Alternatives: Coordinated Learning via Hierarchical RL for Dynamic VNEAP,included,RL
+arXiv,arXiv:2108.02495,2021,DRL-based Slice Placement Under Non-Stationary Conditions,included,RL
+arXiv,arXiv:2506.07880,2025,Generative Resource Allocation for 6G O-RAN with Diffusion Policies,included,RL
+arXiv,arXiv:2610.22269,2026,X-RIC: An Agentic RAN-Intelligent Controller Benchmark for Enhancing Reinforcement Learning,included,RL
+arXiv,arXiv:2610.10753,2026,Adaptive E2E Monitoring Path Selection with Deep Reinforcement Learning in Multi-domain Optical Networks,included,RL
+arXiv,arXiv:2501.05879,2025,A Practical Demonstration of DRL-Based Dynamic Resource Allocation xApp Using OpenAirInterface,included,RL
+arXiv,arXiv:2102.10498,2021,Customized Slicing for 6G: Enforcing Artificial Intelligence on Resource Management,included,RL
+arXiv,arXiv:2605.10648,2026,Demystifying Deep Reinforcement Learning: A Neuro-Symbolic Framework for Interpretable Open RAN Automation,included,RL
+arXiv,arXiv:2002.08419,2020,Mode Selection and Resource Allocation in Sliced Fog Radio Access Networks: A Reinforcement Learning Approach,included,RL
+arXiv,arXiv:2108.02505,2021,On the Robustness of Controlled Deep Reinforcement Learning for Slice Placement,included,RL FC
+arXiv,arXiv:1807.09350,2018,Multi-Tenant Cross-Slice Resource Orchestration: A Deep Reinforcement Learning Approach,included,RL
+arXiv,arXiv:2312.07896,2023,From Classification to Optimization: Slicing and Resource Management with TRACTOR,included,RL
+arXiv,arXiv:2411.08640,2024,"Towards Secure Intelligent O-RAN Architecture: Vulnerabilities, Threats and Promising Technical Solutions using LLMs",included,RL SSL
+arXiv,arXiv:2306.09290,2023,Generalizable Resource Scaling of 5G Slices using Constrained Reinforcement Learning,included,RL FC
+arXiv,arXiv:2502.12834,2025,NTP-INT: Network Traffic Prediction-Driven In-band Network Telemetry for High-load Switches,included,RL FC GNN
+arXiv,arXiv:2012.01263,2020,Intelligence and Learning in O-RAN for Data-driven NextG Cellular Networks,included,RL
+arXiv,arXiv:2103.00227,2021,Towards Intelligent RAN Slicing for B5G: Opportunities and Challenges,included,FC
+arXiv,arXiv:2504.01730,2025,A Deep Incremental Framework for Multi-Service Multi-Modal Devices in NextG AI-RAN Systems,included,FC
+arXiv,arXiv:2309.03898,2023,"Multivariate, Multi-step, and Spatiotemporal Traffic Prediction for NextG Network Slicing under SLA Constraints",excluded (E1/E2),
+arXiv,arXiv:2304.14556,2023,Mobile Network Slicing under Demand Uncertainty: A Stochastic Programming Approach,included,FC
+arXiv,arXiv:2207.13821,2022,Multi-Objective Provisioning of Network Slices using Deep Reinforcement Learning,included,RL FC
+arXiv,arXiv:2505.12132,2025,Towards Sustainability in 6G Network Slicing with Energy-Saving and Optimization Methods,included,FC SSL
+arXiv,arXiv:2507.16077,2025,AI-driven Orchestration at Scale: Estimating Service Metrics on National-Wide Testbeds,included,FC
+arXiv,arXiv:2307.12903,2023,Towards Bridging the FL Performance-Explainability Trade-Off: A Trustworthy 6G RAN Slicing Use-Case,included,FC
+arXiv,arXiv:2309.13325,2023,Joint Explainability and Sensitivity-Aware Federated Deep Learning for Transparent 6G RAN Slicing,included,FC
+arXiv,arXiv:2605.15363,2026,PRB-RUPFormer: A Recursive Unified Probabilistic Transformer for Residual PRB Forecasting,included,FC
+arXiv,arXiv:1905.09771,2019,Multi-Service Mobile Traffic Forecasting via Convolutional Long Short-Term Memories,included,FC GNN
+arXiv,arXiv:2102.03290,2021,Openslice: An opensource OSS for Delivering Network Slice as a Service,included,FC
+IEEE+arXiv,IEEE:10.1109/wowmom54355.2022.00060 arXiv:2201.07043,2022,Temporal Characterization of XR Traffic with Application to Predictive Network Slicing,included,FC
+arXiv,arXiv:2206.00317,2022,Temporal Characterization of VR Traffic for Network Slicing Requirement Definition,included,FC
+arXiv,arXiv:2111.09955,2021,"SmartSlice: Dynamic, self-optimization of applications QoS requests to 5G networks",included,FC
+arXiv,arXiv:2607.12230,2026,Profiling and Scheduling Complex O-RAN Applications Across the 5G Edge and Cloud,included,FC
+arXiv,arXiv:2210.08829,2022,Intelligent Traffic Steering in Beyond 5G Open RAN based on LSTM Traffic Prediction,included,FC
+arXiv,arXiv:2208.03460,2022,Prediction-based Hybrid Slicing Framework for Service Level Agreement Guarantee in Mobility Scenarios: A Deep Learning Approach,included,RL FC
+arXiv,arXiv:2609.09624,2026,Contextual Bandit-Based Decomposition of Network Slice Requirements under Cumulative Resource Budget Constraints,included,FC
+arXiv,arXiv:2210.10147,2022,TEFL: Turbo Explainable Federated Learning for 6G Trustworthy Zero-Touch Network Slicing,included,FC
+arXiv,arXiv:2307.09494,2023,Explanation-Guided Fair Federated Learning for Transparent 6G RAN Slicing,excluded (E1/E2),
+arXiv,arXiv:2207.00415,2022,AI in 6G: Energy-Efficient Distributed Machine Learning for Multilayer Heterogeneous Networks,included,FC
+arXiv,arXiv:2106.15229,2021,Predictive Dynamic Scaling Multi-Slice-in-Slice-Connected Users for 5G System Resource Scheduling,included,FC
+arXiv,arXiv:2107.05056,2021,T-s3ra: traffic-aware scheduling for secure slicing and resource allocation in sdn/nfv enabled 5g networks,included,FC
+arXiv,arXiv:1909.08397,2019,5G QoS: Impact of Security Functions on Latency,excluded (E1/E2),
+arXiv,arXiv:2305.02109,2023,Elastic Federated Learning over Open Radio Access Network (O-RAN) for Concurrent Execution of Multiple Distributed Learning Tasks,included,FC
+arXiv,arXiv:1809.06815,2018,Rational Impatience Admission Control in 5G-sliced Networks: Shall I Bide my Slice Opportunity?,included,FC
+arXiv,arXiv:2408.14827,2024,Generative-AI for AI/ML Model Adaptive Retraining in Beyond 5G Networks,included,FC
+arXiv,arXiv:2404.01530,2024,ML KPI Prediction in 5G and B5G Networks,excluded (E1/E2),
+arXiv,arXiv:2303.08772,2023,Reservation of Virtualized Resources with Optimistic Online Learning,included,FC
+arXiv,arXiv:1909.08096,2019,The Disruptions of 5G on Data-driven Technologies and Applications,included,FC
+arXiv,arXiv:2506.19030,2025,WiLLM: an Open Framework for LLM Services over Wireless Systems,included,FC SSL
+arXiv,arXiv:2609.01293,2026,TriSLA: A Preventive and Closed-Loop SLA-Aware Architecture for Multidomain Decision-Making with Explainable Artificial Intelligence in 5G Networks,included,FC
+arXiv,arXiv:2503.16061,2025,Efficient Service Differentiation and Energy Management in Hybrid WiFi/LiFi Networks,included,FC
+arXiv,arXiv:2212.12002,2022,ML-powered KQI estimation for XR services. A case study on 360-Video,included,FC
+arXiv,arXiv:2605.26673,2026,SLA-Aware Traffic Steering in Hybrid TN-NTN 5G Backhaul: A Potential Game Approach,included,FC
+arXiv,arXiv:2312.17179,2023,Going Green in RAN Slicing,excluded (E1/E2),
+arXiv,arXiv:2408.15342,2024,Multi-domain Network Slice Partitioning: A Graph Neural Network Algorithm,included,GNN
+arXiv,arXiv:2308.10961,2023,AI-Assisted Slicing-Based Resource Management for Two-Tier Radio Access Networks,included,GNN
+arXiv,arXiv:2201.07713,2022,Smart Service-Oriented Clustering for Dynamic Slice Configuration,included,GNN
+arXiv,arXiv:2401.08861,2024,Generative AI for O-RAN Slicing: A Semi-Supervised Approach with VAE and Contrastive Learning,included,SSL
+arXiv,arXiv:2609.23695,2026,PhysAI-Bench: A Benchmark for LLM-Based Agentic Decision-Making in Autonomous UAV-Centric Physical AI,included,SSL
+IEEE,IEEE:10.1109/iccworkshops57953.2023.10283758,2023,Leveraging Digital Twin Approach for Network Slicing in B5G Network,included,DT
+IEEE,IEEE:10.1109/gcwkshps52748.2021.9682073,2021,Digital Twin-empowered Network Slicing in B5G Networks: Experience-driven approach,included,DT
+IEEE,IEEE:10.1109/tii.2020.3047843,2022,A Graph Neural Network-Based Digital Twin for Network Slicing Management,included,DT GNN
+IEEE,IEEE:10.1109/mnet.2024.3375503,2024,Customizable and Robust Internet of Robots Based on Network Slicing and Digital Twin,included,DT
+IEEE,IEEE:10.1109/mic.2023.3332252,2024,Digital-Twin-Driven End-to-End Network Slicing Toward 6G,included,DT
+IEEE,IEEE:10.1109/conit69683.2026.11620778,2026,AI-Driven 6G Network Slicing Optimization using Digital Twin-Assisted Deep Reinforcement Learning,included,DT RL
+IEEE,IEEE:10.1109/tnsm.2024.3476480,2025,Federated Policy Distillation for Digital Twin-Enabled Intelligent Resource Trading in 5G Network Slicing,included,DT
+IEEE,IEEE:10.1109/jiot.2024.3445177,2024,DT-LNS: Digital-Twin-Based Low-Risk Network Slicing Using Safe Reinforcement Learning,included,DT RL
+IEEE,IEEE:10.1109/iccworkshops63917.2026.11586436,2026,A Digital Twin-Enabled Approach for Resource Allocation in Cross-Domain Network Slicing,included,DT
+IEEE,IEEE:10.1109/tsc.2024.3436705,2024,AoI-Aware Inference Services in Edge Computing via Digital Twin Network Slicing,included,DT
+IEEE,IEEE:10.1109/ncc68160.2026.11478876,2026,Risk-Aware Network Slicing for 6G IoV: An Uncertainty-Driven and Fairness-Aware Digital Twin Optimizer Framework,included,DT
+IEEE,IEEE:10.1109/tits.2024.3519528,2025,Intelligent Reflecting Surface and Network Slicing Assisted Vehicle Digital Twin Update,included,DT
+IEEE,IEEE:10.1109/tvt.2024.3415740,2024,Joint VNF Deployment and Information Synchronization in Digital Twin Driven Network Slicing via Deep Reinforcement Learning,included,DT RL
+IEEE,IEEE:10.1109/jiot.2025.3625762,2026,Digital Twin Information Synchronization Strategy for IIoT Based on Dual-Time-Scale Network Slicing Orchestration,included,DT
+IEEE,IEEE:10.1109/jiot.2024.3476112,2025,Deterministic Delay of Digital-Twin-Assisted End-to-End Network Slicing in Industrial IoT via Multiagent Deep Reinforcement Learning,included,DT MARL RL
+IEEE,IEEE:10.1109/jiot.2023.3274163,2023,Digital-Twin-Assisted Resource Allocation for Network Slicing in Industry 4.0 and Beyond Using Distributed Deep Reinforcement Learning,included,DT RL
+IEEE,IEEE:10.1109/mnet.2025.3552137,2025,Attention to Virtualization: Making Network Digital Twins Aware of Network Slicing,included,DT
+IEEE,IEEE:10.1109/iccworkshops67674.2025.11162404,2025,Network Digital Twin for Route Optimization in 5G/B5G Transport Slicing with What-If Analysis,included,DT
+IEEE,IEEE:10.1109/tmc.2024.3449818,2024,AoI-Aware Service Provisioning in Edge Computing for Digital Twin Network Slicing Requests,included,DT
+IEEE,IEEE:10.1109/dtpi55838.2022.9998964,2022,Digital Twin Network based Network Slice Security Provision,included,DT
+IEEE,IEEE:10.1109/wcnc61545.2025.10978657,2025,Diffusion Model and Digital Twin Enhanced Deep Reinforcement Learning for Radio Resource Management in RAN Slicing,included,DT RL
+IEEE,IEEE:10.1109/tcomm.2025.3594784,2025,Enhancing Radio Resource Management in RAN Slicing by Diffusion Model and Digital Twin,included,DT
+IEEE,IEEE:10.1109/mcom.001.2500462,2026,D-NDT: Distributed Network Digital Twin Architecture—Use Case on 5G Network Slice Management,included,DT
+IEEE,IEEE:10.1109/gcwkshps68340.2025.11590929,2025,Toward Semantic Translation in Network Slicing: LLM-Based Network Slice Configuration,included,SSL
+IEEE,IEEE:10.1109/icccn61486.2024.10637642,2024,Neural Network-based Blocking Prediction for Dynamic Network Slicing,included,FC
+IEEE,IEEE:10.1109/icnp49622.2020.9259378,2020,A Constrained Reinforcement Learning Based Approach for Network Slicing,included,RL
+IEEE,IEEE:10.1109/mnet.001.2100241,2021,Intimacy-based Resource Allocation for Network Slicing in 5G via Deep Reinforcement Learning,included,RL
+IEEE,IEEE:10.1109/netsoft60951.2024.10588921,2024,Leveraging LLMs to eXplain DRL Decisions for Transparent 6G Network Slicing,included,RL SSL
+IEEE,IEEE:10.1109/mnet.2025.3551518,2025,Model Predictive Control-Based Dynamic Resource Allocation: Enabler for Resilient Network Slicing,included,FC
+IEEE,IEEE:10.1109/netsoft64993.2025.11080552,2025,An Intelligent E2e Network Slicing Framework Using Transformer-Enhanced Drl,included,RL
+IEEE,IEEE:10.1109/access.2020.3006502,2020,An End-to-End Network Slicing Algorithm Based on Deep Q-Learning for 5G Network,included,RL
+IEEE,IEEE:10.1109/globecom59602.2025.11431661,2025,Energy-Efficient Task Offloading with Resource Slicing for eMBB and URLLC Coexistence in 5G Networks: A Twin Delayed DDPG Approach,included,RL
+IEEE,IEEE:10.1109/wcnc49053.2021.9417321,2021,Graph Attention Network-based DRL for Network Slicing Management in Dense Cellular Networks,included,RL GNN
+IEEE,IEEE:10.1109/eccst68196.2025.11441186,2025,Transfer-based DRL for Network Slicing Resource Allocation in Radio Access Network,included,RL
+IEEE,IEEE:10.1109/globecom42002.2020.9322631,2020,Deep Reinforcement Learning based Dynamic Edge/Fog Network Slicing,included,RL
+IEEE,IEEE:10.1109/access.2022.3178157,2022,Automated Deployment of Virtual Network Function in 5G Network Slicing Using Deep Reinforcement Learning,included,RL
+IEEE,IEEE:10.1109/icc59461.2026.11586815,2026,Network Slicing Migration for Satellite Network Failures: A GraphToken-Assisted LLM Approach,included,SSL
+IEEE,IEEE:10.1109/icccs49078.2020.9118446,2020,Reinforcement Learning for Resource Mapping in 5G Network Slicing,included,RL
+IEEE,IEEE:10.1109/ccnc51664.2024.10454881,2024,Adaptive Network Slicing Control Method for Unpredictable Network Variations Using Quality-Diversity Algorithms,included,FC
+IEEE,IEEE:10.1109/gcwkshp64532.2024.11100566,2024,Adaptive Network Slicing Using Multi-Agent Deep Reinforcement Learning,included,MARL RL
+IEEE,IEEE:10.1109/acoit62457.2024.10939549,2024,"Effective Optimization of Crop Monitoring and Management, Weather Forecasting & Network Slicing",included,FC
+IEEE,IEEE:10.1109/comcomap46287.2019.9018774,2019,Reinforcement Learning Based Resource Allocation for Network Slicing in 5G C-RAN,included,RL
+IEEE,IEEE:10.1109/globecom54140.2023.10436893,2023,Deep Reinforcement Learning-Based Network Slicing Algorithm for 5G Heterogenous Services,included,RL
+IEEE,IEEE:10.1109/access.2021.3072435,2021,Multi-Agent Reinforcement Learning-Based Resource Management for End-to-End Network Slicing,included,MARL RL
+IEEE,IEEE:10.1109/icc52391.2025.11161572,2025,LLM-Augmented Deep Reinforcement Learning for Dynamic O-RAN Network Slicing,included,RL SSL
+IEEE,IEEE:10.1109/ikt69652.2025.11626671,2025,GNN-based Topology Feature Extraction for Adaptive 6G Network Slicing,included,GNN
+IEEE,IEEE:10.1109/tnsm.2022.3208776,2023,Deep Q-Learning-Based Dynamic Network Slicing and Task Offloading in Edge Network,included,RL
+IEEE,IEEE:10.1109/cscn71666.2026.11771635,2026,SLA-Aware Network Slicing in NG-RAN Using Per-Slice Constrained Reinforcement Learning,included,RL
+IEEE,IEEE:10.1109/tnse.2023.3324336,2024,Joint Demand Forecasting and Network Slice Pricing for Profit Maximization in Network Slicing,included,FC
+IEEE,IEEE:10.1109/apwcs55727.2022.9906480,2022,Network Slicing using Deep Reinforcement Learning for Beyond 5G and 6G Systems,included,RL
+IEEE,IEEE:10.1109/medcomnet52149.2021.9501279,2021,A Multi-Agent Reinforcement Learning Architecture for Network Slicing Orchestration,included,MARL RL
+IEEE,IEEE:10.1109/noms56928.2023.10154388,2023,Emergency and Infotainment Services through Mobility-based Dynamic and Predictive 5G Network Slicing,included,FC
+IEEE,IEEE:10.1109/access.2022.3228804,2022,An SDN Controller-Based Network Slicing Scheme Using Constrained Reinforcement Learning,included,RL
+IEEE,IEEE:10.1109/cscn63874.2024.10849765,2024,Network Slicing Design Policy for Computation Offloading using Deep Reinforcement Learning,included,RL
+IEEE,IEEE:10.1109/ccpqt56151.2022.00049,2022,Multimodal Deep Learning-based Demand Forecasting in Network Slicing,included,FC
+IEEE,IEEE:10.1109/noms56928.2023.10154353,2023,Optimizing Network Slicing in Distributed Large Scale Infrastructures: From Heuristics to Controlled Deep Reinforcement Learning,included,RL
+IEEE,IEEE:10.1109/icais56108.2023.10073876,2023,Traffic Prediction with Network Slicing in 5G: A Survey,excluded (E1/E2),
+IEEE,IEEE:10.1109/commnet68224.2025.11288874,2025,Dynamic RAN Network Slicing Optimization via Hierarchical Reinforcement Learning,included,RL
+IEEE,IEEE:10.1109/gcwkshps68340.2025.11590904,2025,Intelligent Network Slicing for Low-Altitude ISAC Networks via Deep Reinforcement Learning,included,RL
+IEEE,IEEE:10.1109/access.2025.3550518,2025,Intelligent Resource Allocation via Hybrid Reinforcement Learning in 5G Network Slicing,included,RL
+IEEE,IEEE:10.1109/icccn65249.2025.11133986,2025,Link-level Blocking Prediction for Dynamic Network Slicing using Graph Neural Networks,included,FC GNN
+IEEE,IEEE:10.1109/comsnets59351.2024.10427071,2024,A Novel 5G Digital Twin Approach for Traffic Prediction and Elastic Network Slice Management,included,DT FC
+IEEE,IEEE:10.1109/tnsm.2025.3643340,2026,Multi-Agent Resource Orchestration Based on D3QN for Network Slicing in 5G Edge-Cloud Networks,included,MARL
+IEEE,IEEE:10.1109/access.2024.3452797,2024,DRL-Based Dynamic Resource Configuration and Optimization for B5G Network Slicing,included,RL
+IEEE,IEEE:10.1109/tnsm.2025.3629529,2026,DDPG-Based Resource Management in Network Slicing for 5G-Advanced V2X Services,included,RL
+IEEE,IEEE:10.1109/icbda57405.2023.10104899,2023,Research on 5G Network Slicing Type Prediction Based on Random Forest and Deep Neural Network,included,FC
+IEEE,IEEE:10.1109/access.2025.3538654,2025,Optimizing Subchannel Assignment and Power Allocation for Network Slicing in High-Density NOMA Networks: A Q-Learning Approach,included,RL
+IEEE,IEEE:10.1109/iccworkshops67674.2025.11162155,2025,MARIO: Multi-Agent ResIlience framewOrk for Network Slicing in Tactical Networks,included,MARL
+IEEE,IEEE:10.1109/globecom52923.2024.10901204,2024,Dynamic Resource Reconfiguration for Network Slicing: An Incremental Multi-Agent Reinforcement Learning Based Approach,included,MARL RL
+IEEE,IEEE:10.1109/isncc66965.2025.11250435,2025,Decentralized Learning-Based Network Slicing: A Distributed Deep Reinforcement Learning Framework for 6G and Beyond,included,RL
+IEEE,IEEE:10.1109/iscait64916.2025.11010740,2025,User-Centric Bandwidth Allocation in Network Slicing via Dueling DRL,included,RL
+IEEE,IEEE:10.1109/icc45855.2022.9839183,2022,Multi-Agent Reinforcement Learning with Pointer Networks for Network Slicing in Cellular Systems,included,MARL RL
+IEEE,IEEE:10.1109/globecom54140.2023.10437226,2023,Reinforcement Learning-based Dynamic Admission Control with Resource Recycling for 5G Core Network Slicing,included,RL
+IEEE,IEEE:10.1109/mcom.001.2500181,2025,LLM-Driven Intelligent Network Slicing for Satellite Direct-to-Device Communications,included,SSL
+IEEE,IEEE:10.1109/fnwf66845.2025.11317543,2025,Smart 5G Network Slicing for Collaborative UAV Swarms via Federated Reinforcement Learning,included,RL
+IEEE,IEEE:10.1109/noms54207.2022.9789903,2022,Multi-Agent Deep Reinforcement Learning for Slicing and Admission Control in 5G C-RAN,included,MARL RL
+IEEE,IEEE:10.1109/icoei68323.2026.11541374,2026,Collaborative Multi-Agent Deep Reinforcement Learning for Traffic-Adaptive and QoS-Aware 6G Network Slicing Optimization,included,MARL RL
+IEEE,IEEE:10.1109/tvt.2023.3268671,2023,Joint Multi-Objective Optimization for Radio Access Network Slicing Using Multi-Agent Deep Reinforcement Learning,included,MARL RL
+IEEE,IEEE:10.1109/mrie72192.2026.11795197,2026,A Multi-Agent Deep Reinforcement Learning Framework for Intelligent Network Slicing in 6G Wireless Systems,included,MARL RL
+IEEE,IEEE:10.1109/ojcoms.2026.3708409,2026,Nested Multi-Agent Reinforcement Learning for Adaptive Resource Management in 6G Network Slicing: A Multi-Timescale Framework With Convergence Guarantees,included,MARL RL
+IEEE,IEEE:10.1109/icaci60820.2024.10536998,2024,Multi-Resource Network Slicing with Deep Reinforcement Learning for an Optimal QoS Satisfaction Ratio,included,RL
+IEEE,IEEE:10.1109/tmc.2026.3752017,2026,DORIS: Channel-Aware Distributed O-RAN Intelligent Slicing With Multi-Agent Deep Reinforcement Learning,included,MARL RL
+IEEE,IEEE:10.1109/tmc.2022.3190449,2023,Consortium Blockchain-Based Spectrum Trading for Network Slicing in 5G RAN: A Multi-Agent Deep Reinforcement Learning Approach,included,MARL RL
+IEEE,IEEE:10.1109/jsac.2023.3336156,2024,Flexible RAN Slicing in Open RAN With Constrained Multi-Agent Reinforcement Learning,included,MARL RL
+IEEE,IEEE:10.1109/iscc70364.2026.11739919,2026,Deep Reinforcement Learning-based Network Slicing Orchestration with Replica Control in a Multi-access Edge Computing Environment,included,RL
+IEEE,IEEE:10.1109/globecom48099.2022.10001669,2022,Action Elimination-assisted Deep Reinforcement Learning for B5G Cell Selection and Network Slicing,included,RL
+IEEE,IEEE:10.1109/fnwf55208.2022.00076,2022,Jamming Attacks on NextG Radio Access Network Slicing with Reinforcement Learning,included,RL
+IEEE,IEEE:10.1109/globecom38437.2019.9014217,2019,GAN-Based Deep Distributional Reinforcement Learning for Resource Management in Network Slicing,included,RL
+IEEE,IEEE:10.1109/access.2022.3141789,2022,Deep Reinforcement Learning-Based Network Slicing for Beyond 5G,included,RL
+IEEE,IEEE:10.1109/globecom38437.2019.9014254,2019,Two-Tier Resource Allocation in Dynamic Network Slicing Paradigm with Deep Reinforcement Learning,included,RL
+IEEE,IEEE:10.1109/globecom54140.2023.10437340,2023,Dynamic Resource Allocation in Network Slicing with Deep Reinforcement Learning,included,RL
+IEEE,IEEE:10.1109/miucc70118.2026.11794884,2026,Cost-Aware Deep Reinforcement Learning Moving-Target Defense for 5G and 6G Network Slicing,included,RL
+IEEE,IEEE:10.1109/access.2023.3296851,2023,Deep Reinforcement Learning Based Resource Allocation for Network Slicing With Massive MIMO,included,RL
+IEEE,IEEE:10.1109/vtc2021-spring51267.2021.9449081,2021,Deep Reinforcement Learning for Edge Computing Resource Allocation in Blockchain Network Slicing Broker Framework,included,RL
+IEEE,IEEE:10.1109/vtc2023-spring57618.2023.10199857,2023,Safe and Fast Reinforcement Learning for Network Slicing Resource Allocation,included,RL
+IEEE,IEEE:10.1109/icoin48656.2020.9016577,2020,Radio Resource Allocation Method for Network Slicing using Deep Reinforcement Learning,included,RL
+IEEE,IEEE:10.1109/globecom54140.2023.10437687,2023,Enhancing 5G Network Slicing: Slice Isolation Via Actor-Critic Reinforcement Learning with Optimal Graph Features,included,RL
+IEEE,IEEE:10.1109/vtc2025-spring65109.2025.11174893,2025,Deep Reinforcement Learning-Based End-to-End Network Slicing Deployment,included,RL
+IEEE,IEEE:10.1109/wf-iot58464.2023.10539464,2023,Enabling Reinforcement Learning for Network Slice Management in Multi-Agent 5G Networks,included,MARL RL
+IEEE,IEEE:10.1109/ccnc49032.2021.9369463,2021,Learn to improve: A novel deep reinforcement learning approach for beyond 5G network slicing,included,RL
+IEEE,IEEE:10.1109/globecom54140.2023.10437178,2023,Ultra-Dense LEO Satellite Access Network Slicing: A Deep Reinforcement Learning Approach,included,RL
+IEEE,IEEE:10.1109/cis58238.2022.00018,2022,Multi-agent reinforcement learning based 5G bi-level multi-slice resource allocation,included,MARL RL
+IEEE,IEEE:10.1109/lnet.2023.3284665,2023,Deep Reinforcement Learning for NextG Radio Access Network Slicing With Spectrum Coexistence,included,RL
+IEEE,IEEE:10.1109/icc59461.2026.11586823,2026,Reliability-Aware Multi-Agent Resource Scheduling for Vehicular Network Slicing under RSU Failures,included,MARL
+IEEE,IEEE:10.1109/ccnc49033.2022.9700652,2022,Impact Analysis of Training in Deep Reinforcement Learning-based Radio Access Network Slicing,included,RL
+IEEE,IEEE:10.1109/ojcoms.2025.3631799,2025,HiSO-CoMA: Hierarchical Self-Optimizing Framework for O-RAN Slicing Using Cooperative Multiple Agent Deep Reinforcement Learning,included,RL
+IEEE,IEEE:10.1109/wcnc49053.2021.9417502,2021,Deep Reinforcement Learning based Handoff Algorithm in End-to-End Network Slicing Enabling HetNets,included,RL
+IEEE,IEEE:10.1109/infocomwkshps54753.2022.9797936,2022,Demo: Deep Reinforcement Learning for Resource Management in Cellular Network Slicing,included,RL
+IEEE,IEEE:10.1109/tnsm.2022.3210012,2023,Latency Equalization Policy of End-to-End Network Slicing Based on Reinforcement Learning,included,RL
+IEEE,IEEE:10.1109/icdcece65353.2025.11034788,2025,Deep Reinforcement Learning and Distributed Solution for Local Network based Optimization of Network Slicing in 5G Communications,included,RL
+IEEE,IEEE:10.1109/icc59461.2026.11586898,2026,Multi-Agent Emergent Communication for Conflict-Free 6G Network Slicing Orchestration: A Testbed Validation,included,MARL
+IEEE,IEEE:10.1109/globecom54140.2023.10437953,2023,Reinforcement Learning-Based Security Orchestration for 5G-V2X Network Slicing at Cross-Borders,included,RL
+IEEE,IEEE:10.1109/tsc.2024.3451176,2024,Energy-Aware Design Policy for Network Slicing Using Deep Reinforcement Learning,included,RL
+IEEE,IEEE:10.1109/pimrc56721.2023.10293797,2023,Sensitivity of Dynamic Network Slicing to Deep Reinforcement Learning Based Jamming Attacks,included,RL
+IEEE,IEEE:10.1109/icasert.2019.8934443,2019,Applying Model-Free Reinforcement Learning Algorithm in Network Slicing for 5G,included,RL
+IEEE,IEEE:10.1109/ccnc51664.2024.10454853,2024,DRL-APNS: A Deep Reinforcement Learning-Powered Framework for Accurate Predictive Network Slicing Allocation,included,RL FC
+IEEE,IEEE:10.1109/mcom.001.2500578,2026,Toward Energy-Efficient AI: Learning Generic Assignment Skills with Unsupervised Reinforcement Learning for Network Slicing in Distributed 6G Networks,included,RL
+IEEE,IEEE:10.1109/ieecon68065.2026.11707003,2026,Efficient Resource Allocation in 5G Network Slicing: A Reinforcement Learning Perspective,included,RL
+IEEE,IEEE:10.1109/mwc.001.2100287,2022,Network Slicing with Centralized and Distributed Reinforcement Learning for Combined Satellite/Ground Networks in a 6G Environment,included,RL
+IEEE,IEEE:10.1109/tbc.2026.3735586,2026,DynaSlice: QoE-Driven Deep Reinforcement Learning for Dynamic Resource Allocation in 5G Network Slicing,included,RL
+IEEE,IEEE:10.1109/tnsm.2024.3368294,2024,Reinforcement Learning-Based Network Slicing Scheme for Optimized UE-QoS in Future Networks,included,RL
+IEEE,IEEE:10.1109/infcomw.2019.8845211,2019,Deep Reinforcement Learning for Dynamic Network Slicing in IEEE 802.11 Networks,included,RL
+IEEE,IEEE:10.1109/icicacs65178.2025.10968730,2025,Improved Deep Reinforcement Learning Based Network Slicing Method in 5G Networks,included,RL
+IEEE,IEEE:10.1109/wowmom65615.2025.00018,2025,SNOW: A Split Reinforcement Learning Approach for Energy Efficiency in Tactical Network Slicing,included,RL
+IEEE,IEEE:10.1109/pimrc54779.2022.9977913,2022,Robust Deep Reinforcement Learning Based Network Slicing under Adversarial Jamming Attacks,included,RL
+IEEE,IEEE:10.1109/ants52808.2021.9936968,2021,Dynamic Network Slicing using Deep Reinforcement Learning,included,RL
+IEEE,IEEE:10.1109/tccn.2021.3136221,2022,Intelligent Joint Network Slicing and Routing via GCN-Powered Multi-Task Deep Reinforcement Learning,included,RL
+IEEE,IEEE:10.1109/access.2020.2986050,2020,Flexible Resource Block Allocation to Multiple Slices for Radio Access Network Slicing Using Deep Reinforcement Learning,included,RL
+IEEE,IEEE:10.1109/tnsm.2024.3454758,2024,Multi-Agent DRL-Based Two-Timescale Resource Allocation for Network Slicing in V2X Communications,included,MARL RL
+IEEE,IEEE:10.1109/icinvents64613.2025.11402026,2025,"A Comprehensive Survey on 5G Network Slicing: Techniques, Challenges, and Reinforcement Learning Approaches",excluded (E1/E2),
+IEEE,IEEE:10.1109/icemcsi67638.2026.11602936,2026,QoS-Aware Federated Deep Reinforcement Learning for 6G Cell-Free Network Slicing,included,RL
+IEEE,IEEE:10.1109/aann71145.2026.11709398,2026,Dynamic Resource Allocation for 5G Network Slicing and LPWAN Hybrid Networking in Smart Agriculture: A Deep Reinforcement Learning Approach,included,RL
+IEEE,IEEE:10.1109/imoc65414.2025.11365916,2025,User Admission Based on Deep Reinforcement Learning in Mobile Networks with Network Slicing and Different Numerologies,included,RL
+IEEE,IEEE:10.1109/iciba62489.2024.10868824,2024,Deep Reinforcement Learning-Based Resilient Resource Allocation for Smart Grid Network Slicing,included,RL
+IEEE,IEEE:10.1109/bmsb69102.2026.11761050,2026,A QoS-Aware Deep Reinforcement Learning Solution with Adaptive SLA Violation Correction for B5G Network Slicing,included,RL
+IEEE,IEEE:10.1109/jiot.2024.3356750,2024,Oneshot Deep Reinforcement Learning Approach to Network Slicing for Autonomous IoT Systems,included,RL
+IEEE,IEEE:10.1109/access.2026.3706399,2026,A Two-Stage Deep Reinforcement Learning Framework for Radio Resource Management and Network Slicing in 5G Heterogeneous Networks,included,RL
+IEEE,IEEE:10.1109/tnsm.2023.3258692,2023,Accelerating Reinforcement Learning via Predictive Policy Transfer in 6G RAN Slicing,included,RL FC
+IEEE,IEEE:10.1109/wimob61911.2024.10770443,2024,Deep Reinforcement Learning-Based Moving Target Defense Approach to Secure Network Slicing in 5G and Beyond,included,RL
+IEEE,IEEE:10.1109/icnccom69117.2026.11736335,2026,Deep Reinforcement Learning-Driven Adaptive Network Slicing and Resource Orchestration Framework for Intelligent 6G Service Management,included,RL
+IEEE,IEEE:10.1109/tii.2021.3132136,2022,Transfer Reinforcement Learning Aided Distributed Network Slicing Optimization in Industrial IoT,included,RL
+IEEE,IEEE:10.1109/icetsis68266.2026.11548901,2026,Queueing-Theoretic and Reinforcement Learning-Based Admission Control for 5G/6G Network Slicing: Synthetic Traffic Models,included,RL
+IEEE,IEEE:10.1109/lcomm.2021.3053612,2021,Constrained Reinforcement Learning for Resource Allocation in Network Slicing,included,RL
+IEEE,IEEE:10.1109/tnsm.2025.3636525,2026,Dynamic End-to-End Optical-Wireless Network Slicing Mapping Based on Deep Reinforcement Learning,included,RL
+IEEE,IEEE:10.1109/tnsm.2024.3524503,2025,ICE-CREAM: Multi-Agent Fully Cooperative Decentralized Framework for Energy Efficiency in RAN Slicing,included,MARL
+IEEE,IEEE:10.1109/tmc.2023.3328950,2024,Deep Reinforcement Learning for Online Resource Allocation in Network Slicing,included,RL
+IEEE,IEEE:10.1109/wocc69802.2026.11556186,2026,Intent-Driven AI-Native Network Slicing for Rural Broadcasting over ATSC 3.0 / B2X: A Reinforcement Learning Approach,included,RL
+IEEE,IEEE:10.1109/jsyst.2022.3172658,2022,Admission Control for 5G Core Network Slicing Based on Deep Reinforcement Learning,included,RL
+IEEE,IEEE:10.1109/globecom46510.2021.9685588,2021,Hierarchical Deep Reinforcement Learning based Dynamic RAN Slicing for 5G V2X,included,RL
+IEEE,IEEE:10.1109/lcn52139.2021.9524965,2021,Transfer Learning-Based Accelerated Deep Reinforcement Learning for 5G RAN Slicing,included,RL
+IEEE,IEEE:10.1109/icc52391.2025.11160869,2025,Deep Reinforcement Learning-Based Video-Haptic Radio Resource Slicing in Tactile Internet,included,RL
+IEEE,IEEE:10.1109/jiot.2023.3283553,2023,Two-Tier Resource Allocation for Multitenant Network Slicing: A Federated Deep Reinforcement Learning Approach,included,RL
+IEEE,IEEE:10.1109/camad62243.2024.10942954,2024,Advantages of Deep Reinforcement Learning in Moving Target Defense for Network Slicing Security,included,RL
+IEEE,IEEE:10.1109/vtc2022-spring54318.2022.9860407,2022,Adaptive Function Placement with Distributed Deep Reinforcement Learning in RAN Slicing,included,RL
+IEEE,IEEE:10.1109/miot.2025.3611516,2026,Toward AI-Native 6G: Unveiling Online Optimization and Deep Reinforcement Learning for Autonomous Network Slicing,included,RL
+IEEE,IEEE:10.1109/jiot.2024.3416157,2024,Priority-Based Load Balancing With Multiagent Deep Reinforcement Learning for Space–Air–Ground Integrated Network Slicing,included,MARL RL
+IEEE,IEEE:10.1109/tcomm.2021.3090423,2021,Intelligent Radio Access Network Slicing for Service Provisioning in 6G: A Hierarchical Deep Reinforcement Learning Approach,included,RL
+IEEE,IEEE:10.1109/tmlcn.2026.3737932,2026,Transparent Resource Management for Vehicular Network Slicing: Explainable Deep Reinforcement Learning and XAI-Based Feature Elimination and Retraining,included,RL
+IEEE,IEEE:10.1109/icc42927.2021.9500611,2021,Access Control for RAN Slicing based on Federated Deep Reinforcement Learning,included,RL
+IEEE,IEEE:10.1109/jiot.2024.3365665,2024,Open RAN Slicing for MVNOs With Deep Reinforcement Learning,included,RL
+IEEE,IEEE:10.1109/icpads47876.2019.00094,2019,Real-Time Resource Slicing for 5G RAN via Deep Reinforcement Learning,included,RL
+IEEE,IEEE:10.1109/tvt.2022.3191882,2022,Deep Reinforcement Learning-Based Optimization for End-to-End Network Slicing With Control- and User-Plane Separation,included,RL
+IEEE,IEEE:10.1109/vtc2024-spring62846.2024.10683683,2024,Deep Reinforcement Learning Based Dynamic Resource Slicing for eMBB and URLLC Traffic Considering Puncturing,included,RL
+IEEE,IEEE:10.1109/twc.2020.2965927,2020,A Realization of Fog-RAN Slicing via Deep Reinforcement Learning,included,RL
+IEEE,IEEE:10.1109/tnsm.2024.3440574,2024,Availability-Aware and Delay-Sensitive RAN Slicing Mapping Based on Deep Reinforcement Learning in Elastic Optical Networks,included,RL
+IEEE,IEEE:10.1109/tnsm.2026.3665553,2026,Accelerating Resource Allocation in Open RAN Slicing via Deep Reinforcement Learning,included,RL
+IEEE,IEEE:10.1109/tnsm.2021.3124046,2022,Blockchain-Enabled Resource Trading and Deep Reinforcement Learning-Based Autonomous RAN Slicing in 5G,included,RL
+IEEE,IEEE:10.1109/iccc59590.2023.10507505,2023,Using Deep Reinforcement Learning for 5G RAN Slicing Resource Allocation in New Power Load Management System,included,RL
+IEEE,IEEE:10.1109/twc.2025.3634476,2026,Deep Reinforcement Learning-Based Dynamic Resource Slicing for eMBB and URLLC Traffic,included,RL
+IEEE,IEEE:10.1109/access.2019.2909670,2019,Dynamic Reservation and Deep Reinforcement Learning Based Autonomous Resource Slicing for Virtualized Radio Access Networks,included,RL
+IEEE,IEEE:10.1109/ton.2025.3628209,2026,Near-Real-Time Resource Slicing for QoS Optimization in 5G O-RAN Using Deep Reinforcement Learning,included,RL
+IEEE,IEEE:10.1109/tvt.2021.3128513,2022,Energy-Efficient Deep Reinforcement Learning Assisted Resource Allocation for 5G-RAN Slicing,included,RL
+IEEE,IEEE:10.1109/ispa-bdcloud-socialcom-sustaincom59178.2023.00063,2023,VLEO Satellite Radio Access Network Slicing: A Hierarchical Deep Reinforcement Learning Approach,included,RL
+IEEE,IEEE:10.1109/lcomm.2023.3326509,2023,Temporal Feature-Enhanced Deep Reinforcement Learning for RAN Slicing With User Mobility,included,RL
+IEEE,IEEE:10.1109/tccn.2026.3705816,2026,Energy-Efficient RAN Slicing via Parameterized Deep Reinforcement Learning,included,RL
+IEEE,IEEE:10.1109/tvt.2023.3280242,2023,Demand-Oriented Fog-RAN Slicing With Self-Adaptation Via Deep Reinforcement Learning,included,RL
+IEEE,IEEE:10.1109/icaiic51459.2021.9415190,2021,Deep Q-learning for 5G network slicing with diverse resource stipulations and dynamic data traffic,included,RL
+IEEE,IEEE:10.1109/twc.2021.3122941,2022,Deep Reinforcement Learning-Based RAN Slicing for UL/DL Decoupled Cellular V2X,included,RL
+IEEE,IEEE:10.1109/commnet68224.2025.11288859,2025,Optimize Energy Efficiency in 5G Network Slicing Using Deep Q-Learning,included,RL
+IEEE,IEEE:10.1109/access.2025.3541531,2025,Deep Reinforcement Learning-Based Dynamic Scheduling for Real-Time Applications in LTE and RAN Slicing for eMBB in 5G,included,RL
+IEEE,IEEE:10.1109/tvt.2025.3591037,2026,Independent Deep Reinforcement Learning for Optimization of RSMA-Enabled Hybrid RAN Slicing,included,RL
+IEEE,IEEE:10.1109/tvt.2020.3033035,2020,Device Association for RAN Slicing Based on Hybrid Federated Deep Reinforcement Learning,included,RL
+IEEE,IEEE:10.1109/tgcn.2023.3295341,2023,Toward Scalable and Efficient Hierarchical Deep Reinforcement Learning for 5G RAN Slicing,included,RL
+IEEE,IEEE:10.1109/tvt.2023.3302416,2024,Deep Reinforcement Learning for Scalable Dynamic Bandwidth Allocation in RAN Slicing With Highly Mobile Users,included,RL
+IEEE,IEEE:10.1109/icc52391.2025.11161932,2025,Federated Reinforcement Learning-Based Resource Allocation in O-RAN Slicing for Metaverse,included,RL
+IEEE,IEEE:10.1109/jiot.2023.3320434,2024,Deep Reinforcement Learning for Optimization of RAN Slicing Relying on Control- and User-Plane Separation,included,RL
+IEEE,IEEE:10.1109/icmlcn59089.2024.10625023,2024,Deep Reinforcement Learning for Network Slice Placement and the DeepNetSlice Toolkit,included,RL
+IEEE,IEEE:10.1109/netsoft54395.2022.9844089,2022,Intelligent Admission and Placement of O-RAN Slices Using Deep Reinforcement Learning,included,RL
+IEEE+Other,IEEE:10.1109/tvt.2022.3188217 Other:10.36227/techrxiv.14994444,2021,Elastic O-RAN Slicing for Industrial Monitoring and Control: A Distributed Matching Game and Deep Reinforcement Learning Approach,included,RL
+IEEE,IEEE:10.1109/iccworkshops50388.2021.9473684,2021,Reinforcement Learning based Adaptive Access Class Barring for RAN Slicing,included,RL
+IEEE,IEEE:10.1109/africon55910.2023.10293471,2023,Deep Reinforcement Learning Approach to Slice Admission Control for Resilient 5G Wireless Network with Multidimensional State Space,included,RL
+IEEE,IEEE:10.1109/icpics70703.2026.11761054,2026,Resource allocation algorithm for deep reinforcement learning of DTU terminal 5G uRLLC network slice in distribution network,included,RL
+IEEE,IEEE:10.1109/access.2024.3406949,2024,Hierarchical Reinforcement Learning Based Resource Allocation for RAN Slicing,included,RL
+IEEE,IEEE:10.1109/globecom42002.2020.9348084,2020,A Reinforcement Learning Aided Decoupled RAN Slicing Framework for Cellular V2X,included,RL
+IEEE,IEEE:10.1109/icc40277.2020.9148848,2020,Dynamic Network Slice Reconfiguration by Exploiting Deep Reinforcement Learning,included,RL
+IEEE,IEEE:10.1109/ccnc65079.2026.11366589,2026,Safe RAN Slicing in O-RAN: Minimizing SLA Violations via Model-Based Reinforcement Learning,included,RL
+IEEE,IEEE:10.1109/icct59356.2023.10419780,2023,Intelligent Preamble Allocation for 5G RAN Slicing: A Hierarchical Reinforcement Learning Based Approach,included,RL
+IEEE,IEEE:10.1109/wcnps69127.2025.11295908,2025,Reinforcement Learning for Energy-Efficient Resource Management in Ran Slicing,included,RL
+IEEE,IEEE:10.1109/pimrc48278.2020.9217107,2020,Spectrum Allocation for Network Slices with Inter-Numerology Interference using Deep Reinforcement Learning,included,RL
+IEEE,IEEE:10.1109/twc.2021.3060514,2021,Intelligent Resource Slicing for eMBB and URLLC Coexistence in 5G and Beyond: A Deep Reinforcement Learning Based Approach,included,RL
+IEEE,IEEE:10.1109/tnsm.2023.3240301,2023,Blockchain-Based Computing Resource Trading in Autonomous Multi-Access Edge Network Slicing: A Dueling Double Deep Q-Learning Approach,included,RL
+IEEE,IEEE:10.1109/tii.2020.3032165,2021,Deep Federated Q-Learning-Based Network Slicing for Industrial IoT,included,RL
+IEEE,IEEE:10.1109/globecom54140.2023.10437350,2023,Hierarchical Meta-Reinforcement Learning for Resource-Efficient Slicing in O-RAN,included,RL
+IEEE,IEEE:10.1109/vtc2020-spring48590.2020.9128982,2020,Slice Management in Radio Access Network via Deep Reinforcement Learning,included,RL
+IEEE,IEEE:10.1109/tmc.2026.3665671,2026,Dynamic and Heterogeneous Network Slicing for Vehicular Edge Computing Based on Two-Timescale Reinforcement Learning,included,RL
+IEEE,IEEE:10.1109/jlt.2023.3346455,2024,Dynamic RAN Slicing Mapping Under the Sliding Scheduled Traffic Model Based on Deep Reinforcement Learning in Elastic Optical Networks,included,RL
+IEEE,IEEE:10.1109/mcom.006.2200534,2023,Deep Reinforcement Learning Approaches to Network Slice Scaling and Placement: A Survey,excluded (E1/E2),
+IEEE,IEEE:10.1109/mcom.004.2200532,2023,Reinforcement Learning for Radio Resource Management in RAN Slicing: A Survey,excluded (E1/E2),
+IEEE,IEEE:10.1109/iwcmc65282.2025.11059587,2025,Deep Reinforcement Learning for Dynamic Network Slice Security Using Moving Target Defense,included,RL
+IEEE,IEEE:10.1109/cloudnet55617.2022.9978878,2022,Reconfiguring Network Slices at the Best Time With Deep Reinforcement Learning,included,RL
+IEEE,IEEE:10.1109/jlt.2019.2924345,2019,Reinforcement Learning for Slicing in a 5G Flexible RAN,included,RL
+IEEE,IEEE:10.1109/tmlcn.2026.3702022,2026,Network Slice Placement in Large Scale Infrastructures Using Efficient and Highly Scalable Deep Reinforcement Learning Agent,included,RL
+IEEE,IEEE:10.1109/tnsm.2020.3019248,2020,Network Slice Reconfiguration by Exploiting Deep Reinforcement Learning With Large Action Space,included,RL
+IEEE,IEEE:10.1109/icicn59530.2023.10392727,2023,Distributed Deep Reinforcement Learning based Network Slice Handoff Algorithm for Tasks with Finite Buffer Model,included,RL
+IEEE,IEEE:10.1109/icsp54964.2022.9778447,2022,Slice allocation of 5G network for smart grid with deep reinforcement learning ACKTR,included,RL
+IEEE,IEEE:10.1109/access.2026.3752988,2026,Hierarchical Deep Reinforcement Learning for 5G Network Slice Resource Allocation: An Empirical Comparison of On-Policy and Off-Policy High-Level Control,included,RL
+IEEE,IEEE:10.1109/iccc56324.2022.10065717,2022,Deep Reinforcement Learning based Handoff Algorithm for Finite Buffer Traffic in HetNets with End-to-End Network Slices,included,RL
+IEEE,IEEE:10.1109/tmc.2024.3404125,2024,Federated Deep Reinforcement Learning for Prediction-Based Network Slice Mobility in 6G Mobile Networks,included,RL FC
+IEEE,IEEE:10.1109/infocom.2017.8057230,2017,Mobile traffic forecasting for maximizing 5G network slicing resource utilization,included,FC
+IEEE,IEEE:10.1109/icccai69309.2026.11758871,2026,Enhancement of Energy-Efficient 5G Network Slicing Utilizing AI-Powered Dynamic Resource Management Algorithms and Traffic Forecasting,included,FC
+IEEE,IEEE:10.1109/tmc.2023.3282689,2024,Temporal Characterization and Prediction of VR Traffic: A Network Slicing Use Case,included,FC
+IEEE,IEEE:10.1109/tcomm.2026.3720354,2026,Traffic Prediction-Assisted Resource Allocation for RAN Slicing Enabling URLLC and eMBB Coexistence,included,FC
+IEEE,IEEE:10.1109/cbd69312.2025.00062,2025,A Spatio-Temporal Approach for 5G Traffic Prediction and Resource Slicing,included,FC GNN
+IEEE,IEEE:10.1109/iwcmc55113.2022.9824551,2022,Design of AI-based Resource Forecasting Methods for Network Slicing,included,FC
+IEEE,IEEE:10.1109/mcom.001.2000922,2021,Autonomous Network Slicing Prototype Using Machine-Learning-Based Forecasting for Radio Resources,included,FC
+IEEE,IEEE:10.1109/jiot.2022.3145475,2022,Probabilistic-Forecasting-Based Admission Control for Network Slicing in Software-Defined Networks,included,FC
+IEEE,IEEE:10.1109/bigdata66926.2025.11401509,2025,Efficient Resource Allocation Prediction for B5G Network Slicing Using Attention Based LSTM-DDPG,included,RL FC
+IEEE,IEEE:10.1109/icsc64553.2025.10968200,2025,5G Network Slicing Prediction Using Explainable Artificial Intelligence(X-AI),included,FC
+IEEE,IEEE:10.1109/lcomm.2024.3501956,2025,Dynamic Offloading in Mobile Edge Computing With Traffic-Aware Network Slicing and Adaptive TD3 Strategy,included,RL
+IEEE,IEEE:10.1109/icftic68075.2025.11324845,2025,Dynamic Optimization Strategy for Power 5G Network Slicing Based on Business Tidal Prediction,included,FC
+IEEE,IEEE:10.1109/jsac.2019.2959245,2020,DeepCog: Optimizing Resource Provisioning in Network Slicing With AI-Based Capacity Forecasting,included,FC
+IEEE,IEEE:10.1109/jlt.2020.3045600,2021,Prediction-Based End-to-End Dynamic Network Slicing in Hybrid Elastic Fiber-Wireless Networks,included,FC
+IEEE,IEEE:10.1109/icpes59999.2023.10400153,2023,Research on Network Slicing Resource Prediction Method Based on Ring Federated Learning,included,FC
+IEEE,IEEE:10.1109/jlt.2022.3217007,2023,Elastic Adaptive Network Slicing Scheme Based on Multi-Priority Cooperative Prediction in Fi-Wi Access Network,included,FC
+IEEE,IEEE:10.1109/bts-i2c67944.2025.11399343,2025,Optimizing 5G Network Slicing Prediction in Next-Generation Networks Using CatBoost and Social Spider Algorithm,included,FC
+IEEE,IEEE:10.1109/pimrc54779.2022.9977882,2022,Mobile Traffic Forecasting for Network Slices: A Federated-Learning Approach,included,FC
+IEEE,IEEE:10.1109/tnsm.2026.3694799,2026,"Adaptive, Profit-Aware RAN Slicing for Multi-Operator Networks via Spatio-Temporal Prediction and Energy-Aware SAC",included,FC GNN
+IEEE,IEEE:10.1109/tnse.2020.2993984,2020,Machine Learning for RF Slicing Using CSI Prediction in Software Defined Large-Scale MIMO Wireless Networks,included,FC
+IEEE,IEEE:10.1109/icsess.2018.8663796,2018,Dynamic Allocation of 5G Transport Network Slice Bandwidth Based on LSTM Traffic Prediction,included,FC
+IEEE,IEEE:10.1109/tnsm.2023.3267725,2023,Multi-Slice Privacy-Aware Traffic Forecasting at RAN Level: A Scalable Federated-Learning Approach,included,FC
+ACM,ACM:10.1145/3360468.3366778,2019,When Network Slicing meets Deep Reinforcement Learning,included,RL
+ACM,ACM:10.1145/3789240.3830287,2026,Predictive Hierarchical Orchestration for Multi-Domain Network Slicing,included,FC
+ACM,ACM:10.1145/3788882.3788900,2026,"Performance Evaluation of Network Slicing in Multi-Domain, Multi-Technology Wireless Networks",included,DT
+ACM,ACM:10.1145/3666025.3699404,2024,Poster Abstract: LLM-Slice: Dedicated Wireless Network Slicing for Large Language Models,included,SSL
+ACM,ACM:10.1145/3630050.3630262,2023,"The Quest for Safe Deep Reinforcement Learning-driven Network Slicing: Progress, Pitfalls and Potential",included,RL
+ACM,ACM:10.1145/3675888.3676085,2024,Federated learning framework for prediction based load distribution in 5G network slicing,included,FC
+ACM,ACM:10.1145/3829441.3829444,2026,LLM-generated theorem proving for underwater network slicing: from non-formal draft to rigorous Formal verification,included,SSL
+ACM,ACM:10.1145/3703935.3704060,2024,Network slicing resource allocation based on deep reinforcement learning in flexible networks,included,RL
+Other,Other:10.21203/rs.3.rs-10306493/v1,2026,ADONIS: Adaptive Digital Twin-Driven Orchestration for Network-Intelligent Slicing in 6G Edge Environments,included,DT FC GNN
+Other,Other:10.1038/s41598-026-71449-7,2026,Hybrid digital twin and reinforcement framework for intelligent network slicing and dynamic resource allocation in 5G edge computing environments,included,DT
+Other,Other:10.12688/digitaltwin.17448.1,2021,A digital twin network solution for end-to-end network service level agreement (SLA) assurance,included,DT
+Other,Other:10.1002/nem.70011,2025,Design and Implementation of Intelligent Digital Media Interaction System Based on 6G Network Slicing,included,FC
+Other,Other:10.1016/j.dcan.2023.06.009,2024,Strengthening network slicing for Industrial Internet with deep reinforcement learning,included,RL
+Other,Other:10.1016/j.comcom.2023.01.002,2023,Optimizing communication and computational resource allocations in network slicing using twin-GAN-Based DRL for 5G hybrid C-RAN,included,RL
+Other,Other:10.23919/splitech70133.2026.11685509,2026,Digital-Twin-Assisted Safe DDPG for Joint RAN-MEC Resource Slicing of URLLC and Best-Effort Services,included,DT RL
+Other,Other:10.3390/s23031197,2023,On the Design of a Network Digital Twin for the Radio Access Network in 5G and Beyond,included,DT RL FC
+Other,Other:10.47310/iarjet.2026.v07i01.003,2026,Intelligent Network Slicing Optimization in 5G/6G Networks Using Deep Reinforcement Learning,included,RL
+Other,Other:10.2139/ssrn.4076730,2022,Network Slicing in Virtualized 5g Core with Vnf Sharing,included,FC
+Other,Other:10.11648/j.ajai.20240802.14,2024,"AI-Driven 5G Network Optimization: A Comprehensive Review of Resource Allocation, Traffic Management, and Dynamic Network Slicing",excluded (E1/E2),
+Other,Other:10.23919/cnsm59352.2023.10327908,2023,5G E2E Network Slicing Predictable Traffic Generator,included,FC
+Other,Other:10.23919/wons68803.2026.11501835,2026,Proactive Resource Optimization for Heterogeneous 5G Network Slicing,included,
+Other,Other:10.36227/techrxiv.176153360.06868618/v1,2025,ARCANE: Adversarial Resilience and Adaptive Network Slicing for UAV-based MEC,included,RL
+Other,Other:10.2139/ssrn.6568381,2026,"Multi-Objective Optimization of Latency, Reliability, and Throughput in 5G Network Slicing for URLLC Services",included,RL
+Other,Other:10.36227/techrxiv.171986632.25291043/v1,2024,Real-Time Adaptive Resource Allocation in 5G Network Slicing Using Hybrid Optimization and AI-driven Traffic Prediction,included,FC
+Other,Other:10.1002/nem.70007,2025,Computationally Efficient Approach for 6G‐AI‐IoT Network Slicing and Error‐Free Transmission,excluded (E1/E2),
+Other,Other:10.2139/ssrn.7553000,2026,Deep Learning and Reinforcement Learning for 5G Network Slicing Optimization: A Critical Review and Conceptual Framework,excluded (E1/E2),
+Other,Other:10.2139/ssrn.7542803,2026,AI-Driven Dynamic Network Slicing and Resource Management in 5G/6G Telecommunications,included,DT MARL RL FC
+Other,Other:10.59628/jast.v4i8.3250,2026,AI-Driven Energy-Efficient Network Slicing for UAV-Assisted 6G IoT Communications Using Deep Reinforcement Learning,included,RL
+Other,Other:10.2139/ssrn.4601072,2023,Maddpg-Based Deployment Algorithm for 5g Network Slicing,included,MARL
+Other,Other:10.36227/techrxiv.22293877.v1,2023,On enhancing Network Slicing Life-Cycle through an AI-native Orchestration Architecture,included,FC
+Other,Other:10.1038/s41598-025-33190-5,2025,Multi-agent reinforcement learning driven resource game optimization for network slicing in MEC-enabled HetNets,included,MARL RL
+Other,Other:10.66224/jist.51727.14.55.225,2026,"Soft and Safe Network Slicing with Hierarchical Multi-Agent Reinforcement
+                        Learning",included,MARL
+Other,Other:10.21917/ijct.2026.0564,2026,MULTI-AGENT REINFORCEMENT LEARNING FRAMEWORK FOR DYNAMIC RESOURCE SLICING AND ADAPTIVE ALLOCATION IN 6G NETWORK CORE,included,MARL RL
+Other,Other:10.36227/techrxiv.174060011.17746599/v1,2025,Adaptive Resource Management in RAN Slicing: A Neural Network and Reinforcement Learning Approach for Multi-Operator Networks,included,RL FC
+Other,Other:10.3390/s24175558,2024,Utility-Driven End-to-End Network Slicing for Diverse IoT Users in MEC: A Multi-Agent Deep Reinforcement Learning Approach,included,MARL RL FC
+Other,Other:10.55041/isjem05002,2025,Intelligent Network Slicing in 5G: A Multi-Agent Deep Reinforcement Learning Framework for Dynamic Resource Orchestration,included,MARL RL
+Other,Other:10.70062/globalscience.v1i3.174,2025,Blockchain-Enabled Multi-Agent Reinforcement Learning for Secure Decentralised Resource Allocation in 5G/6G Network Slicing,included,MARL RL
+Other,Other:10.1002/dac.5916,2024,Dynamic and efficient resource allocation for 5G end‐to‐end network slicing: A multi‐agent deep reinforcement learning approach,included,RL FC
+Other,Other:10.24002/ijis.v9i1.14219,2026,Optimized Multi-Agent Reinforcement Learning for Dynamic Open RAN Slicing,included,MARL RL
+Other,Other:10.1016/j.jisa.2026.104490,2026,Proactive defense for cloud-native network slicing: A risk-aware intelligent moving target defense framework based on multi-agent deep reinforcement learning,included,MARL RL
+Other,Other:10.7717/peerj-cs.3728,2026,"A review of multi-agent deep reinforcement learning for resource allocation in beyond 5G network slicing: solutions, challenges and future research directions",excluded (E1/E2),
+Other,Other:10.2139/ssrn.4356702,2023,Ai-Based Dynamic Resource Provisioning for Network Slicing in 6g: A Deep Reinforcement Learning Approach,included,RL
+Other,Other:10.3390/app9112361,2019,Reinforcement Learning Based Resource Management for Network Slicing,included,RL
+Other,Other:10.36227/techrxiv.16632526.v1,2021,Deep Reinforcement Learning for 5G Radio Access Network Slicing with Spectrum Coexistence,included,RL
+Other,Other:10.21203/rs.3.rs-8516736/v1,2026,Dynamic Resource Allocation for Network Slicing via GAT based Reinforcement Learning,included,RL GNN
+Other,Other:10.22266/ijies2026.0630.62,2026,Dynamic Resource Allocation with Priority-aware Network Slicing in Multi-base Station 5G Using Deep Reinforcement Learning,included,RL
+Other,Other:10.36227/techrxiv.14498190,2021,Admission Control for 5G Network Slicing based on (Deep) Reinforcement Learning,included,RL
+Other,Other:10.23919/ifipnetworking52078.2021.9472202,2021,Resource Allocation Method for Network Slicing Using Constrained Reinforcement Learning,included,RL
+Other,Other:10.23919/jnic58574.2023.10205800,2023,A Reinforcement Learning Approach for Network Slicing in 5G Networks,included,RL
+Other,Other:10.1016/j.comcom.2022.09.015,2022,Resource allocation for network slicing in dynamic multi-tenant networks: A deep reinforcement learning approach,included,RL
+Other,Other:10.7753/ijcatr1411.1006,2025,Deep Reinforcement Learning for Dynamic Network Slicing and Resource Orchestration in Software-Defined Critical Telecom Infrastructure,included,RL
+Other,Other:10.58346/jowua.2026.i3.086,2026,Reinforcement Learning-Based Dynamic Resource Slicing and QoS Optimization Framework for Multi-Tenant 5G/6G Mobile Network Infrastructures,included,MARL RL
+Other,Other:10.1002/9781119913924.ch4,2023,Device Association Based on Federated Deep Reinforcement Learning for Radio Access Network Slicing,included,RL
+Other,Other:10.3390/s22083031,2022,Deep Reinforcement Learning for Resource Management on Network Slicing: A Survey,excluded (E1/E2),
+Other,Other:10.1007/s10922-025-10009-2,2025,Enhanced Deep Reinforcement Learning-Driven Adaptive Network Slicing and Resource Allocation for URLLC in 5G Networks,included,RL
+Other,Other:10.1016/j.jnca.2026.104460,2026,PSO-Enhanced Reinforcement Learning for Resource Allocation in LoRaWAN IoT Network Slicing,included,RL
+Other,Other:10.1016/j.comcom.2023.11.015,2024,A multi-agent federated reinforcement learning-based optimization of quality of service in various LoRa network slices,included,MARL RL
+Other,Other:10.1007/s42452-026-09813-5,2026,Reinforcement learning-based joint beam selection and network slicing for 5G-advanced O-RAN,included,RL
+Other,Other:10.36227/techrxiv.176471840.00020101/v1,2025,Towards Intelligent and Adaptive Multi-Agent Slicing in Maritime Networks,included,MARL RL
+Other,Other:10.1016/j.array.2022.100142,2022,A survey of deep reinforcement learning application in 5G and beyond network slicing and virtualization,excluded (E1/E2),
+Other,Other:10.37391/ijeer.120222,2024,Improvement of 5G Core Network Performance using Network Slicing and Deep Reinforcement Learning,included,RL
+Other,Other:10.23919/cnsm46954.2019.9012674,2019,A Reinforcement Learning Based Approach for 5G Network Slicing Across Multiple Domains,included,RL
+Other,Other:10.1016/j.phycom.2025.102821,2025,End-to-end cross-domain network slicing for LEO satellite Internet of Things using deep reinforcement learning,included,RL
+Other,Other:10.1002/dac.70605,2026,Tail‐Latency‐Aware Reinforcement Learning for Dynamic Resource Allocation in 5G Network Slicing,included,RL
+Other,Other:10.1155/2022/1164273,2022,5G Network Slicing: Methods to Support Blockchain and Reinforcement Learning,included,RL
+Other,Other:10.32604/cmes.2024.050986,2024,CoopAI-Route: DRL Empowered Multi-Agent Cooperative System for Efficient QoS-Aware Routing for Network Slicing in Multi-Domain SDN,included,MARL RL
+Other,Other:10.3390/electronics11203385,2022,Augmented Lagrangian-Based Reinforcement Learning for Network Slicing in IIoT,included,RL
+Other,Other:10.1049/cmu2.12527,2022,Graph convolutional reinforcement learning for resource allocation in hybrid overlay–underlay cognitive radio network with network slicing,included,RL GNN
+Other,Other:10.1016/j.ins.2019.05.012,2019,Data-driven dynamic resource scheduling for network slicing: A Deep reinforcement learning approach,included,RL
+Other,Other:10.1117/12.2557850,2020,Moving target defense for in-vehicle software-defined networking: IP shuffling in network slicing with multiagent deep reinforcement learning,included,MARL RL
+Other,Other:10.1016/j.comnet.2022.109279,2022,A sub-action aided deep reinforcement learning framework for latency-sensitive network slicing,included,RL
+Other,Other:10.1002/dac.6049,2024,Improved Deep Reinforcement Learning With Faster Graph Recurrent Convolutional Neural Network‐Enabled Adaptive Network Slicing for Tailored Service Delivery in NextGen Networks,included,RL FC
+Other,Other:10.1186/s13638-021-01939-x,2021,Dynamic handoff policy for RAN slicing by exploiting deep reinforcement learning,included,RL
+Other,Other:10.23919/jcc.ea.2021-0772.202401,2024,Resource allocation for cognitive network slicing in PD-SCMA system based on two-way deep reinforcement learning,included,RL
+Other,Other:10.1007/s11235-022-00974-3,2022,Resource Allocation for UAV-assisted 5G mMTC Slicing Networks using Deep Reinforcement Learning,included,RL
+Other,Other:10.21203/rs.3.rs-137200/v1,2021,Dynamic Handoff Policy for RAN&nbsp;Slicing by Exploiting Deep Reinforcement Learning,included,RL
+Other,Other:10.36948/ijfmr.2025.v07i05.57945,2025,Autonomous QoS Assurance in 5G RAN Slicing using Hierarchical Deep Reinforcement Learning,included,RL
+Other,Other:10.24425/ijet.2026.157928,2026,PPO-Based deep reinforcement learning framework for dynamic resource allocation and network slicing in 5G mobile networks,included,RL
+Other,Other:10.1016/j.compeleceng.2022.107987,2022,"RETRACTED: Traffic scheduling, network slicing and virtualization based on deep reinforcement learning",included,RL
+Other,Other:10.1016/j.phycom.2024.102386,2024,Towards efficient RAN slicing: A deep hierarchical reinforcement learning approach,included,RL
+Other,Other:10.1016/j.comnet.2022.109202,2022,Deep reinforcement learning based flexible preamble allocation for RAN slicing in 5G networks,included,RL
+Other,Other:10.1016/j.jiixd.2025.12.005,2026,Towards transparent 6G AI-RAN: A survey on explainable deep reinforcement learning for intelligent network slicing,excluded (E1/E2),
+Other,Other:10.14209/jcis.2023.4,2023,Deep Reinforcement Learning Based Resource Allocation Approach for Wireless Networks Considering Network Slicing Paradigm,included,RL
+Other,Other:10.2298/csis200710055y,2021,Deep reinforcement learning for resource allocation with network slicing in cognitive radio network,included,RL
+Other,Other:10.2478/cait-2024-0029,2024,Energy-Efficient and Accelerated Resource Allocation in O-RAN Slicing Using Deep Reinforcement Learning and Transfer Learning,included,RL
+Other,Other:10.1016/j.comcom.2025.108126,2025,Towards green networking: Efficient dynamic radio resource management in Open-RAN slicing using deep reinforcement learning and transfer learning,included,RL
+Other,Other:10.2139/ssrn.7542628,2026,Deep Reinforcement Learning for Intelligent Network Resource Allocation in 5G and 6G Networks,included,DT MARL RL
+Other,Other:10.3390/s22093495,2022,Two Tier Slicing Resource Allocation Algorithm Based on Deep Reinforcement Learning and Joint Bidding in Wireless Access Networks,included,RL
+Other,Other:10.21203/rs.3.rs-162479/v1,2021,Towards ultra-latency using deep learning in 5G Network Slicing applying Approximate k-Nearest Neighbor Graph Construction,included,FC
+Other,Other:10.1016/j.comcom.2024.01.028,2024,Mobility aware and energy-efficient federated deep reinforcement learning assisted resource allocation for 5G-RAN slicing,included,RL
+Other,Other:10.1016/j.compeleceng.2026.110982,2026,"Retraction notice to “Traffic scheduling, network slicing and virtualization based on deep reinforcement learning” [Computers and Electrical Engineering 100 (2022) 107987]",included,RL
+Other,Other:10.1016/j.comcom.2026.108766,2026,A Hierarchical Deep Reinforcement Learning Algorithm for Resource Allocation in NOMA-based RAN Slicing Networks,included,RL
+Other,Other:10.1007/s10586-026-06726-1,2026,Hierarchical attention-based reinforcement learning for intelligent network slicing in mobile edge computing,included,RL
+Other,Other:10.30574/ijsra.2025.15.2.1349,2025,Self-optimizing resource management: Utilizing deep reinforcement learning and smart contracts for scalable and efficient network slicing in 6G CNI,included,RL
+Other,Other:10.1007/978-3-031-94895-4_40,2025,Adaptive Data Driven Network Slicing and Resource Blocks Assignment Using Deep Reinforcement Learning,included,RL
+Other,Other:10.5772/intechopen.102472,2022,Network Slicing for Industrial IoT and Industrial Wireless Sensor Network: Deep Federated Learning Approach and Its Implementation Challenges,included,MARL RL
+Other,Other:10.1016/j.procs.2026.05.051,2026,AI Driven Network Slicing in 5G: Detection of Deviations and Adaptive Slice Management Using Reinforcement Learning.,included,RL
+Other,Other:10.1186/s44147-026-01056-w,2026,A multi-model deep learning approach for proactive QoS prediction in 5G network slicing,included,DT FC
+Other,Other:10.61552/jai.2025.04.004,2025,CONGESTION CONTROL FOR MMTC IN 5G CELLULAR IOT NETWORKS - A REVIEW OF REINFORCEMENT LEARNING AND NETWORK SLICING APPROACHES,excluded (E1/E2),
+Other,Other:10.1002/itl2.328,2021,Deep reinforcement learning‐aided RAN slicing enforcement supporting latency sensitive services in B5G networks,included,RL FC
+Other,Other:10.1117/12.3015211,2024,Power gateway slicing wireless resource optimization based on deep reinforcement learning,included,RL
+Other,Other:10.1016/j.engappai.2021.104490,2021,Deep reinforcement learning-based radio function deployment for secure and resource-efficient NG-RAN slicing,included,RL
+Other,Other:10.1364/ofc.2019.w3j.3,2019,Proactive Dynamic Network Slicing with Deep Learning Based Short-Term Traffic Prediction for 5G Transport Network,included,FC
+Other,Other:10.1002/dac.70486,2026,Deep Learning–Guided Mother Optimization Algorithm With Surrogate QoS Modeling for 5G Network Slicing,included,RL FC
+Other,Other:10.1007/978-981-99-6847-3_11,2023,Satellite-Terrestrial Integrated Network Slicing Resource Management Based on Reinforcement Learning,included,RL
+Other,Other:10.22214/ijraset.2026.78908,2026,A Comprehensive Survey on Deep Learning-Based DoS/DDoS Detection and Resource Management in 5G Network Slicing,excluded (E1/E2),
+Other,Other:10.21203/rs.3.rs-6078424/v1,2025,Enhancing Network Slice Security with Deep Reinforcement Learning and Moving Target Defense Strategies,included,RL
+Other,Other:10.4186/ej.2026.30.10.1,2026,Dynamic Resource Allocation with Reinforcement Learning for 5G RAN Slicing,included,RL
+Other,Other:10.1049/tje2.70209,2026,Dynamic Resource Allocation for 5G and Beyond Networks Slicing Based on Meta‐Federated Deep Reinforcement Learning,included,RL
+Other,Other:10.33411/ijist/1861,2026,Intelligent Network Slicing in 6G Networks Using Generative Reinforcement Learning and Diffusion Models,included,RL
+Other,Other:10.1016/j.comnet.2023.109636,2023,Network slice reconfiguration with deep reinforcement learning under variable number of service function chains,included,RL
+Other,Other:10.59879/huwf6,2025,Deep Neural Network Assisted Monte Carlo Tree Search Algorithm to Solve Bandwidth Slicing Placement Problem,included,FC
+Other,Other:10.21917/ijct.2026.0577,2026,UNCERTAINTY-AWARE FEDERATED LEARNING FOR TRAFFIC PREDICTION IN 5G NETWORK SLICING ENVIRONMENTS,excluded (E1/E2),
+Other,Other:10.1504/ijcnds.2022.120298,2022,Machine learning-based QoS and traffic-aware prediction-assisted dynamic network slicing,included,FC
+Other,Other:10.1002/ett.70488,2026,Context‐Aware Network Traffic Prediction and Resource Allocation: An AI‐Enabled Network Slicing for Smart City,included,FC SSL
+Other,Other:10.1016/j.yofte.2025.104176,2025,Flexible and efficient network slicing scheme based on resource awareness and traffic prediction for Fi-Wi access network,included,FC
+Other,Other:10.23919/fusion65864.2025.11124140,2025,Fusion-Based Traffic Prediction for 5G Slicing: a Hybrid Lstm-Transformer Model,included,FC
+Other,Other:10.3390/fi18090452,2026,Coordinated Communication and Computing Resource Management Using Traffic Steering and Resource Slicing in O-RAN-Based Vehicle-to-Network Communications,included,FC
+Other,Other:10.1117/12.3114079,2026,Energy-efficient resource management for 5G network slicing via Kalman filter-based channel prediction,included,FC
+Other,Other:10.23919/cnsm67658.2025.11297458,2025,QoS and Capacity Prediction for 5G Network Slicing,included,FC
+Other,Other:10.1007/978-3-030-76736-5_38,2021,Deep-Learning Based Mobile-Traffic Forecasting for Resource Utilization in 5G Network Slicing,included,FC
+Other,Other:10.55529/jaimlnn.52.58.68,2025,Fedgraphnet: a federated graph neural network framework for privacy-preserving traffic forecasting in heterogeneous IOT networks,included,FC GNN
+Other,Other:10.1007/s40031-024-01110-2,2024,Deep Learning Traffic Prediction and Resource Management for 5G RAN Slicing,included,FC
+Other,Other:10.3390/fi15090290,2023,Short-Term Mobile Network Traffic Forecasting Using Seasonal ARIMA and Holt-Winters Models,included,FC
+Other,Other:10.59324/ejaset.2026.4(1).06,2026,Development and Implementation of a Neural Network Model  for 5G Network Traffic Prediction,included,FC
+Other,Other:10.14445/22312803/ijctt-v71i7p101,2023,"Analysis of Enhancing EV Charging Efficiency in the 5G enabled Smart Grid using Network Slicing, Edge Computing, and AI-based EV Charging Prediction",included,FC
+Other,Other:10.21203/rs.3.rs-8585548/v1,2026,AI-Driven Network Slicing for 5G UAV Connectivity Using SDN and Graph Attention Networks in NS-3,included,FC GNN
+Other,Other:10.1002/dac.70189,2025,Advancing QoS in 5G Wireless Sensor Network Slicing: A Hybrid Approach Using Sparse Spectra Graph Convolutional and Supervised Bidirectional Long Short‐Term Memory Network,included,FC GNN

@@ -1,0 +1,86 @@
+\section{L2: Temporal Graph Neural Networks for Forecasting and Network Twins}
+\label{sec:tgnn}
+
+The predict layer supplies the controller with an estimate of the future and supplies the twin with a model of how the network responds. Temporal GNNs serve both purposes: as spatio-temporal forecasters of traffic and KPIs over cells, and as learned surrogates of network performance that a twin can query for configurations it has not seen. This section reviews both uses, the benchmark practice on the most common public dataset, and the still-small set of studies that close the loop from a graph forecaster to a slicing decision.
+
+\subsection{From Grid Models to Graph Forecasters for Cellular Traffic}
+
+Deep cellular-traffic forecasting began with grid and sequence models: the ConvLSTM/3D-CNN spatio-temporal network STN treated a city as an image sequence \cite{zhang2018mobihoc}. Graph formulations followed when cells were recognised as irregular: graph-sequence modelling of per-cell demand \cite{fang2018graphseq}, adaptive hybrid spatio-temporal GNNs \cite{wang2023ahstgnn}, and a spatio-temporal graph transformer for demand used in network planning \cite{alkadamani2026tdstgt}. Non-graph alternatives remain competitive: hierarchical spatio-temporal Mamba over local windows of the whole city \cite{bettouche2025histm}, vision-language models over traffic grids \cite{yang2025stvision}, and universal mobile-traffic models \cite{chai2025uomo}. Surveys cover the field from the viewpoint of machine learning \cite{jiang2022traffic} and of urban spatio-temporal GNNs \cite{jin2024stgnn,jiangluo2022}.
+
+\textbf{Inductive forecasters for twins.} A twin follows a network that changes: cells are added, split or switched off. FLEXIBLE trains one inductive GNN that handles graphs with base stations added or removed and transfers to new areas \cite{ngo2024flexible}, and its successor Flex+ extracts $k$-hop subgraphs around each eNodeB so that it can forecast for nodes unseen during training, explicitly for NDTs \cite{ngo2025rethinking}. Models with node-specific embeddings cannot do this without retraining (Section~\ref{sec:tut-tgnn}).
+
+\subsection{The Milan Benchmark and What It Does Not Tell}
+
+The Telecom Italia Milan and Trentino release \cite{barlacchi2015} is the de facto public benchmark: SMS, call and Internet activity on a 100$\times$100 grid of 235~m cells every 10 minutes over two months. Table~\ref{tab:milan} collects results from four studies. They cannot be compared with each other, because each study chooses its own subset (full grid, central 30$\times$30, central 10$\times$10 or local windows), traffic type, split, horizon and metric, and some mix model outputs with historical means before scoring \cite{zhang2018mobihoc}. Within each study, however, two patterns are informative. At a one-step (10-minute) horizon simple models are close to deep ones: ARIMA scores NRMSE 0.20 against 0.19 for STN on Milan, and beats STN on Trentino (0.38 against 0.47) \cite{zhang2018mobihoc}. Where a strong graph baseline is included, it can beat newer models at one step: Graph WaveNet has a lower MAE than every LLM-based forecaster on central Milan Internet traffic, which overtake it only from the 10-step horizon \cite{yang2025stvision}.
+
+\begin{table}[t]
+\caption{Forecasting Results on Telecom Italia Milan (Within-Study Comparisons Only)}
+\label{tab:milan}
+\centering
+\scriptsize
+\begin{tabular}{@{}L{1.5cm}L{2.0cm}L{4.2cm}@{}}
+\toprule
+\textbf{Study} & \textbf{Subset, horizon} & \textbf{Results (lower is better)} \\
+\midrule
+STN \cite{zhang2018mobihoc} & Full grid, total traffic, 1 step & NRMSE: STN 0.19, ARIMA 0.20, 3D-CNN 0.20, MLP 0.23, Holt--Winters 0.33 \\
+ST-Vision-LLM \cite{yang2025stvision} & Central 10$\times$10, Internet, 1 step & MAE: Graph WaveNet 14.96, ST-Vision-LLM 21.65, STGCN 21.66, ARIMA 40.27 \\
+AHSTGNN \cite{wang2023ahstgnn} & Central 30$\times$30, 6-step average & MAE: AHSTGNN 27.96, MTGNN 29.13, Graph WaveNet 32.71, LSTM 43.28, historical average 61.28 \\
+HiSTM \cite{bettouche2025histm} & Full grid, 11$\times$11 windows, 1 step & MAE: HiSTM 5.22, STTRE 5.56, xLSTM 6.47, STN 7.39 \\
+\bottomrule
+\end{tabular}
+\\[2pt]
+\footnotesize Values as reported by each study. Subsets, traffic types, splits, normalisation and metrics differ, so values must not be compared across rows.
+\end{table}
+
+Three practices limit what Milan results say about slicing. First, many studies evaluate on a dense central crop and do not report how a model behaves on quiet peripheral cells, where the scale of traffic differs by orders of magnitude; per-node normalisation \cite{kim2022revin} and training on samples from the whole area are the usual remedies. Second, baselines are often limited to persistence or a historical average, although seasonal, linear, tree-based and STID-type baselines are cheap to run \cite{shao2022stid,zeng2023dlinear}. Third, the test windows of several studies overlap the Christmas period \cite{zhang2018mobihoc,yang2025stvision}, so ordinary and holiday behaviour are mixed in one number. We found no benchmark suite with a fixed Milan protocol; a shared split, metric set and baseline ladder would make the dataset far more useful (Section~\ref{sec:data}).
+
+\subsection{Forecasting for Slicing Decisions}
+
+For slicing, the forecasting target matters as much as the model. DeepCog forecasts the \emph{capacity} each slice needs rather than its traffic and trains with a loss that prices over-provisioning against unserved demand, using measurements from a metropolitan operational network \cite{bega2020deepcog}; AZTEC extends this to multiple time scales and reconfiguration costs \cite{bega2020aztec}; and Microscope decomposes aggregate traffic into per-service demands, the input that per-slice forecasters actually need \cite{zhang2020microscope}. Other forecast-driven designs predict per-slice traffic with a gated recurrent unit and size resources with an SLA-constrained neural network on live-network KPIs \cite{chergui2020}, combine ConvLSTM prediction of SMS, call and web traffic with convex allocation \cite{cui2020milan}, forecast service-wise traffic with ConvLSTMs on operator data \cite{zhang2019multi}, use Holt--Winters for slice scaling \cite{holtwinters2020}, or embed a Bi-LSTM KPI forecaster in a twin that provisions against static $\mu+2\sigma$ and 95th-percentile rules \cite{sengendo2025}. In standards terms these forecasters provide the ``performance prediction'' capability of NG.116 and the slice-load predictions of NWDAF \cite{gsmang116,tgpp23288}.
+
+Two observations follow. First, point forecasts trained on squared error dominate, although under-prediction of a URLLC or mMTC slice costs an SLA violation and over-prediction only idle capacity; the cost-aware losses of DeepCog and AZTEC are the exception rather than the rule, and probabilistic forecasts that would let a controller choose its own risk level are rare \cite{mehrnia2026kpi}. Second, the graph is rarely ablated: few studies report whether a forecaster without message passing, or a linear model on lags, would serve the controller as well.
+
+\subsection{Graph Neural Networks as Network Twins}
+
+The second use of graph models is as the twin itself. RouteNet predicts per-path delay and jitter from topology, routing and traffic \cite{rusek2020routenet}, and RouteNet-Fermi predicts delay, jitter and loss with realistic, non-Markovian traffic and arbitrary routing and scheduling configurations in networks of up to 300 nodes \cite{ferriol2023routenetfermi}; TwinNet, from the same group, estimates SLA metrics under QoS-aware queueing policies and is used as a digital twin for network optimisation \cite{ferriol2022dtgnn}. The NDT concept article of this line argues that ML builds the core models of an NDT and applies one to routing optimisation \cite{almasan2022}, and GNNs are advocated for network modelling because they generalise to networks and configurations unseen in training \cite{suarezvarela2023gnn}. For slicing, a GNN-based twin learns the relations among slices and predicts end-to-end slice latency under topologies and environments not seen in training \cite{wang2022gnndt}; a federated graph-learning twin estimates per-slice QoS with differential privacy \cite{abdelbasset2023}; an attention-enhanced GNN twin models the effect of virtualisation on service KPIs of eMBB, URLLC and mMTC slices \cite{attentionvirt2025}; and a hybrid spatio-temporal GNN combines local aggregation, spectral filtering and attention for NDT prediction \cite{sengendo2026hstgnn}. Surveys of GNNs for wireless networks \cite{he2021gnnwireless} and for NDTs \cite{gnndt2023} discuss generalisation and scalability.
+
+These twins are mostly static-graph KPI predictors: they map a configuration to a performance estimate but do not model how load evolves, and the slicing ones are validated against simulators or emulated testbeds rather than against an operational network. Temporal graph models are used for a neighbouring task, the detection of faults and anomalies---for example bi-level federated GNNs for telecom faults \cite{bourgerie2023}---which a twin needs in order to know when it has drifted from the network (Section~\ref{sec:twin}).
+
+\subsection{Graphs Inside the Controller}
+
+Graph layers also appear inside slicing controllers, to share information between agents rather than to forecast: graph attention between neighbouring base stations in MARL for dense networks \cite{shao2021gatmarl}, a graph-convolutional attention model that mitigates conflicts between slicing xApps \cite{bakri2025mitigating}, a recurrent graph actor for MEC-assisted RAN slicing \cite{zheng2024intelligen}, a GNN for multi-domain slice partitioning \cite{wu2024multi}, and graph-attention features in a Lagrangian PPO controller trained on Milan traffic \cite{li2026ppo}. Table~\ref{tab:tgnn} summarises the graph models reviewed in this section by role.
+
+\begin{table*}[t]
+\caption{Graph Models in the Slicing Loop, by Role}
+\label{tab:tgnn}
+\centering
+\footnotesize
+\begin{tabular}{L{3.6cm}L{2.3cm}L{3.2cm}L{3.3cm}L{3.8cm}}
+\toprule
+\textbf{Work} & \textbf{Role} & \textbf{Model} & \textbf{Data (as stated)} & \textbf{What is predicted or decided} \\
+\midrule
+Fang \emph{et al.} \cite{fang2018graphseq} & Forecaster & Graph-sequence model & Per-cell demand series & Per-cell demand \\
+AHSTGNN \cite{wang2023ahstgnn} & Forecaster & Adaptive hybrid STGNN & Milan, central 30$\times$30 & Cell traffic, 6 steps \\
+FLEXIBLE / Flex+ \cite{ngo2024flexible,ngo2025rethinking} & Forecaster for NDT & Inductive GNN on $k$-hop subgraphs & Changing base-station graphs & eNodeB traffic, unseen nodes \\
+TD-STGT \cite{alkadamani2026tdstgt} & Planning forecaster & Spatio-temporal graph transformer & Fine geographic grids & Change in traffic demand \\
+RouteNet-Fermi \cite{ferriol2023routenetfermi} & KPI surrogate & Message-passing GNN & Packet-level simulation & Delay, jitter, loss per path \\
+GNN twin for slicing \cite{wang2022gnndt} & KPI surrogate & GNN over slice graph & Several topologies & End-to-end slice latency \\
+FED-DT \cite{abdelbasset2023} & KPI surrogate & Federated graph Lineformer, self-supervision & Proof-of-concept simulation & Per-slice QoS \\
+Virtualisation-aware NDT \cite{attentionvirt2025} & KPI surrogate & Attention-enhanced GNN & Simulation & Service KPIs of slices \\
+HSTGNN NDT \cite{sengendo2026hstgnn} & KPI surrogate & Hybrid spatio-temporal GNN & Not stated in abstract & NDT behaviour \\
+GAT-MARL \cite{shao2021gatmarl} & Controller component & Graph attention + DQN/A2C & Simulated dense network & Slice resources per BS \\
+xApp-conflict GCN \cite{bakri2025mitigating} & Controller component & GCN attention MARL & Colosseum dataset & Conflict-free slice actions \\
+Dai \emph{et al.} \cite{dai2026stgcl} & Representation & Spatio-temporal graph contrastive & Timestamped flow graphs & Intrusion classes \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\textbf{Lessons learned.}
+\begin{itemize}
+\item At the 10-minute horizon that suits slice reallocation, a cell's own recent history carries most of the signal; the margin of deep and graph models over ARIMA or persistence is small, and graph layers must be shown to help by ablation, not assumed.
+\item The forecasting target and loss should come from the decision: capacity rather than traffic, asymmetric or quantile losses rather than squared error \cite{bega2020deepcog,bega2020aztec}.
+\item Inductive graph models are better suited to twins than transductive ones, because twins must follow topology changes.
+\item GNN twins for slicing are static-graph KPI predictors validated in simulation; temporal graph models are used for anomaly detection but not yet for twin synchronisation.
+\end{itemize}
+
+\textbf{Open issues.} (i) A fixed Milan protocol (full grid and central crop, regular and holiday windows, a baseline ladder from persistence to Graph WaveNet and STID); (ii) slice-level rather than cell-level targets, which requires per-service decomposition \cite{zhang2020microscope}; (iii) probabilistic graph forecasters whose quantiles are calibrated per cell; and (iv) temporal graph twins that predict both load evolution and its KPI consequences, validated against a reference independent of their training data.

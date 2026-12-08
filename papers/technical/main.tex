@@ -1,0 +1,536 @@
+% Technical paper -- FYP A09
+% Numbers in tables and in macros such as \rMAPPOWeek come from generated/*.tex,
+% written by src/unified/paper_numbers.py from reports/unified/*.json. Do not type results by hand.
+\documentclass[journal,twoside,web]{ieeecolor}
+\usepackage{generic}
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{url}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,fit,calc}
+\usepackage[hidelinks]{hyperref}
+\usepackage[caption=false,font=normalsize,labelfont=sf,textfont=sf]{subfig}
+
+\input{generated/numbers.tex}
+% expandable input, so a generated file may start with \midrule inside a tabular
+\makeatletter\newcommand\tabinput[1]{\@@input #1 }\makeatother
+
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
+    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+\markboth{\journalname, VOL. XX, NO. XX, XXXX 2027}
+{Sabapathy \MakeLowercase{\textit{et al.}}: Forecast-Informed Multi-Agent Control of 6G Network Slices in a City-Scale Digital Twin}
+
+\begin{document}
+
+\title{Forecast-Informed Multi-Agent Control of 6G Network Slices in a City-Scale Digital Twin}
+
+\author{Sundaresan Sabapathy\href{https://orcid.org/0000-0002-6378-9913}{\includegraphics[width=4mm,scale=0.3]{id.png}}~\IEEEmembership{Senior Member,~IEEE}, Keerthivasan S V, Krish S, Sriranjana C, Thrishala S N
+\thanks{S. Sabapathy, K. S V, K. S, S. C and T. S N are with the Department of Artificial Intelligence, Amrita School of Artificial Intelligence, Coimbatore-641112, Amrita Vishwa Vidyapeetham, India (Corresponding author e-mail: s\_sundaresan@cb.amrita.edu).}
+\thanks{Code, environment, result files and the dataset generator are available from the authors' repository; the Milan traffic data are used under the Open Database License.}}
+
+\maketitle
+
+\begin{abstract}
+AI-native 6G networks are expected to provision network slices before demand arrives. We measure how much a traffic forecast is worth to a slicing controller, and whether learned multi-agent control beats a well-tuned rule or a model-based optimiser, in a city-scale digital twin of the Telecom Italia Milan grid: 10{,}000 cells carry real internet, call and SMS activity mapped to eMBB, URLLC and mMTC demand, interfere through load-coupled capacity, and follow a latency model checked against Simu5G. A temporal graph neural network trained on the whole city with a per-cell scale beats persistence city-wide (\cityGain\% lower MSE per slice) and leads ridge, LightGBM and STID baselines at 10 and 30 minutes and on an unseen holiday window, whereas a centre-trained model fails on the periphery; an equal-budget ablation traces the failure to the scale and the training region, not the graph. Fed to a headroom rule, the forecast closes about one fifth of the gap to perfect foresight from 9 to 100 cells. Over ten seeds, parameter-shared IPPO and MAPPO with a fixed 19{,}332-parameter actor beat a rule tuned per time of day and cell class on every seed (MAPPO gains of \gMAPPOWeek{} and \gMAPPOHol{} in mean reward, Holm-corrected $p=\holmMAPPOWeek$), and beat a model-predictive controller with tuned safety margins by \gmMAPPOWeek{} on a held-out week but only \gmMAPPOHol{} on a holiday window; the same controller given the true next demand bounds them all. A forecast-error sweep shows that the forecast matters to the rule but hardly to the optimiser or the learners. A one-step twin gate approves \gatePlainApprWeek\% of a trained actor's proposals with \gatePlainFAWeek\% false approvals and restores the fallback reward when proposals are poor. Negative results are reported with equal weight.
+\end{abstract}
+
+\begin{IEEEkeywords}
+6G, network slicing, digital twin, temporal graph neural network, traffic forecasting, multi-agent reinforcement learning, MAPPO, Telecom Italia Milan dataset, O-RAN.
+\end{IEEEkeywords}
+
+\section{Introduction}
+\label{sec:introduction}
+
+\IEEEPARstart{N}{etwork} slicing lets one radio access network serve enhanced mobile broadband (eMBB), ultra-reliable low-latency communication (URLLC) and massive machine-type communication (mMTC) under separate SLAs on shared spectrum \cite{foukas2017,afolabi2018,popovski2018}. In 5G deployments the split of capacity between slices is mostly static or reactive: it is changed after utilisation crosses a threshold or after an SLA has been missed. The 6G vision of an AI-native network asks for the opposite order---predict the demand of each slice in each cell, decide the split ahead of time, and test the decision in a digital twin before it reaches the live network \cite{nativendt2025,almasan2022}. Each of these three ideas has a literature of its own. Forecast-then-provision is the premise of DeepCog \cite{bega2020deepcog}; multi-agent reinforcement learning (MARL) for inter-cell slicing has been shown to beat a centralised learner \cite{hu2022icc,hu2023ojcoms}; and network digital twins are proposed as sandboxes and verifiers \cite{nativendt2025,dte2e2023}. What is still missing is a measurement, on real traffic and at city scale, of how much each idea contributes once the others are in place and once the baselines are tuned as carefully as the learners.
+
+Three obstacles make that measurement hard. First, there is no public dataset that joins real spatial traffic, a cell topology, per-slice demand, allocation actions and SLA outcomes; papers in this area generate their own data with simulators of unknown realism, and only rarely on public cellular traffic. Second, spatio-temporal forecasters for cellular traffic are usually trained and tested on a dense central sub-grid, which hides how they behave in quiet peripheral cells where most of a city's cells are. Third, evaluations of learned slicing controllers commonly use three or fewer seeds, a single test window and untuned rule baselines, all of which inflate apparent gains \cite{agarwal2021,gorsane2022,henderson2018}.
+
+This paper addresses the three obstacles together on the Telecom Italia Milan release \cite{barlacchi2015}, which covers a 100$\times$100 grid of 235~m cells in 10-minute intervals for 62 days. The design principle is that every claim is measured against the strongest rule we could build and with the statistical unit being the training run, not the day.
+
+The main contributions of this paper are summarised as follows:
+
+\begin{itemize}
+
+\item A city-scale slicing digital twin built on real Milan traffic and real grid adjacency, with per-slice demand, load-coupled inter-cell interference, a QoS surrogate calibrated on RAN telemetry, an SLA-based reward, and a fixed train/validation/test calendar. The surrogate is compared with a packet-level Simu5G \cite{nardini2020} load sweep, and the comparison is reported whether or not it is favourable.
+
+\item A city-wide temporal graph neural network (TGNN) forecaster---GraphSAGE \cite{hamilton2017} message passing inside a gated recurrent unit, with a residual head and a per-cell demand scale---trained on random 32$\times$32 patches of the whole city. It beats persistence on all three slices city-wide (\cityGain\% lower MSE), whereas a model trained on the city centre with one city-wide scale fails on the periphery. An ablation trained at equal budget removes the graph, the per-cell scale and the city-wide training in turn, on a held-out week and on an unseen holiday window: either transfer remedy alone is enough, and the graph adds little at this horizon. Against ridge, LightGBM and STID baselines at 10, 30 and 60 minutes it is best at the two shorter horizons and degrades least on an unseen holiday window.
+
+\item A quantified value of prediction: with the forecast, an expert headroom rule closes a stable fraction of the gap between acting on current demand and acting on the true next demand at 9, 25 and 100 cells, and the gain is concentrated in the URLLC and mMTC slices. A sweep that scales the forecast error from zero to twice its real value shows which controllers depend on forecast accuracy: the rule does, the optimiser and the learners hardly do.
+
+\item A ten-seed comparison of parameter-shared MARL controllers---an off-policy MADDPG \cite{lowe2017} variant with a mean-field neighbourhood critic \cite{yang2018}, IPPO \cite{dewitt2020ippo} and MAPPO \cite{yu2022mappo}---against three tuned rule families and a model-predictive controller (MPC) that optimises each cell's split on the twin's QoS model with safety margins tuned on training days, on two test windows. The same MPC with the true next demand gives an optimisation bound. Gains are reported with Student-$t$ and bootstrap intervals over seeds, interquartile means, effect sizes and Holm-corrected Wilcoxon tests.
+
+\item A digital-twin approval gate that predicts each cell's outcome under the proposed and the fallback allocation using the forecast, and a measurement of when it helps and when it costs reward, including its false-approval and false-rejection rates and a conformally calibrated variant.
+
+\item An explicit account of negative results---forecasts barely help the learned controllers or the optimiser, a tuned MPC is nearly level with the learners on the holiday window, self-supervised pretraining gives no gain, learned controllers lose under an unseen traffic mix, and the surrogate's latency knee disagrees with Simu5G---so that they can be reused as reference points by later work.
+
+\end{itemize}
+
+The remainder of this paper is organised as follows. Section~\ref{sec:related_work} reviews related work. Section~\ref{sec:twin} describes the city-scale digital twin. Section~\ref{sec:methodology} presents the forecaster, the rule and learned controllers, the twin gate and the evaluation protocol. Section~\ref{sec:results} reports the experiments, Section~\ref{sec:discussion} discusses validity and deployment, and Section~\ref{sec:conclusion} concludes the paper.
+
+
+\section{Related Work}
+\label{sec:related_work}
+
+This work sits where four lines of research meet: forecasting for slice provisioning, multi-agent learning for RAN slicing, spatio-temporal forecasting of cellular traffic, and network digital twins.
+
+\subsection{Forecasting for Slice Provisioning}
+
+DeepCog \cite{bega2020deepcog} forecasts per-slice capacity with a 3D convolutional network and trains it with a loss that prices over-provisioning against SLA violations; it established that a capacity forecast tailored to the provisioning cost beats a generic traffic forecast. Prediction-assisted slice scaling with Holt--Winters models follows the same reasoning with a classical forecaster \cite{holtwinters2020}. Closer to our setting, Wu \textit{et al.} \cite{wu2021ton} feed a spatio-temporal forecast of real cellular traffic into a DDPG agent for base-station sleep control, and Nagib \textit{et al.} \cite{nagib2023} report that adding traffic forecasts to deep reinforcement learning for O-RAN slicing raises the initial reward and the convergence rate. These studies show that forecasts can help; they do not quantify the share of the achievable benefit that a realistic forecast captures, which is the quantity we measure with an oracle reference. Whether a learned controller is needed at all is itself an open question: in a randomised trial with real users, model-predictive control driven by a learned predictor outperformed learned controllers \cite{yan2020puffer}, and in Wi-Fi slicing a uniform split was Pareto-optimal against several reinforcement-learning agents \cite{rosales2025wifi}. We therefore include a model-predictive controller that optimises against the twin's own QoS model, and an optimisation bound with perfect information.
+
+\subsection{Multi-Agent Learning for RAN Slicing}
+
+MADDPG \cite{lowe2017} introduced centralised critics with decentralised actors, and mean-field MARL \cite{yang2018} replaced the joint action of the neighbours with their mean so that a critic's size does not grow with the number of agents. Hu \textit{et al.} \cite{hu2022icc} showed that coordinated multi-agent inter-cell slicing outperforms a centralised learner, and later modelled load-coupled interference between neighbouring cells and studied transfer across cells \cite{hu2023ojcoms}. Multi-agent DDPG has also been applied to joint multi-objective RAN slicing \cite{imaddpg2023} and to scalable dynamic RAN slicing in 6G \cite{li2026}. Proximal policy optimisation \cite{schulman2017ppo} in its independent (IPPO \cite{dewitt2020ippo}) and centralised-critic (MAPPO \cite{yu2022mappo}) forms is now a standard cooperative-MARL baseline \cite{papoudakis2021}, and parameter sharing is known to scale learning to many homogeneous agents \cite{christianos2021}. We use all three learner families and, unlike most slicing studies, tune rule baselines with the same data the learners see. Safety in learned slicing has been handled by Lagrangian constraints in constrained MAPPO \cite{zangooei2024cmars}, by switching to a rule-based policy when a learned cost estimator predicts a violation \cite{liu2021onslicing}, by calibrating a simulator against the network before learning online \cite{liu2022atlas}, and by projecting actions onto an SLA-safe set \cite{nagib2025safeslice}.
+
+Two concurrent preprints are the closest to this paper. FAROS \cite{eftekhari2026faros} combines a multi-step QoS forecast with MAPPO and a one-step arbiter that vets proposals, reports ten seeds with Wilcoxon tests on three agents built from commercial LTE traces, and finds that its learner does not exceed a fixed threshold rule. CoSlice \cite{wang2026coslice} coordinates per-slice agents on one OpenAirInterface base station with synthetic application traffic and includes an MPC-style allocator among its baselines. This paper differs in scale (25 to 100 load-coupled cells inside a 10{,}000-cell twin driven by real traffic), in tuning three rule families and a model-predictive controller on the same data as the learners, in reporting a perfect-information optimisation bound, and in its result: parameter-shared learners do exceed the strongest rule, by a small margin, on every seed, while a forecast helps the rules but neither the optimiser nor the learners.
+
+\subsection{Spatio-Temporal Forecasting of Cellular Traffic}
+
+The Milan release \cite{barlacchi2015} is the most widely used public benchmark for cellular traffic forecasting \cite{zhang2018mobihoc,jiang2022traffic}. Spatio-temporal graph models such as DCRNN \cite{li2018dcrnn}, STGCN \cite{yu2018stgcn} and Graph WaveNet \cite{wu2019gwnet} combine graph convolutions with temporal models, and GraphSAGE \cite{hamilton2017} makes message passing inductive, so that a model can be applied to nodes not seen in training. Instance normalisation against distribution shift, as in RevIN \cite{kim2022revin}, addresses the large differences in scale between series. Comparisons on Milan are not standardised: published studies use the whole grid, a central 30$\times$30 or 10$\times$10 sub-grid, horizons from one to sixty steps, and different error metrics \cite{zhang2018mobihoc,wang2023ahstgnn,bettouche2025histm}. At a one-step horizon simple models are competitive---ARIMA came within 0.01 normalised RMSE of the best deep model on the whole grid \cite{zhang2018mobihoc}---and linear models \cite{zeng2023dlinear} and the embedding-based STID \cite{shao2022stid} are strong general baselines. Most cellular forecasting studies, moreover, evaluate on a central sub-grid. We report the failure of a centre-trained model on the periphery, an ablation of the remedies on all 10{,}000 cells, and linear, tree and STID baselines at several horizons and on several spatial subsets.
+
+\subsection{Network Digital Twins in the Control Loop}
+
+A network digital twin is a virtual replica that is kept synchronised with the network and used for monitoring, what-if analysis and safe optimisation \cite{almasan2022,itu3090}. Twins for slicing have used graph neural networks to predict end-to-end KPIs \cite{attentionvirt2025}, end-to-end slicing architectures toward 6G \cite{dte2e2023}, and twins as training environments for reinforcement learning agents \cite{ali2025}. A 2026 study evaluates a self-optimising network-twin loop on the same Milan data with rolling-average prediction and rule-based control \cite{selfopt2026}. In most of these works the twin's predictions are not compared with a reference simulator, and the twin's role as a verifier of individual decisions is not measured. Standards describe this verifying role explicitly: ITU-T Y.3090 requires that changes be emulated and verified in the twin before they are applied to the physical network \cite{itu3090}, the IRTF reference architecture \cite{irtf2026ndt} and the 3GPP study on management of network digital twins \cite{3gpp28915} list what-if verification among twin use cases, and the IMT-2030 framework names prediction with digital twins as an AI usage scenario \cite{itur2023m2160}. Among learned controllers, OpenTwin \cite{zhang2026opentwin} admits a policy's actions only when a calibrated twin bounds their risk, and the FAROS arbiter \cite{eftekhari2026faros} checks feasibility and one-step utility. We implement the twin as a per-cell gate, measure its false-approval and false-rejection rates against the true outcome, compare it with a conformally calibrated variant, and compare its QoS model with Simu5G.
+
+\subsection{Novelty Statement}
+
+Each component used here exists in the literature. What is new is the measurement: on real city-scale traffic, with ten seeds and tuned rules, we report (i) the fraction of the oracle gap that a realistic forecast recovers for a rule controller across network sizes, (ii) a core-to-periphery failure of a cellular TGNN and an equal-budget ablation of its remedies, (iii) the size and robustness of the margin between parameter-shared MARL and both the strongest rules and a model-predictive controller we could tune, bracketed by a perfect-information optimisation bound, and (iv) the value and the decision errors of a forecast-driven twin gate. The negative results are part of the contribution: they show where current AI-native slicing claims stop holding.
+
+
+\section{City-Scale Slicing Digital Twin}
+\label{sec:twin}
+
+The digital twin replays real traffic, converts it into slice demand, simulates the effect of an allocation on capacity, latency, loss and SLA compliance, and returns a reward. Fig.~\ref{fig:architecture} shows the loop.
+
+\begin{figure*}[!t]
+\centering
+\begin{tikzpicture}[
+  node distance=5mm and 7mm,
+  box/.style={draw, rounded corners=2pt, align=center, font=\footnotesize, minimum height=11mm, text width=27mm, fill=#1},
+  box/.default={blue!6},
+  arr/.style={-{Latex[length=2mm]}, thick}]
+\node[box=gray!10] (data) {Milan traffic\\100$\times$100 grid, 10~min\\internet / call / SMS};
+\node[box, right=of data] (demand) {Slice demand\\$d_{i,s}(t)$\\eMBB / URLLC / mMTC};
+\node[box, right=of demand] (tgnn) {City TGNN\\GraphSAGE + GRU\\$\hat d_{i,s}(t{+}1)$};
+\node[box, right=of tgnn] (ctrl) {Controller per cell\\rule / MADDPG /\\IPPO / MAPPO};
+\node[box=orange!10, right=of ctrl] (gate) {Twin gate\\predict outcome with $\hat d$\\approve or fall back};
+\node[box=green!8, below=9mm of ctrl, text width=60mm] (env) {Load-coupled cell model and calibrated QoS surrogate\\capacity $C_i(t)$, latency, jitter, loss, SLA, reward $r_i(t)$};
+\node[box=gray!10, below=9mm of data, text width=27mm] (cal) {RAN telemetry calibration\\Simu5G load sweep (check)};
+\draw[arr] (data) -- (demand);
+\draw[arr] (demand) -- (tgnn);
+\draw[arr] (tgnn) -- (ctrl);
+\draw[arr] (ctrl) -- (gate);
+\draw[arr] (gate.south) |- (env.east);
+\draw[arr] (env.west) -| node[pos=0.25, above, font=\scriptsize]{observation, neighbour load} (demand.south);
+\draw[arr, dashed] (cal.east) -- (env.west -| cal.east) ;
+\draw[arr] (demand.south east) to[bend right=12] node[pos=0.5, below, font=\scriptsize]{current demand} (ctrl.south west);
+\end{tikzpicture}
+\caption{The predict--allocate--verify loop. Real Milan activity is mapped to slice demand; the city TGNN forecasts the next interval; a controller in every cell proposes a split of capacity among slices; the twin gate predicts the outcome with the forecast and either approves the proposal or applies a fallback rule; the cell model returns QoS, SLA outcomes and reward, and the neighbour load that couples cells.}
+\label{fig:architecture}
+\end{figure*}
+
+\subsection{Traffic, Topology and Slice Demand}
+
+The Milan release \cite{barlacchi2015} gives, for each grid cell $i$ and 10-minute interval $t$, internet activity, incoming and outgoing calls, and incoming and outgoing SMS. We map internet activity to eMBB, calls to URLLC and SMS to mMTC. This mapping is a modelling assumption, not a property of the data: voice is the most delay-sensitive service the data contain, and SMS is the closest to small sporadic messages, but neither matches the URLLC and mMTC definitions closely \cite{popovski2018}. We therefore treat the three services as three traffic classes with different SLA targets and report all results as comparisons between controllers under the same mapping. Activity $a_{i,s}(t)$ is converted to demand in Mbps with one scale per slice,
+\begin{equation}
+d_{i,s}(t) = \kappa_s\, a_{i,s}(t), \qquad \kappa_s = \frac{\rho_s\, C}{P_{95}\!\left(a_{\cdot,s}\right)},
+\label{eq:demand}
+\end{equation}
+where $P_{95}$ is the 95th percentile of slice $s$ activity over the training intervals of the central block, $C=100$~Mbps is the nominal cell capacity and $(\rho_{\mathrm{e}},\rho_{\mathrm{u}},\rho_{\mathrm{m}})=(0.80,0.10,0.05)$ fixes how heavily each slice loads a busy cell. Cells are connected to their four grid neighbours, so the topology is the real spatial adjacency of the city.
+
+\subsection{Load-Coupled Capacity and Allocation}
+
+A controller chooses for every cell a share vector $\mathbf{x}_i(t)=(x_{i,\mathrm{e}},x_{i,\mathrm{u}},x_{i,\mathrm{m}},x_{i,\varnothing})$ on the probability simplex, where the fourth entry leaves resources idle. Neighbouring cells interfere, which we model by reducing a cell's effective capacity with the mean load of its neighbours, in the spirit of the load-coupling model of \cite{hu2023ojcoms}:
+\begin{equation}
+C_i(t) = \frac{C}{1 + c\,\bar{\ell}_{\mathcal{N}(i)}(t-1)}, \qquad c_{i,s}(t) = x_{i,s}(t)\,C_i(t),
+\label{eq:capacity}
+\end{equation}
+where $\bar{\ell}_{\mathcal{N}(i)}$ is the mean served load (fraction of capacity) of the grid neighbours $\mathcal{N}(i)$ in the previous interval and $c=0.3$. A decision taken at $t$ is applied to the demand of $t+1$, so a forecast of $t+1$ is useful.
+
+\subsection{QoS Surrogate and SLA}
+
+Slice utilisation is $u_{i,s}=d_{i,s}/c_{i,s}$ and the served traffic is $\min(d_{i,s},c_{i,s})$. Latency follows a curve $g_q(u)$ for the median and 95th percentile ($q\in\{50,95\}$), fitted on a public RAN telemetry dataset and linearly extended above saturation:
+\begin{equation}
+L^{q}_{i,s} = \lambda_s\, g_q\!\left(\min(u_{i,s},1)\right)\,\min\!\left(3,\;1+\max(u_{i,s}-1,0)\right),
+\label{eq:latency}
+\end{equation}
+with slice scales $\lambda_s=(1.0,0.1,2.0)$ that reflect URLLC priority scheduling and mMTC tolerance. Jitter is $L^{95}-L^{50}$ and loss is the overflow plus a slice-specific residual,
+\begin{equation}
+\pi_{i,s} = \min\!\left(1,\; \max\!\left(0, 1-\frac{c_{i,s}}{d_{i,s}}\right) + \epsilon_s\right).
+\label{eq:loss}
+\end{equation}
+A slice meets its SLA when its 95th-percentile latency, jitter and reliability $1-\pi$ meet the targets (50/5/100~ms, 20/1/50~ms and 0.99/0.99999/0.99 for eMBB/URLLC/mMTC) and at least 99\% of its demand is served. A slice with no traffic is not counted as violated. The URLLC targets coincide with standardised 5QI~85 (5~ms packet delay budget, $10^{-5}$ packet error rate) \cite{3gpp23501}; the eMBB and mMTC targets are stricter on delay than the default 5QIs of the generic slice template \cite{gsma2024ng116} and looser on error rate, and stand for operator-specific SLAs. ``Reliability'' here is the delivered fraction of a slice's traffic, $1-\pi$ in \eqref{eq:loss}, not service availability. These are 5G-Advanced URLLC-class targets: the IMT-2030 research targets of 0.1--1~ms latency and reliability up to $1-10^{-7}$ \cite{itur2023m2160} concern the air interface and are beyond what a 10-minute allocation can address.
+
+\subsection{Reward}
+
+The per-cell reward combines weighted SLA compliance, the fraction of demand served and a penalty for changing the allocation,
+\begin{equation}
+\begin{split}
+r_i(t) = {}& w_{\mathrm{sla}} \sum_{s} \omega_s\, \mathbf{1}[\mathrm{SLA}_{i,s}] + w_{\mathrm{srv}} \frac{\sum_s \min(d_{i,s},c_{i,s})}{\sum_s d_{i,s}} \\
+& - \frac{w_{\mathrm{ch}}}{2}\left\| \mathbf{x}_i(t)-\mathbf{x}_i(t-1)\right\|_1 ,
+\end{split}
+\label{eq:reward}
+\end{equation}
+with $(\omega_{\mathrm{e}},\omega_{\mathrm{u}},\omega_{\mathrm{m}})=(0.35,0.45,0.20)$, $w_{\mathrm{sla}}=0.7$, $w_{\mathrm{srv}}=0.3$ and $w_{\mathrm{ch}}=0.1$. Learners are trained on a team reward $\tilde r_i=(1-\beta)r_i+\beta\,\overline{r}_{\mathcal{N}(i)}$ with $\beta=0.5$ so that a cell is credited for the effect of its load on its neighbours. Every controller is scored on the network mean of $r_i$ over a day (144 decisions), which lies in $[-0.1,1]$.
+
+\subsection{Calendar and Network Sizes}
+
+Table~\ref{tab:calendar} fixes how the 62 days are used. Nothing in the two test windows is seen by any model, rule tuning or checkpoint selection. The holiday window covers Christmas, when the daily pattern of the city changes; it tests whether a ranking measured on an ordinary week survives a change of regime. Controllers are studied on square blocks of 9, 25 and 100 cells centred on the city centre; the forecaster is trained and evaluated on all 10{,}000 cells.
+
+\begin{table}[t]
+\caption{Use of the 62 Days of Milan Traffic}
+\label{tab:calendar}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lll}
+\toprule
+\textbf{Days} & \textbf{Dates} & \textbf{Use} \\
+\midrule
+0--40 & 1 Nov -- 11 Dec 2013 & Training (forecaster: days 5--6 excluded) \\
+41--44 & 12 -- 15 Dec 2013 & Validation: epoch and checkpoint selection \\
+45--51 & 16 -- 22 Dec 2013 & Test 1: held-out week \\
+52--60 & 23 -- 31 Dec 2013 & Test 2: holiday window \\
+\bottomrule
+\end{tabular}
+\\[2pt]
+\footnotesize Rule targets are tuned on training days only. Learned controllers train on days 1--40.
+\end{table}
+
+
+\section{Methodology}
+\label{sec:methodology}
+
+\subsection{City TGNN Forecaster}
+
+The forecaster predicts $\mathbf{d}_i(t+1)\in\mathbb{R}^3$ for every cell from the last hour ($W=6$ intervals). Each cell's demand is divided by a per-cell scale $\sigma_i\in\mathbb{R}^3$, the median over training days of the cell's daily 95th percentile, floored at 1\% of the city's 95th percentile so that empty cells do not divide by zero. The input at step $k$ concatenates the scaled demand, the scaled demand at the same time on the previous day (known in advance), a time-of-day encoding and a weekend flag, $\mathbf{z}_{i,k}\in\mathbb{R}^{9}$. Two GraphSAGE layers \cite{hamilton2017} with mean aggregation,
+\begin{equation}
+\mathbf{h}^{(\ell+1)}_{i} = \mathrm{ReLU}\!\left(\mathbf{W}^{(\ell)}_1 \mathbf{h}^{(\ell)}_i + \mathbf{W}^{(\ell)}_2 \frac{1}{|\mathcal{N}(i)|}\sum_{j\in\mathcal{N}(i)} \mathbf{h}^{(\ell)}_j \right),
+\label{eq:sage}
+\end{equation}
+encode each step, a GRU \cite{cho2014} cell carries the state across the window, and a residual head predicts a correction to the last observation:
+\begin{equation}
+\begin{split}
+\hat{\mathbf{d}}_i(t+1) = \sigma_i \odot \mathrm{ReLU}\Big( & \tilde{\mathbf{d}}_i(t) \\
+& + f\big(\mathbf{s}_i,\,\tilde{\mathbf{d}}_i(t),\,\tilde{\mathbf{d}}_i(t+1-144)\big)\Big),
+\end{split}
+\label{eq:forecast}
+\end{equation}
+where $\mathbf{s}_i$ is the final GRU state, $\tilde{\mathbf{d}}=\mathbf{d}/\sigma$ and $f$ is a two-layer perceptron. The residual form lets the model forecast values above any level seen before, which a bounded output cannot. Training draws a random 32$\times$32 patch of the city and a random training interval at every step, so the model sees core and periphery alike; the loss is the smooth-$L_1$ loss on scaled demand. Twenty epochs of 1{,}500 steps are run with Adam and a cosine learning-rate schedule, and the epoch with the lowest loss on six fixed validation patches over days 41--44 is kept. At inference the city is processed in horizontal strips of 20 rows with a one-row halo so that every cell sees all its neighbours.
+
+\textbf{Ablation.} Three variants are trained with the same seed, budget and selection rule: \emph{no graph} replaces both GraphSAGE layers by per-cell linear layers of the same width, giving a graph-free recurrent forecaster; \emph{global scale} replaces $\sigma_i$ by one scale per slice for the whole city (the median cell's); and \emph{core only} draws every training patch from the central 32$\times$32 block. Simple baselines are persistence, the same interval on the previous day and on the previous week, and the per-cell time-of-day mean over the training days. Three learned baseline families are fitted on the same days and selected on the same validation days: a ridge regression shared by all cells on per-cell-scaled lags (the last 12 values, the same time on the previous day and week, the other slices' current values, time of day and a weekend flag), the linear family that often matches deep forecasters \cite{zeng2023dlinear}; gradient-boosted trees (LightGBM) on the same features; and STID \cite{shao2022stid}, a multilayer perceptron with node, time-of-day and day-of-week embeddings that predicts six steps at once. Multi-step TGNN forecasts are made recursively.
+
+\subsection{Rule Controllers}
+
+The expert headroom rule gives URLLC and mMTC enough capacity to keep their utilisation under SLA-safe targets $\eta_{\mathrm{u}}$ and $\eta_{\mathrm{m}}$ and assigns the rest to eMBB:
+\begin{equation}
+\begin{aligned}
+x_{i,\mathrm{u}} &= \min\!\left(1,\;\frac{\tilde{d}_{i,\mathrm{u}}}{\eta_{\mathrm{u}}\, C_i}\right), \quad
+x_{i,\mathrm{m}} = \min\!\left(\frac{\tilde{d}_{i,\mathrm{m}}}{\eta_{\mathrm{m}}\, C_i},\; 1-x_{i,\mathrm{u}}\right), \\
+x_{i,\mathrm{e}} &= 1 - x_{i,\mathrm{u}} - x_{i,\mathrm{m}},
+\end{aligned}
+\label{eq:headroom}
+\end{equation}
+where $\tilde{d}$ is the demand the rule acts on: the current demand $d(t)$, the TGNN forecast $\hat d(t+1)$, or, as an upper reference, the true next demand $d(t+1)$ (the \emph{oracle}). The default targets $(\eta_{\mathrm{u}},\eta_{\mathrm{m}})=(0.50,0.65)$ are the highest utilisations at which the calibrated curve meets the latency and jitter targets. Two tuned versions are built from rollouts on training days only: a \emph{simple tuned} rule chooses one $(\eta_{\mathrm{u}},\eta_{\mathrm{m}})$ pair for the network from a 6$\times$6 grid, and a \emph{rich tuned} rule chooses a pair for each of six 4-hour blocks of the day and each of three cell classes (terciles of mean training demand), 36 targets in all. The rich tuned rule with the forecast is the reference against which learned controllers are judged.
+
+\textbf{Value of prediction.} With $R_{\mathrm{cur}}$, $R_{\mathrm{fc}}$ and $R_{\mathrm{orc}}$ the rewards of the default rule acting on current demand, on the forecast and on the true next demand, the share of the achievable gain captured by the forecast is
+\begin{equation}
+G = \frac{R_{\mathrm{fc}} - R_{\mathrm{cur}}}{R_{\mathrm{orc}} - R_{\mathrm{cur}}}.
+\label{eq:gap}
+\end{equation}
+
+\textbf{Model-predictive controller.} The strongest model-based baseline optimises against the twin's own QoS model. At every step and in every cell it searches the allocation simplex on a grid of step $1/40$ (861 candidates) for
+\begin{equation}
+\begin{split}
+\mathbf{x}_i^{\star} = \arg\max_{\mathbf{x}}\ & w_{\mathrm{sla}}\sum_s \omega_s \mathbf{1}\big[\mathrm{SLA}_{i,s}\big(\tilde d_{i,s}(1+\mu_s),\, x_s C_i\big)\big] \\
+& + w_{\mathrm{srv}}\,\mathrm{srv}_i(\mathbf{x}) - \tfrac{w_{\mathrm{ch}}}{2}\left\|\mathbf{x}-\mathbf{x}_i(t-1)\right\|_1 \\
+& - \kappa\,\ell_i(\mathbf{x}),
+\end{split}
+\label{eq:mpc}
+\end{equation}
+where $\mathrm{srv}_i$ is the served fraction, $\mu_s$ is a per-slice safety margin on the demand estimate, $\ell_i$ is the cell's resulting load and $\kappa$ prices the interference that load imposes on the neighbours. The next interval's capacity $C_i$ is known at decision time, because coupling acts through the previous interval's load. The margins and $\kappa$ are tuned by coordinate descent on the same training days as the rules (25 configurations per variant). The MPC is run on current demand, on the TGNN forecast, and on the true next demand with $\mu=\kappa=0$; the last is a perfect-information, one-step optimisation bound. It is not a strict bound on every multi-step policy, because the churn and coupling terms link consecutive steps, but no controller in this study exceeds it.
+
+\subsection{Learned Controllers}
+
+All learned controllers use one actor shared by every cell, acting on that cell's own 17-dimensional observation: current demand, previous allocation, previous SLA outcome, own and neighbour load, time of day and the forecast. The actor is a two-hidden-layer perceptron with 128 units and 19{,}332 parameters, whatever the network size; a softmax over four logits gives $\mathbf{x}_i$.
+
+\textbf{Shared MADDPG.} The critic is centralised over the neighbourhood in mean-field form \cite{lowe2017,yang2018}: $Q(\mathbf{o}_i,\mathbf{x}_i,\bar{\mathbf{o}}_{\mathcal{N}(i)},\bar{\mathbf{x}}_{\mathcal{N}(i)})$, with target networks, a replay buffer and Gaussian noise on the logits that decays from 1.0 to 0.1. It is trained for 4{,}000 six-hour episodes on the team reward.
+
+\textbf{IPPO and MAPPO.} The PPO-family learners \cite{schulman2017ppo} use a Gaussian policy over the four logits, generalised advantage estimation \cite{schulman2016gae} with $\gamma=0.9$ and $\lambda=0.95$, a clip of 0.2, four epochs per update of ten episodes and an entropy bonus of 0.003, for 8{,}000 episodes. IPPO's value function sees only the cell's observation \cite{dewitt2020ippo}; MAPPO's also sees the mean observation of the neighbours \cite{yu2022mappo}.
+
+\textbf{Centralised agent.} For the scaling study a single DDPG agent observes all cells and outputs all allocations, so its input and output grow with the network (114{,}468 to 604{,}048 actor parameters for 9 to 100 cells); two learning rates are tried.
+
+For every learner the checkpoint with the best mean reward on validation days 41--44 is kept; the test windows are never used for selection. Table~\ref{tab:mdp} gives the full decision process.
+
+\begin{table}[t]
+\caption{Decision Process Seen by Every Cell's Agent}
+\label{tab:mdp}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{p{0.24\columnwidth}p{0.70\columnwidth}}
+\toprule
+\textbf{Element} & \textbf{Specification} \\
+\midrule
+Agents & One per cell (9, 25 or 100), one shared actor \\
+Decision interval & 10~min (one Milan interval); 144 decisions per test day \\
+Observation (17) & Demand $d_i(t)/C$ (3), previous allocation (4), previous per-slice SLA outcome (3), own load (1), mean neighbour load (1), time of day $\sin,\cos$ (2), forecast $\hat d_i(t{+}1)/C$ (3) \\
+Action & Shares $\mathbf{x}_i\in\Delta^3$ for eMBB, URLLC, mMTC and idle (softmax of four logits) \\
+Transition & Demand replayed from Milan; capacity coupled to the neighbours' previous load, Eq.~\eqref{eq:capacity}; QoS from Eqs.~\eqref{eq:latency}--\eqref{eq:loss} \\
+Reward & Eq.~\eqref{eq:reward}; team reward with $\beta=0.5$ for training, own reward for scoring \\
+Episode & 36 steps (6 h) from a random training interval; $\gamma=0.9$ \\
+MADDPG & 4{,}000 episodes; actor/critic lr $3{\times}10^{-4}/10^{-3}$; $\tau=0.01$; buffer 50{,}000 steps; logit noise 1.0$\to$0.1 \\
+IPPO / MAPPO & 8{,}000 episodes; GAE $\lambda=0.95$; clip 0.2; 4 epochs per 10 episodes; entropy 0.003 \\
+Selection & Best validation reward (days 41--44), evaluated every 250 (MADDPG) or 500 (PPO) episodes \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Digital-Twin Gate}
+
+Before a proposal $\mathbf{x}^{\mathrm{p}}_i$ is applied, the twin evaluates it and a fallback allocation $\mathbf{x}^{\mathrm{f}}_i$ (the simple tuned rule on the forecast) with the QoS model of Section~\ref{sec:twin} and the forecast demand $\hat d(t+1)$, not the true demand, and approves the proposal when
+\begin{equation}
+\hat r_i\!\left(\mathbf{x}^{\mathrm{p}}_i;\hat d\right) \ \ge\ \hat r_i\!\left(\mathbf{x}^{\mathrm{f}}_i;\hat d\right) - m,
+\label{eq:gate}
+\end{equation}
+with margin $m=0$; otherwise the fallback is applied. The gate acts per cell. It is tested with proposals of controlled quality: the ten trained MADDPG actors with extra logit noise $\sigma\in\{0,0.5,1,2\}$, as when an agent explores online, and an equal split, on both test windows. Because the reward of the next interval is a deterministic function of the true demand, the known capacity and the previous allocation, the correct decision is known exactly for every cell and step, which gives the gate's \emph{false-approval} rate (a proposal approved whose true reward is below the fallback's) and \emph{false-rejection} rate. A conformally calibrated variant \cite{zhang2026opentwin} replaces $m$ by the $\alpha$-quantile $q_\alpha$ of the residuals between true and predicted reward differences on the validation days (noisy proposals, $\sigma=1$), approving only when $\hat r(\mathbf{x}^{\mathrm{p}})-\hat r(\mathbf{x}^{\mathrm{f}})+q_\alpha\ge 0$, so that a false approval has probability at most about $\alpha$ under exchangeability; $\alpha\in\{0.05,0.2\}$.
+
+\subsection{Evaluation Protocol and Statistics}
+
+Each test day is one rollout of 144 decisions starting at 00:10; a controller's score on a window is the mean of its daily rewards. Following \cite{agarwal2021,gorsane2022}, the unit of replication for a learned controller is the training run: we train ten seeds of each learner at 25 cells and report the mean over seeds with a Student-$t$ 95\% confidence interval computed from the sample standard deviation. Gains over a rule are paired by day, averaged per seed and then summarised over seeds; we also give the number of seeds whose gain is positive and a one-sided Wilcoxon signed-rank test over seeds, Holm-corrected over the six learner-window comparisons. As robust summaries \cite{agarwal2021} we also report the interquartile mean (IQM) of the seeds' gains with a 95\% percentile bootstrap interval (10{,}000 resamples) and Cohen's $d_z$ of the paired gain. For rules, which have no seed, intervals are over days and should be read as day-to-day variation. Fewer seeds are used at 9 and 100 cells (Table~\ref{tab:sizes}) because a 100-cell run takes about two hours on the CPU used here.
+
+
+\section{Experimental Results and Analysis}
+\label{sec:results}
+
+\subsection{City-Wide Forecasting and its Ablation}
+
+Table~\ref{tab:ablation} reports the reduction of mean squared error relative to persistence over all 10{,}000 cells. The simple seasonal baselines are far worse than persistence at a 10-minute horizon: the level of a cell changes from day to day much more than it changes in ten minutes. The full city TGNN improves on persistence for every slice on the held-out week (\faFullWeek\% for eMBB/URLLC/mMTC) and beats persistence on \faFullCellsWeek\% of the cells. On the holiday window, whose pattern it has never seen, it improves by \faFullHol\%.
+
+\begin{table*}[t]
+\caption{City-Wide Forecast Accuracy: MSE Reduction Relative to Persistence (\%), 10-Minute Horizon, All 10{,}000 Cells}
+\label{tab:ablation}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{lccccc|ccccc}
+\toprule
+ & \multicolumn{5}{c|}{\textbf{Held-out week (16--22 Dec)}} & \multicolumn{5}{c}{\textbf{Holiday window (23--31 Dec)}} \\
+\textbf{Forecaster} & \textbf{eMBB} & \textbf{URLLC} & \textbf{mMTC} & \textbf{Outer eMBB} & \textbf{Cells won} & \textbf{eMBB} & \textbf{URLLC} & \textbf{mMTC} & \textbf{Outer eMBB} & \textbf{Cells won} \\
+\midrule
+\tabinput{generated/tab_ablation.tex}
+\bottomrule
+\end{tabular}
+\\[2pt]
+\footnotesize Positive values are better than persistence. ``Outer eMBB'' is the eMBB value on the 9{,}600 cells outside the central 20$\times$20 core. ``Cells won'' is the percentage of cells whose MSE (summed over slices) is below persistence's. All learned variants use the same seed, budget (20 epochs $\times$ 1{,}500 patches) and validation-based epoch selection.
+\end{table*}
+
+\textbf{What the ablation shows.} The result is not the one we expected. On the held-out week every learned variant lands within a few points of the full model: removing the graph gives \faNoGraphWeek\%, one city-wide scale gives \faGlobalWeek\%, and training on the central block only gives \faCoreWeek\% with \faCoreOuterWeek\% on outer-cell eMBB. The two variants that each drop a transfer remedy are, if anything, slightly better than the full model. The earlier block-trained model explains why. Trained on the 100 central cells over five days with one city-wide scale, it improves on persistence on those cells (12/30/27\% for eMBB/URLLC/mMTC) but has 10.8 times persistence's eMBB error in the outer 9{,}600 cells, because it has learned the absolute level of the busiest part of the city. That model lacked \emph{both} remedies---a per-cell scale, which makes a quiet suburban cell and a busy central cell look alike to the network, and patches drawn from the whole city, which expose it to both \cite{hamilton2017,kim2022revin}. The core-only variant keeps the per-cell scale, the global-scale variant keeps the whole-city patches, and each transfers to the periphery: either remedy alone removes the failure, so the two are substitutes rather than complements. (The block model was also trained on five days rather than 39, so this is not a clean factorial comparison.) The graph adds little on the week, where a cell's own last hour carries most of the signal at a 10-minute horizon. On the holiday window, whose pattern no model has seen, removing it costs a few points on eMBB and URLLC (\faNoGraphHol\% against \faFullHol\%), and the global-scale variant is the best of the four (\faGlobalHol\%). Each variant is a single seed, so differences of one or two points are not a ranking. The controller experiments use the full model; the ablation indicates that a simpler forecaster would serve them as well. Fig.~\ref{fig:ablation} shows the same numbers per slice.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/forecast_ablation.pdf}
+\caption{City-wide MSE reduction relative to persistence for the full city TGNN and the three ablated variants, per slice, on the held-out week (plain) and the holiday window (hatched).}
+\label{fig:ablation}
+\end{figure}
+
+\textbf{Against forecasting baselines.} Table~\ref{tab:fcbase} compares the TGNN with seasonal, linear, tree and STID baselines at 10, 30 and 60 minutes. On the held-out week every learned model is well ahead of persistence, and the TGNN leads city-wide at 10 and 30 minutes: at 10 minutes it lowers the MSE by \fbTgnnOneWeek\% for eMBB/URLLC/mMTC against \fbLgbmOneWeek\% for LightGBM and \fbStidOneWeek\% for STID, and beats persistence on \fbCellsTgnnOneWeek\% of the cells. At 60 minutes LightGBM draws level (\fbLgbmSixWeek\% against \fbTgnnSixWeek\%) and is better on eMBB, so the recursive TGNN's lead shrinks with the horizon. The holiday window separates the models. Ridge, LightGBM and STID, trained on the same per-cell-scaled inputs, fall to about persistence on eMBB and, except STID, on URLLC (\fbLgbmOneHol\% and \fbStidOneHol\% at 10 minutes) and lose to it at longer horizons, whereas the TGNN keeps \fbTgnnOneHol\% at 10 minutes and \fbTgnnSixHol\% at 60 minutes and is the best model in every holiday column. The same ordering holds on the 900 central cells, where earlier Milan studies usually evaluate \cite{zhang2018mobihoc,wang2023ahstgnn}. Seasonal predictors are far worse than persistence at all three horizons, because a cell's level changes more from day to day than within an hour. Each learned model is a single training run, so differences of one or two points are not a ranking; the TGNN's lead at short horizons and on the holiday window is larger than that.
+
+\begin{table*}[t]
+\caption{Forecasting Baselines: MSE Reduction Relative to Persistence (\%), Mean of the Three Slices, at 10, 30 and 60 Minutes}
+\label{tab:fcbase}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lcccccc|cccccc}
+\toprule
+ & \multicolumn{6}{c|}{\textbf{Held-out week (16--22 Dec)}} & \multicolumn{6}{c}{\textbf{Holiday window (23--31 Dec)}} \\
+ & \multicolumn{3}{c}{City (10{,}000 cells)} & \multicolumn{3}{c|}{Centre (900 cells)} & \multicolumn{3}{c}{City (10{,}000 cells)} & \multicolumn{3}{c}{Centre (900 cells)} \\
+\textbf{Forecaster} & 10 & 30 & 60 & 10 & 30 & 60 & 10 & 30 & 60 & 10 & 30 & 60 \\
+\midrule
+\tabinput{generated/tab_fcbase.tex}
+\bottomrule
+\end{tabular}
+\\[2pt]
+\footnotesize Positive values are better than persistence; the best value in each column is bold. ``Centre'' is the central 30$\times$30 block. The 10-minute horizon is evaluated at every interval of the window and the 30- and 60-minute horizons at every third. Ridge and LightGBM predict the per-cell-scaled change from the last value; STID predicts all six steps at once; the TGNN is applied recursively.
+\end{table*}
+
+\subsection{Value of Prediction for a Rule Controller}
+
+Table~\ref{tab:value} gives, for the 25-cell network, the default expert rule acting on current demand, on the TGNN forecast and on the true next demand. On the held-out week the forecast raises the reward by \fvGainWeek{} and is better on \fvDaysWeek{} days, which is \fvGapWeek\% of the persistence-to-oracle gap; on the holiday window the gain is \fvGainHol{} (\fvDaysHol{} days, \fvGapHol\% of the gap). Across network sizes (Table~\ref{tab:sizes}), the fraction recovered on the held-out week is \gapRecA\%, \gapRecB\% and \gapRecC\% at 9, 25 and 100 cells: the value of a forecast is a stable fraction of the achievable gain, not a property of one network size.
+
+\begin{table}[t]
+\caption{Value of the TGNN Forecast to the Expert Rule (25 Cells)}
+\label{tab:value}
+\centering
+\footnotesize
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lcccccc}
+\toprule
+\textbf{Window} & \textbf{Current} & \textbf{TGNN} & \textbf{Oracle} & \textbf{Paired gain} & \textbf{Days} & \textbf{$G$} \\
+\midrule
+\tabinput{generated/tab_value.tex}
+\bottomrule
+\end{tabular}
+}
+\\[2pt]
+\footnotesize Mean daily reward of the default headroom rule. Paired gain = TGNN $-$ current, mean $\pm$ 95\% CI over days. $G$ is the fraction of the oracle gap recovered, Eq.~\eqref{eq:gap}.
+\end{table}
+
+The gain is concentrated in the slices with tight targets. The fraction of intervals in which each slice meets its SLA (eMBB/URLLC/mMTC) is \slaCurWeek{} with current demand, \slaFcWeek{} with the forecast and \slaOrcWeek{} with the true demand. eMBB compliance hardly moves, because eMBB receives the remainder of the capacity whatever the rule does; URLLC and mMTC, whose shares are sized from their demand, gain most. Two further results bound the value of forecasting. Using the same interval on the previous day as the ``forecast'' is worse than using the current demand, and, at city scale, the forecast's value is concentrated in loaded cells: in quiet cells all rules meet the SLA.
+
+\subsection{Learned Controllers Against Tuned Rules}
+
+Table~\ref{tab:controllers} is the main comparison. Tuning the rule matters as much as forecasting: the simple tuned rule with the forecast scores \rulesimpleTunedforecastWeek{} on the week against \ruleexpertforecastWeek{} for the default rule, and the rich tuned rule scores \rulerichTunedforecastWeek. Any claim that a learned controller beats ``an expert'' must therefore say which expert.
+
+\begin{table*}[t]
+\caption{Learned Controllers Against Rules and Model-Predictive Control, 25 Cells, Two Test Windows}
+\label{tab:controllers}
+\centering
+\footnotesize
+\begin{tabular}{lcccc}
+\toprule
+ & \multicolumn{2}{c}{\textbf{Reward (mean of daily rewards)}} & \multicolumn{2}{c}{\textbf{Gain over rich tuned rule with TGNN [seeds $>0$]}} \\
+\textbf{Controller} & \textbf{Held-out week} & \textbf{Holiday window} & \textbf{Held-out week} & \textbf{Holiday window} \\
+\midrule
+\tabinput{generated/tab_controllers.tex}
+\bottomrule
+\end{tabular}
+\\[2pt]
+\footnotesize Learned controllers: mean over $n$ independently trained seeds $\pm$ Student-$t$ 95\% CI over seeds (sample SD). Gains are paired by day, averaged per seed, then averaged over seeds. All learned controllers see the TGNN forecast; checkpoints are selected on days 41--44 and rules are tuned on training days.
+\end{table*}
+
+On the held-out week the off-policy shared MADDPG reaches \rMADDPGWeek{} $\pm$ \ciMADDPGWeek{} over \nMADDPG{} seeds, a gain of \gMADDPGWeek{} over the rich tuned rule (\winsMADDPGWeek{} of \nMADDPG{} seeds positive, Wilcoxon $p=\pMADDPGWeek$). IPPO reaches \rIPPOWeek{} $\pm$ \ciIPPOWeek{} (gain \gIPPOWeek, \winsIPPOWeek/\nIPPO{} seeds, $p=\pIPPOWeek$) and MAPPO \rMAPPOWeek{} $\pm$ \ciMAPPOWeek{} (gain \gMAPPOWeek, \winsMAPPOWeek/\nMAPPO{} seeds, $p=\pMAPPOWeek$). The PPO-family seeds are remarkably consistent---their standard deviation over seeds is \sdMAPPOWeek{} for MAPPO---whereas the off-policy learner varies more between seeds (\sdMADDPGWeek). On the holiday window the gains are \gMADDPGHol{}, \gIPPOHol{} and \gMAPPOHol{} respectively (\winsMADDPGHol, \winsIPPOHol{} and \winsMAPPOHol{} seeds positive). Fig.~\ref{fig:seeds} shows every seed.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.82\textwidth]{figures/controllers_seeds.pdf}
+\caption{Per-seed reward gain of each learned controller over the rich tuned rule with the TGNN forecast (25 cells). Dots are individual training runs; black markers are means with Student-$t$ 95\% confidence intervals over seeds.}
+\label{fig:seeds}
+\end{figure*}
+
+Two patterns stand out. First, the off-policy learner's interval on the held-out week includes zero: it matches the rich rule rather than beating it, and only the PPO-family learners exceed it on every seed. Second, every learner's margin is larger on the holiday window, whose traffic none of them saw. On that window the untuned expert rules fall below the equal split (\ruleexpertcurrentHol{} with current demand and \ruleexpertforecastHol{} with the forecast, against \ruleequalsplitHol{}): with light holiday traffic, targets set for ordinary days starve slices in quiet cells, the effect already noted at city scale. Tuning restores the rules' lead (\rulerichTunedforecastHol{} for the rich rule), and the learned controllers, which never use fixed targets, adapt without retuning.
+
+\textbf{Against model-predictive control.} The MPC that optimises against the twin's QoS model is as strong as the best rule: \mpcCurWeek{} on the week with current demand and \mpcFcWeek{} with the forecast, against \rulerichTunedforecastWeek{} for the rich tuned rule, and \mpcCurHol{} and \mpcFcHol{} on the holiday window. With its tuned safety margins (\mpcMarginE, \mpcMarginU{} and \mpcMarginM{} for eMBB, URLLC and mMTC) it reaches that level without any forecast, and the forecast does not raise it. MAPPO exceeds the forecast-driven MPC by \gmMAPPOWeek{} on the week (\winsmMAPPOWeek{} of \nMAPPO{} seeds) but only by \gmMAPPOHol{} on the holiday window; there IPPO is level with it (\winsmIPPOHol{} of \nIPPO{} seeds above) and the off-policy learner is below it (\winsmMADDPGHol{} of \nMADDPG{} seeds above). Perfect information is worth much more: the MPC with the true next demand reaches \mpcOrcWeek{} and \mpcOrcHol{}, above every controller, so about 0.02 of reward on the week and 0.008 on the holiday window remain for a better forecast or controller to claim.
+
+These margins should be read at their true size. They are of the order of one hundredth of the reward scale, the oracle rule and the optimisation bound are above every learned controller, and the margin over the rich rule is what remains after 36 targets were tuned on the training days. They are nevertheless statistically robust: with a Holm correction over the six learner-window comparisons the PPO-family gains over the rich rule remain significant on both windows ($p=\holmMAPPOWeek$, the smallest attainable with ten seeds), with paired effect sizes $d_z$ of \dzIPPOWeek{} (IPPO) and \dzMAPPOWeek{} (MAPPO) on the week; the IQM of the seeds' gains (\iqmgMAPPOWeek{} for MAPPO) agrees with the mean; and the off-policy learner's bootstrap interval on the week, $[\bootloMADDPGWeek, \boothiMADDPGWeek]$, includes zero. What the learned controllers buy is mainly the removal of manual tuning and of an explicit model at decision time: they reach the level of the best rule and of the MPC without a per-block, per-class grid search or a QoS model in the loop, and they keep the same actor at every network size. One forward pass of the shared actor takes \infSmall~ms for 25 cells and \infCity~ms for all 10{,}000 cells on one CPU thread, against \mpcMs~ms for the MPC at 25 cells.
+
+\subsection{Scaling With Network Size}
+
+Table~\ref{tab:sizes} compares controllers at 9, 25 and 100 cells. The shared actor keeps 19{,}332 parameters at every size and its reward is level with the rich tuned rule's at every size (the rule lies inside the seeds' 95\% interval) and above the two-target tuned rule's, whereas the centralised agent's best run reaches only \singleA, \singleB{} and \singleC{}---below even the equal split---because its input and output grow with the network and its training reward falls during training. The centralised result shows that this centralised design fails, not that every centralised design would; a factorised or larger-budget central agent would be a fairer comparison.
+
+\begin{table*}[t]
+\caption{Held-Out Week Reward by Network Size}
+\label{tab:sizes}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lcccccccc}
+\toprule
+\textbf{Cells} & \textbf{Equal split} & \textbf{Expert, current} & \textbf{Expert, TGNN} & \textbf{Tuned, TGNN} & \textbf{Rich tuned, TGNN} & \textbf{Oracle} & \textbf{Central DDPG} & \textbf{Shared MADDPG} \\
+\midrule
+\tabinput{generated/tab_sizes.tex}
+\bottomrule
+\end{tabular}
+\\[2pt]
+\footnotesize Shared MADDPG: 4{,}000 episodes, validation-selected checkpoints, mean $\pm$ 95\% CI over $n$ seeds. Central DDPG: best of two learning rates, 1{,}000 episodes, the protocol of the scaling study.
+\end{table*}
+
+\subsection{The Forecast as an Input to Learned Controllers}
+
+A forecast that helps the default rule does not help the MPC or the learned controllers measurably. Fig.~\ref{fig:fquality} replaces the forecast given to every controller by the true next demand plus a multiple $a$ of the TGNN's own error, from perfect foresight ($a=0$) to twice the real error ($a=2$). The default rule is the most sensitive: on the week it scores \fqRuleZeroWeek{} at $a=0$, \fqRuleOneWeek{} at $a=1$ and \fqRuleTwoWeek{} at $a=2$. The MPC, whose margins were tuned for the real forecast, gains almost nothing from a better one (\fqMpcZeroWeek{} at $a=0$ against \fqMpcOneWeek{} at $a=1$) but loses when the error exceeds the one its margins were tuned for (\fqMpcTwoWeek{} at $a=2$). The learners change least: MAPPO scores \fqMappoZeroWeek{} with perfect foresight, \fqMappoOneWeek{} with the TGNN forecast and \fqMappoTwoWeek{} with doubled error, and IPPO \fqIppoZeroWeek, \fqIppoOneWeek{} and \fqIppoTwoWeek. The learners do read the forecast---their reward falls monotonically as its error grows---but a perfect forecast would raise them by only about 0.003, whereas the same MPC re-run with perfect information and no margins gains 0.03. The limit is therefore in how a point forecast is used, not only in its accuracy: a margin tuned to the forecast's error, or a policy that has learned the equivalent hedge from current demand, time of day and the neighbours' load, cannot exploit a better forecast unless it is re-tuned or retrained for it. This matches the observation that forecasts help learned slicing controllers mainly early in training \cite{nagib2023}, and the finding of FAROS that its forecast-aware learner does not exceed a rule \cite{eftekhari2026faros}. A forecast with calibrated uncertainty, from which a controller can set its margin per cell and step, is the natural next step.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/forecast_quality.pdf}
+\caption{Reward of each controller when its forecast is the true next demand plus $a$ times the TGNN's error (25 cells; learners are means over ten seeds). $a=0$ is perfect foresight and $a=1$ the real forecast (dotted line). Only the default rule depends strongly on forecast accuracy.}
+\label{fig:fquality}
+\end{figure*}
+
+\subsection{The Digital-Twin Gate}
+
+Table~\ref{tab:gate} reports the gate on both windows with ten actors per noise level. When proposals are poor, the gate rejects most of them and the realised reward rises to that of the fallback (\gateFbWeek{} on the week, \gateFbHol{} on the holiday window), and its false approvals are rare. When proposals are good---the trained actors without extra noise---it approves \gatePlainApprWeek\% of them on the week, wrongly approves \gatePlainFAWeek\% and wrongly rejects \gatePlainFRWeek\% of decisions, and leaves the reward essentially unchanged (\gateNoGateWeek{} without and \gatePlainRWeek{} with the gate; \gateNoGateHol{} and \gatePlainRHol{} on the holiday window). Its errors arise because it judges with the forecast rather than the demand that arrives. For the equal split on the holiday window the gate improves on both of its inputs, because it chooses per cell the better of two imperfect allocations.
+
+The conformal variant shows the price of a guarantee. At $\alpha=0.05$ the calibrated shift ($q_\alpha=\confShiftA$) is so conservative that only \gateConfAApprWeek\% of good proposals pass and the reward falls to the fallback's (\gateConfARWeek); at $\alpha=0.2$ ($q_\alpha=\confShiftB$) it approves \gateConfBApprWeek\% with \gateConfBFAWeek\% false approvals and a reward of \gateConfBRWeek. Calibration on noisy proposals makes the residuals heavy-tailed, so a guaranteed bound is loose. The plain gate is the better operating point here; a calibrated gate pays off only when a false approval is far costlier than lost reward. The gate is a safety shield for exploration and for untrusted controllers, not a source of gain for a good controller, and it uses the same QoS model as the environment it protects, so its value on a real network depends on the twin's fidelity, which the next subsection bounds.
+
+\begin{table*}[t]
+\caption{Effect and Decision Errors of the Digital-Twin Gate (Plain Gate, 25 Cells)}
+\label{tab:gate}
+\centering
+\footnotesize
+\begin{tabular}{lccccc|ccccc}
+\toprule
+ & \multicolumn{5}{c|}{\textbf{Held-out week}} & \multicolumn{5}{c}{\textbf{Holiday window}} \\
+\textbf{Proposals} & \textbf{No gate} & \textbf{Gate} & \textbf{Appr.\ \%} & \textbf{FA \%} & \textbf{FR \%} & \textbf{No gate} & \textbf{Gate} & \textbf{Appr.\ \%} & \textbf{FA \%} & \textbf{FR \%} \\
+\midrule
+\tabinput{generated/tab_gate.tex}
+\bottomrule
+\end{tabular}
+\\[2pt]
+\footnotesize Means over ten MADDPG seeds; $\sigma$ is extra Gaussian noise on the actor's logits. FA: approved although the proposal's true reward is below the fallback's; FR: rejected although it is not; both as \% of all per-cell decisions. The fallback alone (simple tuned rule with TGNN) scores \gateFbWeek{} and \gateFbHol.
+\end{table*}
+
+\subsection{Robustness: Packet-Level QoS and Traffic-Mix Shift}
+
+\textbf{Simu5G comparison.} A Simu5G 1.7.0 \cite{nardini2020} scenario with one NR gNodeB and ten UEs was swept over offered downlink load (6 to 70~Mbps, three repetitions per point, capacity 56~Mbps). The packet-level and surrogate delay curves agree on order (Spearman $\rho=\simuRho$ on normalised 95th-percentile delay) but not on shape: Simu5G's delay is flat until about \simuKnee\% of capacity and then rises by two orders of magnitude, whereas the surrogate's doubles at about \surrKnee\% and rises gradually (Fig.~\ref{fig:simu5g}). We therefore re-ran the 25-cell comparison with a Simu5G-shaped curve. The ranking survived: the rule with the forecast reached 0.940 (0.942 after re-tuning under the new curve), MAPPO trained on the default curve and not retrained reached 0.951--0.955 over nine seeds, and MAPPO retrained under the new curve 0.968--0.969 over three seeds.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/simu5g_latency_vs_load.png}
+\caption{Normalised 95th-percentile delay against utilisation for one Simu5G NR cell and for the calibrated surrogate of the digital twin. The curves agree in order but not in shape: the packet-level delay is flat and then rises sharply near saturation.}
+\label{fig:simu5g}
+\end{figure}
+
+\textbf{Traffic-mix shift.} Two what-if mixes scale eMBB/URLLC/mMTC demand by (1.3, 2, 3) (``6G growth'') and (1, 1, 10) (``massive IoT''). Controllers trained on the ordinary mix and not retrained lose to the rule: on 6G growth the shared MADDPG with the forecast scores 0.724 against 0.762 for the tuned rule with the forecast, and on massive IoT 0.672 against 0.725 (0.735 when the rule is re-tuned for the new mix). Training the shared actor on randomised mixes closes the gap: over two seeds it scores 0.776 on 6G growth and 0.737 on massive IoT, against 0.762 and 0.735 for the rule re-tuned on each mix. A learned controller is only as good as the traffic it was trained on, while a rule can be re-tuned in minutes.
+
+\subsection{Negative Results}
+
+We collect the results that did not support the original hypotheses, because they are as informative as the positive ones.
+\begin{itemize}
+\item \textbf{Forecasts barely help the learner or the optimiser.} Even the true next demand raises the learned controllers' reward by about 0.003 and the tuned MPC's not at all; only the default rule depends on forecast accuracy (Section~\ref{sec:results}-E).
+\item \textbf{A model-based optimiser is nearly as good.} An MPC on the twin's QoS model with tuned safety margins matches the rich tuned rule without any forecast and is level with the PPO-family learners on the holiday window.
+\item \textbf{Self-supervised pretraining gives no gain.} Masked-reconstruction and contrastive (SCARF \cite{bahri2022scarf}) encoders on 5G-NIDD \cite{samarakoon2022} flows did not beat raw features at any label budget once duplicates and identifier columns were removed (macro-F1 0.926 for raw features), and SSL embeddings did not improve the Milan forecaster (two runs per variant). This agrees with the finding that pretraining advantages on tabular data vanish against tuned baselines \cite{rubachev2022revisiting}.
+\item \textbf{The graph adds little to the forecast.} At a 10-minute horizon a recurrent forecaster without message passing matches the full TGNN on the held-out week and loses only a few points on the holiday window (Section~\ref{sec:results}-A).
+\item \textbf{Shift.} Trained controllers lose to a re-tuned rule under an unseen traffic mix unless trained on randomised mixes.
+\item \textbf{Surrogate shape.} The QoS surrogate saturates earlier than a packet-level NR cell.
+\item \textbf{Static beats predictive on quiet cells.} Over the whole city on one day, a static split scores above the forecast-driven rule because the rule starves slices in near-empty cells; the value of forecasting lies in loaded cells.
+\end{itemize}
+
+
+\section{Discussion}
+\label{sec:discussion}
+
+\subsection{Threats to Validity}
+
+\textbf{Modelled quantities.} Traffic and topology are real; slice mapping, demand scale, capacity, interference coupling, slice latency scales, residual loss and reward weights are assumptions. The latency curve was fitted on simulated telemetry, and the fit was evaluated on the same curve, so it is goodness of fit, not validation. Only relative comparisons under the same model are claimed. The Simu5G sweep is the only external check and covers one cell and one traffic profile; the learned policies themselves were not run in closed loop in a packet-level simulator. The twin omits HARQ, scheduler dynamics, control overhead, mobility and processing delays, which packet-level simulators and testbeds such as Colosseum capture \cite{bonati2023openrangym}; those tools, in turn, cannot replay 10{,}000 cells over 62 days, which is the scale at which the forecasting and transfer results are measured. We therefore see the twin as a screening tool whose rankings, not absolute values, should be confirmed at packet level for the few designs that survive it.
+
+\textbf{Statistics.} Seeds are the unit for learned controllers, but the test windows are 7 and 9 consecutive days in one city; days are not independent, and the intervals over days reported for rules describe day-to-day variation, not variation over weeks or cities. The 9- and 100-cell learned results use fewer seeds than the 25-cell results.
+
+\textbf{Baselines.} The rules, the MPC and the learners were tuned or selected on the same training and validation days, but not with the same compute: the rich rule and the MPC are grid or coordinate searches of tens of configurations, the learners thousands of episodes each. The MPC is one-step and certainty-equivalent; a multi-step or stochastic MPC with a probabilistic forecast could close more of the gap to the optimisation bound. A constrained learner such as MAPPO-Lagrangian \cite{zangooei2024cmars} was not trained. The central agent is a weak design and is reported only to show the failure of naive centralisation.
+
+\textbf{Forecaster.} The forecaster is compared with seasonal, linear, tree and STID baselines and with its own ablations at horizons of one to six steps, but not with Graph WaveNet \cite{wu2019gwnet} or transformer forecasters trained at city scale; each learned forecaster and ablated variant is trained with a single seed, and absolute errors depend on the Mbps mapping, so the reductions relative to persistence are the comparable quantity.
+
+\subsection{Deployment Considerations}
+
+Each controller decides once per 10-minute interval from local observations and neighbour loads. In O-RAN terms this is a non-real-time control loop (above one second), so both the forecaster and the shared actor fit as rApps in the non-real-time RIC, with the slice partitions enforced through the standard slice management interfaces \cite{polese2023oran}. A forward pass of the actor takes \infSmall~ms for 25 cells and \infCity~ms for the whole city on one CPU thread, so the same actor would also fit a near-real-time xApp budget (10~ms to 1~s) if the interval were shortened; the MPC needs \mpcMs~ms for 25 cells. The twin gate needs the forecast and the QoS model at decision time, which is cheap for the surrogate and would be the bottleneck for a packet-level twin. Reconfiguration cost is represented only by the churn penalty in Eq.~\eqref{eq:reward}; a deployment would need the actual cost of changing PRB partitions.
+
+
+\section{Conclusion and Future Work}
+\label{sec:conclusion}
+
+On real city-scale traffic, a forecast is worth a stable fraction of the gap to perfect foresight for a rule-based slicing controller---\gapRecA\%, \gapRecB\% and \gapRecC\% at 9, 25 and 100 cells on the held-out week---and that value lives in the URLLC and mMTC slices and in loaded cells. A temporal graph forecaster trained on the city centre with one city-wide scale is ten times worse than persistence on the periphery; either a per-cell scale or whole-city training removes that failure, and the graph layers add little at a ten-minute horizon. Parameter-shared MARL controllers keep a constant actor at every size and, with ten seeds, the PPO-family learners exceed a rule tuned per time of day and cell class, and a model-predictive controller that optimises against the twin's own QoS model, by a small and statistically robust margin on the ordinary week; on the holiday window they are level with the MPC. All stay below a perfect-information optimisation bound. The forecast's value depends on the controller: large for a default rule, negligible for a tuned MPC or a learned policy, which have absorbed the equivalent hedge. A digital-twin gate protects against poor proposals with false-approval rates of a few percent but adds nothing to a good controller, and a conformally calibrated gate is too conservative to be useful at a 5\% level. A learned controller does not survive a change of traffic mix without retraining.
+
+Future work includes: (i) feeding the forecast into the critic or training the policy as a residual on the forecast-driven rule, so that learned controllers can exploit prediction; (ii) closing the loop with a packet-level twin by connecting the project's 19-gNodeB Simu5G scenario and re-calibrating the surrogate on the measured flat-then-cliff delay curve; (iii) probabilistic forecasts that let a controller set its safety margin per cell and step, with a multi-step stochastic MPC; (iv) Graph WaveNet and transformer forecasting baselines at city scale; (v) a constrained MARL learner; and (vi) zero-shot transfer of the shared actor from the core to the whole city.
+
+\section*{Acknowledgment}
+The authors thank the creators of the Telecom Italia Big Data Challenge data, 5G-NIDD and the B5G slicing dataset, and the maintainers of OMNeT++, INET, Simu5G, PyTorch and PyTorch Geometric.
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}

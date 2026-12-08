@@ -67,7 +67,8 @@ def report():
     base, end = m.TEST_DAYS[0] * m.DAY - 1, m.TEST_DAYS[1] * m.DAY
     test = m.make_env(D, F, base, end)
     actors, out = [], {"episodes": EPISODES, "seeds": {}}
-    for seed in m.SEEDS:
+    seeds = sorted(int(f.stem.split("seed")[-1]) for f in CK.glob("marl_v2_best_seed*.pt"))
+    for seed in seeds:
         ck = torch.load(CK / f"marl_v2_best_seed{seed}.pt", weights_only=False)
         a = SharedMADDPG(ck["n"], ck["f"], test.nbr_matrix, TrainConfig(seed=seed)); a.actor.load_state_dict(ck["actor"]); actors.append(a.actor)
         per = week(test, a.policy)

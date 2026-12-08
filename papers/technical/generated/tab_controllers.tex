@@ -1,0 +1,16 @@
+Equal split & 0.750 & 0.887 & --- & --- \\
+Expert rule, current demand & 0.775 & 0.826 & --- & --- \\
+Expert rule, TGNN forecast & 0.804 & 0.871 & --- & --- \\
+Tuned expert (2 targets), current & 0.847 & 0.925 & --- & --- \\
+Tuned expert (2 targets), TGNN & 0.877 & 0.948 & --- & --- \\
+Rich tuned expert (36 targets), current & 0.870 & 0.936 & --- & --- \\
+Rich tuned expert (36 targets), TGNN & 0.899 & 0.968 & --- & --- \\
+Expert rule, true next demand (oracle) & 0.920 & 0.987 & --- & --- \\
+\midrule
+MPC on the twin model, current demand & 0.898 & 0.982 & --- & --- \\
+MPC on the twin model, TGNN forecast & 0.898 & 0.981 & --- & --- \\
+MPC, true next demand (optimisation bound) & 0.928 & 0.990 & --- & --- \\
+\midrule
+Shared MADDPG (off-policy), $n=10$ & 0.8980 $\pm$ 0.0058 & 0.9767 $\pm$ 0.0029 & -0.0010 [8/10] & +0.0092 [10/10] \\
+IPPO (shared actor), $n=10$ & 0.9077 $\pm$ 0.0003 & 0.9821 $\pm$ 0.0006 & +0.0087 [10/10] & +0.0145 [10/10] \\
+MAPPO (neighbourhood critic), $n=10$ & 0.9080 $\pm$ 0.0003 & 0.9823 $\pm$ 0.0003 & +0.0090 [10/10] & +0.0148 [10/10] \\

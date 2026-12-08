@@ -1,0 +1,327 @@
+{
+  "fallback": "expert rule tuned on the training days, with the forecast",
+  "conformal_shift": {
+    "0.05": -0.12830080063355134,
+    "0.2": -0.0017524423303791113
+  },
+  "calibration": "validation days 41-44, MADDPG seeds with sigma 1",
+  "windows": {
+    "week": {
+      "maddpg_sigma_0.0": {
+        "without_gate": 0.898,
+        "runs": 10,
+        "plain": {
+          "reward": 0.8997,
+          "approval_rate": 0.7388,
+          "false_approval_rate": 0.0282,
+          "false_approval_given_approved": 0.0382,
+          "false_rejection_rate": 0.0198,
+          "bad_proposal_rate": 0.2696,
+          "mean_regret": 0.0097
+        },
+        "conformal_0.05": {
+          "reward": 0.878,
+          "approval_rate": 0.0118,
+          "false_approval_rate": 0.0055,
+          "false_approval_given_approved": 0.4665,
+          "false_rejection_rate": 0.2692,
+          "bad_proposal_rate": 0.7244,
+          "mean_regret": 0.02947
+        },
+        "conformal_0.2": {
+          "reward": 0.8964,
+          "approval_rate": 0.5156,
+          "false_approval_rate": 0.0237,
+          "false_approval_given_approved": 0.046,
+          "false_rejection_rate": 0.0799,
+          "bad_proposal_rate": 0.4282,
+          "mean_regret": 0.01274
+        }
+      },
+      "maddpg_sigma_0.5": {
+        "without_gate": 0.8091,
+        "runs": 10,
+        "plain": {
+          "reward": 0.8768,
+          "approval_rate": 0.0687,
+          "false_approval_rate": 0.0126,
+          "false_approval_given_approved": 0.1827,
+          "false_rejection_rate": 0.0944,
+          "bad_proposal_rate": 0.8494,
+          "mean_regret": 0.02412
+        },
+        "conformal_0.05": {
+          "reward": 0.8775,
+          "approval_rate": 0.003,
+          "false_approval_rate": 0.002,
+          "false_approval_given_approved": 0.6658,
+          "false_rejection_rate": 0.1373,
+          "bad_proposal_rate": 0.8617,
+          "mean_regret": 0.02397
+        },
+        "conformal_0.2": {
+          "reward": 0.8768,
+          "approval_rate": 0.0516,
+          "false_approval_rate": 0.0111,
+          "false_approval_given_approved": 0.2158,
+          "false_rejection_rate": 0.1068,
+          "bad_proposal_rate": 0.8527,
+          "mean_regret": 0.02422
+        }
+      },
+      "maddpg_sigma_1.0": {
+        "without_gate": 0.7205,
+        "runs": 10,
+        "plain": {
+          "reward": 0.8771,
+          "approval_rate": 0.0257,
+          "false_approval_rate": 0.0055,
+          "false_approval_given_approved": 0.213,
+          "false_rejection_rate": 0.0791,
+          "bad_proposal_rate": 0.9007,
+          "mean_regret": 0.01896
+        },
+        "conformal_0.05": {
+          "reward": 0.8775,
+          "approval_rate": 0.0009,
+          "false_approval_rate": 0.0006,
+          "false_approval_given_approved": 0.6471,
+          "false_rejection_rate": 0.0973,
+          "bad_proposal_rate": 0.9024,
+          "mean_regret": 0.01892
+        },
+        "conformal_0.2": {
+          "reward": 0.8772,
+          "approval_rate": 0.02,
+          "false_approval_rate": 0.0048,
+          "false_approval_given_approved": 0.2381,
+          "false_rejection_rate": 0.0845,
+          "bad_proposal_rate": 0.9003,
+          "mean_regret": 0.01903
+        }
+      },
+      "maddpg_sigma_2.0": {
+        "without_gate": 0.5895,
+        "runs": 10,
+        "plain": {
+          "reward": 0.8773,
+          "approval_rate": 0.0096,
+          "false_approval_rate": 0.0023,
+          "false_approval_given_approved": 0.2441,
+          "false_rejection_rate": 0.0522,
+          "bad_proposal_rate": 0.9406,
+          "mean_regret": 0.01157
+        },
+        "conformal_0.05": {
+          "reward": 0.8775,
+          "approval_rate": 0.0002,
+          "false_approval_rate": 0.0001,
+          "false_approval_given_approved": 0.6731,
+          "false_rejection_rate": 0.0596,
+          "bad_proposal_rate": 0.9404,
+          "mean_regret": 0.01157
+        },
+        "conformal_0.2": {
+          "reward": 0.8773,
+          "approval_rate": 0.0072,
+          "false_approval_rate": 0.002,
+          "false_approval_given_approved": 0.2852,
+          "false_rejection_rate": 0.0543,
+          "bad_proposal_rate": 0.9406,
+          "mean_regret": 0.01155
+        }
+      },
+      "equal_split": {
+        "without_gate": 0.7504,
+        "runs": 1,
+        "plain": {
+          "reward": 0.879,
+          "approval_rate": 0.0243,
+          "false_approval_rate": 0.0012,
+          "false_approval_given_approved": 0.0473,
+          "false_rejection_rate": 0.0718,
+          "bad_proposal_rate": 0.905,
+          "mean_regret": 0.00975
+        },
+        "conformal_0.05": {
+          "reward": 0.8775,
+          "approval_rate": 0.0,
+          "false_approval_rate": 0.0,
+          "false_approval_given_approved": 0.0,
+          "false_rejection_rate": 0.0787,
+          "bad_proposal_rate": 0.9213,
+          "mean_regret": 0.01089
+        },
+        "conformal_0.2": {
+          "reward": 0.879,
+          "approval_rate": 0.024,
+          "false_approval_rate": 0.0011,
+          "false_approval_given_approved": 0.0463,
+          "false_rejection_rate": 0.0719,
+          "bad_proposal_rate": 0.9052,
+          "mean_regret": 0.00975
+        }
+      },
+      "fallback_alone": 0.8775
+    },
+    "holiday": {
+      "maddpg_sigma_0.0": {
+        "without_gate": 0.9767,
+        "runs": 10,
+        "plain": {
+          "reward": 0.9762,
+          "approval_rate": 0.7957,
+          "false_approval_rate": 0.0148,
+          "false_approval_given_approved": 0.0186,
+          "false_rejection_rate": 0.0168,
+          "bad_proposal_rate": 0.2023,
+          "mean_regret": 0.00687
+        },
+        "conformal_0.05": {
+          "reward": 0.948,
+          "approval_rate": 0.0074,
+          "false_approval_rate": 0.0029,
+          "false_approval_given_approved": 0.3949,
+          "false_rejection_rate": 0.1748,
+          "bad_proposal_rate": 0.8207,
+          "mean_regret": 0.03054
+        },
+        "conformal_0.2": {
+          "reward": 0.9715,
+          "approval_rate": 0.5314,
+          "false_approval_rate": 0.0103,
+          "false_approval_given_approved": 0.0193,
+          "false_rejection_rate": 0.0701,
+          "bad_proposal_rate": 0.4088,
+          "mean_regret": 0.01103
+        }
+      },
+      "maddpg_sigma_0.5": {
+        "without_gate": 0.9128,
+        "runs": 10,
+        "plain": {
+          "reward": 0.9491,
+          "approval_rate": 0.0437,
+          "false_approval_rate": 0.0039,
+          "false_approval_given_approved": 0.0898,
+          "false_rejection_rate": 0.1052,
+          "bad_proposal_rate": 0.855,
+          "mean_regret": 0.02573
+        },
+        "conformal_0.05": {
+          "reward": 0.9476,
+          "approval_rate": 0.0013,
+          "false_approval_rate": 0.0008,
+          "false_approval_given_approved": 0.5991,
+          "false_rejection_rate": 0.1286,
+          "bad_proposal_rate": 0.8709,
+          "mean_regret": 0.02725
+        },
+        "conformal_0.2": {
+          "reward": 0.949,
+          "approval_rate": 0.032,
+          "false_approval_rate": 0.0032,
+          "false_approval_given_approved": 0.0988,
+          "false_rejection_rate": 0.1149,
+          "bad_proposal_rate": 0.8563,
+          "mean_regret": 0.02574
+        }
+      },
+      "maddpg_sigma_1.0": {
+        "without_gate": 0.8258,
+        "runs": 10,
+        "plain": {
+          "reward": 0.9483,
+          "approval_rate": 0.0176,
+          "false_approval_rate": 0.0018,
+          "false_approval_given_approved": 0.1034,
+          "false_rejection_rate": 0.0939,
+          "bad_proposal_rate": 0.8903,
+          "mean_regret": 0.02211
+        },
+        "conformal_0.05": {
+          "reward": 0.9476,
+          "approval_rate": 0.0004,
+          "false_approval_rate": 0.0003,
+          "false_approval_given_approved": 0.65,
+          "false_rejection_rate": 0.1055,
+          "bad_proposal_rate": 0.8943,
+          "mean_regret": 0.02287
+        },
+        "conformal_0.2": {
+          "reward": 0.9482,
+          "approval_rate": 0.0124,
+          "false_approval_rate": 0.0015,
+          "false_approval_given_approved": 0.1192,
+          "false_rejection_rate": 0.0987,
+          "bad_proposal_rate": 0.8904,
+          "mean_regret": 0.02225
+        }
+      },
+      "maddpg_sigma_2.0": {
+        "without_gate": 0.6761,
+        "runs": 10,
+        "plain": {
+          "reward": 0.9478,
+          "approval_rate": 0.0074,
+          "false_approval_rate": 0.0009,
+          "false_approval_given_approved": 0.125,
+          "false_rejection_rate": 0.0664,
+          "bad_proposal_rate": 0.9271,
+          "mean_regret": 0.01478
+        },
+        "conformal_0.05": {
+          "reward": 0.9476,
+          "approval_rate": 0.0001,
+          "false_approval_rate": 0.0001,
+          "false_approval_given_approved": 0.6389,
+          "false_rejection_rate": 0.0712,
+          "bad_proposal_rate": 0.9288,
+          "mean_regret": 0.01495
+        },
+        "conformal_0.2": {
+          "reward": 0.9478,
+          "approval_rate": 0.0047,
+          "false_approval_rate": 0.0008,
+          "false_approval_given_approved": 0.1611,
+          "false_rejection_rate": 0.0683,
+          "bad_proposal_rate": 0.9278,
+          "mean_regret": 0.01476
+        }
+      },
+      "equal_split": {
+        "without_gate": 0.8871,
+        "runs": 1,
+        "plain": {
+          "reward": 0.9652,
+          "approval_rate": 0.3364,
+          "false_approval_rate": 0.0046,
+          "false_approval_given_approved": 0.0136,
+          "false_rejection_rate": 0.0554,
+          "bad_proposal_rate": 0.6127,
+          "mean_regret": 0.01003
+        },
+        "conformal_0.05": {
+          "reward": 0.9476,
+          "approval_rate": 0.0,
+          "false_approval_rate": 0.0,
+          "false_approval_given_approved": 0.0,
+          "false_rejection_rate": 0.1234,
+          "bad_proposal_rate": 0.8766,
+          "mean_regret": 0.02366
+        },
+        "conformal_0.2": {
+          "reward": 0.9652,
+          "approval_rate": 0.3364,
+          "false_approval_rate": 0.0046,
+          "false_approval_given_approved": 0.0136,
+          "false_rejection_rate": 0.0554,
+          "bad_proposal_rate": 0.6127,
+          "mean_regret": 0.01003
+        }
+      },
+      "fallback_alone": 0.9476
+    }
+  },
+  "seconds": 1019
+}

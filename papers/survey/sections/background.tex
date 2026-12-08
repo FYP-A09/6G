@@ -1,0 +1,138 @@
+\section{Background: Slicing, Control Loops and Network Digital Twins}
+\label{sec:background}
+
+\noindent\fbox{\parbox{0.96\columnwidth}{\small\textbf{Learning objectives.} After this section the reader should be able to (i) state what a slice SLA contains in 3GPP and GSMA terms and which of three distinct notions of ``reliability'' a study uses; (ii) place a slicing controller on the O-RAN and 3GPP management time scales; (iii) map a digital-twin design onto the ITU-T Y.3090 reference architecture; and (iv) use the five-layer taxonomy that organises the rest of the survey.}}
+
+\subsection{Network Slices and Their Service-Level Agreements}
+\label{sec:bg-slicing}
+
+A network slice is an end-to-end logical network, with its own resources and SLA, built on shared infrastructure \cite{foukas2017,afolabi2018}. The three 5G service classes constrain the radio resource partition differently: eMBB is throughput-bound, URLLC is bound by latency and reliability with small payloads, and mMTC is driven by large numbers of sporadic, mostly delay-tolerant transmissions \cite{popovski2018}. Slicing has been surveyed from the angles of architecture and softwarisation \cite{afolabi2018,foukas2017}, IoT \cite{wijethilaka2021}, O-RAN \cite{alam2025oranslicing} and end-to-end resource management \cite{ebrahimi2024slicing}; we summarise only what the learning-based loop needs.
+
+\textbf{Management model.} In 3GPP, slice management is specified by the SA5 management and orchestration series: concepts, use cases and requirements in TS~28.530 \cite{tgpp28530}, provisioning in TS~28.531 \cite{tgpp28531}, and the network resource model in TS~28.541 \cite{tgpp28541}. Customer requirements enter as a \emph{ServiceProfile}, which is decomposed into per-domain \emph{SliceProfiles} for the core, RAN and transport; the requirement attributes are derived from the GSMA Generic Network Slice Template (GST) \cite{tgppslicemgmt}. Closed-loop assurance follows a monitor--analyse--decide--execute cycle, and management data analytics (MDA) and the network data analytics function (NWDAF) provide statistics and predictions, including slice-load-level analytics at network-slice and slice-instance level in TS~23.288 \cite{tgpp23288,tgppslicemgmt}. AI/ML model management in the management plane is specified in TS~28.105 \cite{tgpp28105}. A learned forecaster or allocator in this survey therefore has a natural standard home: it consumes the same performance measurements that NWDAF and MDA consume, and its output is a configuration change that the provisioning service executes.
+
+\textbf{Slice templates and QoS.} GSMA NG.116 (version~10.0) defines the GST attributes from which slice types are instantiated \cite{gsmang116}. It contains no stand-alone ``reliability'' attribute; latency and reliability are expressed through \emph{slice quality of service}, which selects a standardised 5G QoS identifier (5QI) with its packet delay budget (PDB) and packet error rate (PER) from TS~23.501 \cite{tgpp23501}, and through \emph{availability}, a percentage of time during which the service meets its agreed QoS. NG.116 also lists \emph{performance monitoring} and \emph{performance prediction} as slice capabilities---the second is precisely the forecast that L2 of our taxonomy produces. Its URLLC template uses 5QI~82 (10~ms PDB, PER $10^{-4}$), and its massive-IoT template uses 5QI~9 (300~ms) \cite{gsmang116}. Studies in this survey state SLA targets in many forms---a latency percentile, a served fraction, a violation probability---and few say which standard notion they mean. Three are in use: PER per TS~23.501 and NG.116; communication-service \emph{availability} in percent, which is what the reliability attribute of TS~28.541 denotes; and air-interface reliability as in IMT-2030 \cite{tgpp23501,gsmang116,tgpp28541,itum2160}. We recommend that studies name the one they use.
+
+\textbf{IMT-2030.} ITU-R M.2160 frames 6G through six usage scenarios: immersive communication (extending eMBB), hyper-reliable and low-latency communication (HRLLC, extending URLLC), massive communication (extending mMTC), ubiquitous connectivity, AI and communication, and integrated sensing and communication \cite{itum2160}. Its research targets for HRLLC are 0.1--1~ms air-interface latency and reliability between $1-10^{-5}$ and $1-10^{-7}$; it lists ``creation of and prediction with digital twins'' as a typical use case of the AI-and-communication scenario. Most slicing studies, including the companion study of Section~\ref{sec:case}, use 5G-Advanced URLLC-class targets (for example the 5~ms PDB and $10^{-5}$ PER of 5QI~85) rather than the IMT-2030 HRLLC targets, and should say so. Visions of AI-native 6G \cite{letaief2019roadmap,saad2020vision,shen2022holistic} add AI services that consume network resources themselves \cite{slicingforai2025}.
+
+\subsection{Time Scales and O-RAN Control Loops}
+\label{sec:bg-oran}
+
+Slicing decisions span six orders of magnitude in time (Table~\ref{tab:timescales}). O-RAN exposes the RAN to third-party control through RAN intelligent controllers (RICs): the non-real-time RIC in the service management and orchestration (SMO) framework hosts \emph{rApps} with control loops longer than 1~s and steers the near-real-time RIC through A1 policies; the near-real-time RIC hosts \emph{xApps} that control E2 nodes on loops of 10~ms to 1~s; and real-time control below 10~ms remains inside the distributed unit, with \emph{dApps} proposed in research \cite{polese2023oran}. The O-RAN slicing architecture is specified in O-RAN WG1's slicing architecture document, republished as ETSI TS~104~041 \cite{oranslicing}, within the overall architecture of ETSI TS~103~982 \cite{oranarch}. Experimental platforms---Colosseum \cite{bonati2021colosseum,polese2024colosseumdt}, OpenRAN Gym \cite{bonati2023openrangym}, ColO-RAN \cite{polese2023coloran}, FlexRIC \cite{schmidt2021flexric}, ns-O-RAN \cite{lacava2023nsoran} and ORANSlice on OpenAirInterface \cite{cheng2024oranslice,nikaein2014oai}---make it possible to train and test slicing xApps against real protocol stacks.
+
+The placement matters for evaluation. A controller that reallocates slice shares every few minutes is an rApp or an SMO function, not an xApp, whatever the inference time of its model; it should be evaluated on whether its decisions are timely relative to traffic dynamics, not against the 10~ms--1~s budget. Conversely, an xApp must show measured inference and action-delivery latency, which the 2026 survey of deep RL for AI-RAN found is often assumed rather than measured \cite{lu2026airan}.
+
+\begin{table}[t]
+\caption{Time Scales of Slicing Decisions and Their Natural Placement}
+\label{tab:timescales}
+\centering
+\footnotesize
+\begin{tabular}{L{2.0cm}L{1.3cm}L{1.7cm}L{2.3cm}}
+\toprule
+\textbf{Decision} & \textbf{Period} & \textbf{Placement} & \textbf{Typical learner} \\
+\midrule
+Per-TTI scheduling within a slice & 0.1--1~ms & MAC, dApp & Scheduler policy, DRL \\
+PRB share per slice and cell & 10~ms--1~s & Near-RT RIC (xApp) & DRL/MARL xApp \\
+Slice capacity, scaling, headroom & 1~s--1~h & Non-RT RIC (rApp), SMO & Forecaster + rule, MARL, MPC \\
+Admission, placement of VNFs & min--h & SMO, NFVO & DRL, optimisation \\
+Planning, dimensioning & days & OSS & Optimisation, RL \\
+\bottomrule
+\end{tabular}
+\\[2pt]
+\footnotesize Periods follow the O-RAN loop definitions \cite{polese2023oran}; rows are indicative, and individual studies differ.
+\end{table}
+
+\subsection{Network Digital Twins in Standards}
+\label{sec:bg-ndt}
+
+Table~\ref{tab:standards} summarises the standards and pre-standards documents that define network digital twins (NDTs) and what each contributes to a twin-assisted slicing loop.
+
+\textbf{ITU-T.} Recommendation Y.3090 defines a digital twin network as a virtual representation of a physical network used to analyse, diagnose, emulate and control it on the basis of data, models and interfaces, with real-time interactive mapping between the two \cite{itu3090}. Its architecture has three layers (physical network, network digital twin, network application), three domains inside the twin layer (data, model and management) and a ``double closed loop'': an inner loop of emulation and optimisation on the twin's models and an outer loop of control and feedback across the layers. Of direct relevance here, Y.3090 requires that prediction, scheduling and configuration changes be fully emulated and verified in the twin before they are distributed to the physical network---the \emph{verify-before-deploy} role that we call the twin gate. Y.3091 adds capability levels and evaluation methods across six dimensions (data service, modelling, interactive mapping, intelligence, user experience and trustworthiness) \cite{itu3091}, and Y.3093 specifies the data domain \cite{itu3093}.
+
+\textbf{IRTF.} The NMRG Internet-Draft on NDT concepts and reference architecture, at revision~13, describes an NDT by five elements (data, models, mapping, interfaces and logic) and three functional components (data repository, service mapping models and NDT management) \cite{irtfndt}. It is an Informational, work-in-progress document of the research stream, not a standard, and should be cited as such.
+
+\textbf{3GPP.} SA5 studied NDT management in TR~28.915 (Release~19) \cite{tgpp28915}, with use cases that include verification of a RAN energy-saving policy in the twin before deployment, and has since specified management aspects of NDTs normatively in TS~28.561 \cite{tgpp28561}. Policy verification in a twin is the closest 3GPP analogue to checking a slice allocation before it is applied.
+
+\textbf{ETSI and O-RAN.} ETSI ZSM studied NDTs for zero-touch management in GR~ZSM~015 and specified their integration into the ZSM architecture in GS~ZSM~018 \cite{etsizsm015,etsizsm018}; closed-loop automation enablers are in GS~ZSM~009-1 \cite{etsizsm009}. ZSM proof of concept~15 used an impact-analysis NDT to emulate what-if scenarios and test attack-mitigation strategies before deployment \cite{etsipoc15}. The O-RAN next Generation Research Group lists five DT-RAN use cases---AI/ML training and testing, testing automation, network planning, energy saving and site-specific optimisation \cite{orangrgdt}. Slice-allocation validation is not among them, which leaves room for the twin-gated slicing designs reviewed in Section~\ref{sec:twin}.
+
+\begin{table*}[t]
+\caption{Standards and Pre-Standards Relevant to Twin-Assisted, Learning-Based Slicing}
+\label{tab:standards}
+\centering
+\footnotesize
+\begin{tabular}{L{3.4cm}L{1.7cm}L{6.1cm}L{4.3cm}}
+\toprule
+\textbf{Document} & \textbf{Status} & \textbf{Content relevant to this survey} & \textbf{Layer of the loop} \\
+\midrule
+3GPP TS 28.530/28.531/28.541 \cite{tgpp28530,tgpp28531,tgpp28541} & Normative & Slice concepts, provisioning, NRM; ServiceProfile/SliceProfile; \emph{reliability} = availability (\%) & L4 action space; SLA definition \\
+3GPP TS 23.288 (NWDAF) \cite{tgpp23288} & Normative & Slice-load-level statistics and predictions & L2 forecast source and consumer \\
+3GPP TS 28.105 \cite{tgpp28105} & Normative & AI/ML management in the management plane & Lifecycle of L1/L2/L4 models \\
+3GPP TS 23.501 \cite{tgpp23501} & Normative & Standardised 5QIs: PDB, PER & SLA targets \\
+3GPP TR 28.915, TS 28.561 \cite{tgpp28915,tgpp28561} & Study; normative & NDT management; policy verification in the twin & L3 twin, gate \\
+GSMA NG.116 v10.0 \cite{gsmang116} & Industry template & GST attributes: availability, slice QoS, performance monitoring and prediction & SLA targets; L2 \\
+ITU-T Y.3090/Y.3091/Y.3093 \cite{itu3090,itu3091,itu3093} & Recommendation & DTN architecture, double closed loop, verify-before-deploy; capability levels; data domain & L3 twin, L5 coupling \\
+IRTF NMRG NDT draft-13 \cite{irtfndt} & Internet-Draft & NDT elements, components and interfaces & L3 twin \\
+O-RAN WG1 (ETSI TS 103 982, TS 104 041) \cite{oranarch,oranslicing} & PAS & RIC loops; slicing architecture & L4 placement \\
+O-RAN nGRG DT-RAN use cases \cite{orangrgdt} & Research report & DT-RAN for AI/ML testing, planning, energy saving & L3 \\
+ETSI GR ZSM 015, GS ZSM 018, GS ZSM 009-1 \cite{etsizsm015,etsizsm018,etsizsm009} & Report; spec. & NDT in zero-touch management; closed loops & L3, L5 \\
+ITU-R M.2160 \cite{itum2160} & Recommendation & IMT-2030 scenarios and targets; prediction with digital twins & SLA targets; motivation \\
+\bottomrule
+\end{tabular}
+\\[2pt]
+\footnotesize Versions: see the reference list. ``PAS'': O-RAN specifications republished by ETSI as publicly available specifications.
+\end{table*}
+
+\subsection{Network Digital Twins in Research}
+\label{sec:bg-ndt-research}
+
+The research literature has moved from DT visions for 5G and 6G \cite{wu2021dtn,masaracchia2022} and generic DT surveys \cite{mihai2022dt} to network-specific architectures and platforms \cite{almasan2022,lin2023dtn,nativendt2025,wu2024ainativendt}. Twins differ in \emph{fidelity}---analytical queueing models, learned surrogates such as GNN-based KPI predictors \cite{rusek2020routenet,ferriol2023routenetfermi,attentionvirt2025}, packet-level simulators \cite{nardini2020,patriciello2019lena,manalastas2024simdt}, ray-traced radio twins \cite{hoydis2023sionna} and emulators with hardware in the loop \cite{bonati2021colosseum}---and in \emph{role}. A useful division is between passive twins that monitor and active twins that take part in control \cite{dtn6g2026}. End-to-end surveys of NDTs for 6G \cite{ndt6g2025} and of GNNs for NDTs \cite{gnndt2023} cover the enabling technologies; the open question for slicing, examined in Section~\ref{sec:twin}, is how faithful a twin must be before its predictions can be trusted to approve or reject a slice allocation.
+
+\subsection{The Predict--Allocate--Verify Loop and the Taxonomy}
+\label{sec:taxonomy}
+
+Fig.~\ref{fig:loop} shows the loop that organises this survey. Telemetry and traffic are encoded (\textbf{L1 Represent}), future demand and network state are forecast (\textbf{L2 Predict}), a twin evaluates candidate decisions or trains the controller (\textbf{L3 Twin}), agents allocate resources (\textbf{L4 Allocate}), and the way these stages exchange information defines \textbf{L5 Couple}. Table~\ref{tab:taxonomy} lists the dimensions along which we classify work in each layer. Two axes cut across the layers: the \emph{provenance} of the data used to train and test each stage, and the \emph{reproducibility} of the reported results. In Y.3090 terms, L1 and L2 are functional models of the twin's model domain, L3 is the inner closed loop, and L4 is a network application whose approved decisions become southbound control updates \cite{itu3090}.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  node distance=4mm and 5mm,
+  box/.style={draw, rounded corners=2pt, align=center, font=\scriptsize, minimum height=9mm, text width=17mm, fill=#1},
+  box/.default={blue!6},
+  arr/.style={-{Latex[length=1.6mm]}, thick}]
+\node[box=gray!10] (net) {Physical network\\telemetry, traffic};
+\node[box, right=of net] (rep) {\textbf{L1 Represent}\\SSL encoder};
+\node[box, right=of rep] (pred) {\textbf{L2 Predict}\\(T)GNN forecast};
+\node[box, below=7mm of pred] (alloc) {\textbf{L4 Allocate}\\MARL agents};
+\node[box=orange!10, left=of alloc] (twin) {\textbf{L3 Twin}\\verify, train};
+\node[box=green!8, left=of twin] (act) {Slice\\configuration};
+\draw[arr] (net) -- (rep);
+\draw[arr] (rep) -- (pred);
+\draw[arr] (pred) -- (alloc);
+\draw[arr] (alloc) -- (twin);
+\draw[arr] (twin) -- (act);
+\draw[arr] (act) -- (net);
+\draw[arr, dashed] (net.south east) -- node[pos=0.5, right, font=\tiny]{sync} (twin.north west);
+\node[draw, dashed, rounded corners, fit=(rep)(pred)(alloc)(twin), inner sep=2.5mm, label={[font=\scriptsize]above:\textbf{L5 Couple}}] {};
+\end{tikzpicture}
+\caption{The predict--allocate--verify loop for AI-native slicing and the five layers of the taxonomy. The coupling layer L5 concerns the interfaces between the stages.}
+\label{fig:loop}
+\end{figure}
+
+\begin{table}[t]
+\caption{Taxonomy of AI-Native Slicing Methods}
+\label{tab:taxonomy}
+\centering
+\footnotesize
+\begin{tabular}{L{1.5cm}L{6.2cm}}
+\toprule
+\textbf{Layer} & \textbf{Classification dimensions} \\
+\midrule
+L1 Represent & Pretext type (generative/masked, contrastive, predictive); input (packets, flows, KPIs, traffic series, graphs); downstream use (classification, forecasting, control state) \\
+L2 Predict & Graph dynamism (none, static graph, discrete-time snapshots, continuous-time); target (traffic, capacity, KPI, SLA risk); horizon; point vs probabilistic output; baselines \\
+L3 Twin & Role (training sandbox, what-if verifier, forecast generator, decision gate); fidelity (analytical, learned surrogate, packet simulator, emulator/testbed); synchronisation and fidelity check \\
+L4 Allocate & Paradigm (independent, CTDE, mean-field, value factorisation, hierarchical, constrained); action (PRB share, bandwidth, VNF placement, admission); scale; O-RAN placement \\
+L5 Couple & Forecast as state, as constraint or mask, in critic or model, twin in the loop, end-to-end training \\
+\midrule
+Cross-cutting & Data provenance; reproducibility (data, code, splits, seeds, baselines); security and trust; cost \\
+\bottomrule
+\end{tabular}
+\end{table}

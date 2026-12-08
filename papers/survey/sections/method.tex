@@ -1,0 +1,115 @@
+\section{Survey Methodology}
+\label{sec:method}
+
+We followed the editors' guidance for surveys in this journal \cite{niyato2025guidelines} and, where they apply, the PRISMA~2020 reporting items \cite{page2021}; backward and forward snowballing followed \cite{wohlin2014snowball}. The search scripts, the list of screened records and the coding sheet are released with the article so that every count below can be recomputed.
+
+\subsection{Research Questions}
+
+The review addresses five research questions:
+\begin{itemize}
+\item \textbf{RQ1} Which representation-learning and forecasting methods are used to anticipate slice demand and network state, and against which baselines are they evaluated?
+\item \textbf{RQ2} Which roles do digital twins play in slicing control, at what fidelity, and how is their fidelity checked?
+\item \textbf{RQ3} Which MARL paradigms are used for slice resource allocation, at what scale, with which safety mechanisms, and with what evaluation practice?
+\item \textbf{RQ4} How are predictions and twins coupled to controllers, and what is the evidence that the coupling helps?
+\item \textbf{RQ5} Which datasets, simulators and testbeds support each stage, and how reproducible are the studies that use them?
+\end{itemize}
+
+\subsection{Sources and Search Strings}
+
+Table~\ref{tab:search} lists the sources and queries. The arXiv API supports Boolean field queries, so the six queries were run as written over titles and abstracts submitted between 1~January 2017 and 8~December 2026. IEEE Xplore, the ACM Digital Library and Scopus do not offer open programmatic access, so we reached their records through the Crossref API, which indexes the DOIs of these publishers: one query group was restricted to the IEEE DOI prefix (10.1109), one to the ACM prefix (10.1145) and one to all other publishers (Elsevier, Springer, MDPI, Wiley and others), with publication dates in 2017--2026. Crossref ranks records by relevance and does not evaluate Boolean expressions, so for each of the six query strings and each group we retrieved the 1{,}000 most relevant records and applied the Boolean expression locally (next subsection). Crossref is therefore a substitute for, not a replica of, the subscription databases; we discuss the consequences under threats to validity.
+
+\begin{table}[t]
+\caption{Search Strings (2017--2026)}
+\label{tab:search}
+\centering
+\scriptsize
+\begin{tabular}{@{}L{0.6cm}L{7.4cm}@{}}
+\toprule
+\textbf{ID} & \textbf{Query (S = slicing block)} \\
+\midrule
+S & (``network slicing'' OR ``RAN slicing'' OR ``slice allocation'' OR ``inter-slice'') in title or abstract \\
+Q1 & S AND ``digital twin'' \\
+Q2 & S AND (``multi-agent'' OR multiagent OR MADDPG OR MAPPO) \\
+Q3 & S AND ``reinforcement learning'' \\
+Q4 & S AND (forecast* OR ``traffic prediction'' OR ``demand prediction'' OR predictive) \\
+Q5 & S AND (``graph neural'' OR ``spatio-temporal'' OR spatiotemporal OR ``graph convolutional'') \\
+Q6 & S AND (``self-supervised'' OR contrastive OR ``foundation model'' OR pretraining OR ``pre-trained'') \\
+\midrule
+\multicolumn{2}{@{}L{8cm}@{}}{\textbf{Sources.} arXiv API (Q1--Q6 as Boolean queries); Crossref API with free-text equivalents of Q1--Q6, top 1{,}000 records per query, in three groups: DOI prefix 10.1109 (IEEE Xplore), 10.1145 (ACM DL), all other publishers (Scopus-indexed journals and others). Searches run on 7--8 December 2026.} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Selection}
+
+\textbf{Automated eligibility filter.} A record passed if its title or abstract contained a telecommunication slicing term together with at least one method term (digital twin; multi-agent; reinforcement learning; forecasting or prediction; graph neural or spatio-temporal; self-supervised, contrastive, pre-training, foundation model or large language model), and did not contain medical-imaging terms (``slice'' also denotes image slices in tomography). This filter is the ``automation tool'' of the PRISMA flow.
+
+\textbf{Screening.} Titles and abstracts of the remaining records were screened against two exclusion criteria: E1, surveys, tutorials and overviews (retained as context, not as primary studies); and E2, no resource-management, forecasting or twin task for slices (applied only when an abstract was available, since many IEEE records in Crossref carry titles only).
+
+\textbf{Eligibility for the coded audit.} From the screened records we formed a \emph{core} subset of 180 studies that combine slicing with at least one of the pillars of this survey (a digital twin, multiple agents, a graph or spatio-temporal model, self-supervised or foundation models, or a forecast coupled to an RL controller). For the 83 core studies with an open full text on arXiv we retrieved the full text; snowballing from these and from the surveys of Table~\ref{tab:surveys} added 11 studies with open full texts. A study was included in the audit if (I1) it proposes or evaluates a method for at least one stage of the loop applied to slice resources, (I2) it reports a quantitative evaluation, and (I3) it is not a survey, vision, position paper, dissertation or platform description. Seventeen landmark studies without an open full text (eight from the core subset, nine found by snowballing) were coded from their abstracts only; the fields that abstracts do not report (statistics, code) are coded ``not determinable'' for them. Fig.~\ref{fig:prisma} shows the flow.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  b/.style={draw, align=center, font=\tiny, text width=40mm, inner sep=2pt, fill=white},
+  s/.style={draw, align=left, font=\tiny, text width=30mm, inner sep=2pt, fill=gray!6},
+  ph/.style={draw, fill=blue!10, font=\tiny\bfseries, rotate=90, minimum width=14mm, inner sep=1pt},
+  arr/.style={-{Latex[length=1.3mm]}, thin}]
+\node[b] (id) {Records identified (n = 14{,}779)\\arXiv API: 301\\Crossref, IEEE prefix: 5{,}390\\Crossref, ACM prefix: 5{,}285\\Crossref, other publishers: 3{,}803};
+\node[s, right=3mm of id] (rm) {Removed before screening:\\marked ineligible by automated\\Boolean filter: 14{,}143\\duplicates: 53};
+\node[b, below=4mm of id] (sc) {Records screened (title/abstract)\\(n = 583)};
+\node[s, right=3mm of sc] (ex1) {Excluded (n = 24):\\E1 surveys/tutorials: 14\\E2 no slice resource task: 10};
+\node[b, below=4mm of sc] (pool) {Records mapped by method (n = 559)\\core subset (n = 180)};
+\node[s, right=3mm of pool] (nr) {Core without open full text\\(n = 97); 8 coded from abstract};
+\node[b, below=4mm of pool] (ft) {Full texts sought (n = 94)\\83 core + 11 by snowballing};
+\node[s, right=3mm of ft] (nr2) {Not retrieved (n = 1)};
+\node[b, below=4mm of ft] (el) {Full texts assessed for eligibility\\(n = 93)};
+\node[s, right=3mm of el] (ex2) {Excluded (n = 19):\\out of scope: 9\\survey/vision/position: 7\\dissertation: 2; platform only: 1};
+\node[b, below=4mm of el] (inc) {Studies in the coded audit (n = 91)\\74 coded from full text\\17 landmark studies coded from abstract\\(8 core + 9 snowballing)};
+\draw[arr] (id) -- (sc); \draw[arr] (id) -- (rm);
+\draw[arr] (sc) -- (pool); \draw[arr] (sc) -- (ex1);
+\draw[arr] (pool) -- (ft); \draw[arr] (pool) -- (nr);
+\draw[arr] (ft) -- (el); \draw[arr] (ft) -- (nr2);
+\draw[arr] (el) -- (inc); \draw[arr] (el) -- (ex2);
+\node[ph, minimum width=16mm] at ($(id.west)+(-3mm,0)$) {Identification};
+\node[ph, minimum width=19mm] at ($(sc.north west)!0.5!(pool.south west)+(-3mm,0)$) {Screening};
+\node[ph, minimum width=19mm] at ($(ft.north west)!0.5!(el.south west)+(-3mm,0)$) {Eligibility};
+\node[ph, minimum width=12mm] at ($(inc.west)+(-3mm,0)$) {Included};
+\end{tikzpicture}
+\caption{PRISMA~2020-style flow of the systematic search. Counts are those of our own search scripts; the 559 mapped records support the topic statistics of Section~\ref{sec:method-map}, and the 91 audited studies support Section~\ref{sec:audit}.}
+\label{fig:prisma}
+\end{figure}
+
+\subsection{Coding Scheme}
+
+Each audited study was coded on the fields of Table~\ref{tab:coding}. For studies with open full texts, we extracted keyword-in-context passages for each field (data-source terms such as simulator names, dataset names and ``testbed''; statistics terms such as ``seed'', ``runs'', ``confidence interval'' and test names; code terms such as repository hosts) and coded the field from these passages and the abstract; studies whose passages were ambiguous were checked again with targeted searches of the full text. ``None reported'' means that no such passage exists in the body of the paper, not that the authors did no such analysis.
+
+\begin{table}[t]
+\caption{Coding Scheme of the Audit}
+\label{tab:coding}
+\centering
+\scriptsize
+\begin{tabular}{@{}L{1.7cm}L{6.3cm}@{}}
+\toprule
+\textbf{Field} & \textbf{Categories} \\
+\midrule
+Data source & own simulator; packet-level simulator; testbed or emulator; public cellular traffic; operator data; synthetic dataset; other public dataset; not stated (abstract only) \\
+Control method & learner or optimiser as named by the authors \\
+Multi-agent & yes / no \\
+Twin role & none; training sandbox; what-if verifier or gate; forecast generator; KPI model \\
+Forecast used & none, or the forecaster and how it enters the decision \\
+Statistics & none reported; single run or fixed seed; averaged over runs; multiple training seeds; confidence intervals or tests \\
+Code & none found; promised; partial artefacts; released \\
+Comparator & optimisation, MPC-style or oracle comparator found / none found \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Mapping the Screened Literature}
+\label{sec:method-map}
+
+The 559 records retained after screening grow steadily: 1 in 2017, 5 in 2018, 19 in 2019, 26 in 2020, 60 in 2021, 72 in 2022, 77 in 2023, 76 in 2024, 105 in 2025 and 118 in 2026. Their titles and abstracts (abstracts were available for 267 of them) name reinforcement learning in 415 records, forecasting or prediction in 122, multiple agents in 78, digital twins in 52, LLMs or foundation models in 25 and graph neural networks in 17. The intersections are thin: digital twins co-occur with multiple agents in 6 records, with forecasting in 12 and with graph neural networks in 2; twins, agents and forecasting co-occur in 3; and no record combines a digital twin, multiple agents and a graph neural network. Seven records use self-supervised, contrastive or pre-training terms, and on inspection only one of them learns a representation with a self-supervised (contrastive) objective for a slicing decision \cite{nouri2024generative}; the others pre-train RL policies or prompt an LLM. These counts are keyword-based and therefore approximate, but they confirm that the loop studied in this survey is assembled in very few primary studies, which is why the pillar sections draw on the adjacent literature of each pillar.
+
+\subsection{Threats to Validity}
+
+\textbf{Coverage.} Crossref relevance ranking with a cut-off of 1{,}000 records per query can miss relevant records that a Boolean search of IEEE Xplore would return; one multi-agent RAN slicing study in a 2026 transactions issue \cite{li2026} was found only by snowballing. Title-only Crossref records were screened on the title alone. \textbf{Full-text bias.} The full-text audit is restricted to studies with an arXiv version; authors who post preprints may report statistics and code more or less often than those who do not. \textbf{Coding.} Coding was keyword-assisted with a targeted second check and was not duplicated by an independent coder; statistics shown only in figures without textual description may be missed. The 17 abstract-only studies are excluded from the statistics and code percentages. \textbf{Surveys.} Coverage judgements in Table~\ref{tab:surveys} rest on abstracts and tables of contents. We release the coding sheet so that these judgements can be checked and corrected.

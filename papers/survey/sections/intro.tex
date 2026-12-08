@@ -1,0 +1,139 @@
+\section{Introduction}
+\label{sec:introduction}
+
+\IEEEPARstart{N}{etwork} slicing partitions a shared physical network into logical networks with their own service-level agreements (SLAs), so that enhanced mobile broadband (eMBB), ultra-reliable low-latency communication (URLLC) and massive machine-type communication (mMTC) can coexist on one infrastructure \cite{foukas2017,afolabi2018,popovski2018}. In deployed 5G systems, slice resources are mostly configured statically or adjusted reactively once a utilisation threshold is crossed. The AI-native vision of 6G \cite{letaief2019roadmap,saad2020vision,shen2022holistic} changes this in three ways: slices should be provisioned \emph{before} demand arrives, decisions should be taken by learning agents distributed across cells and domains, and those decisions should be checked in a \emph{network digital twin} (NDT) before they reach the live network. The standards already point this way. ITU-T Y.3090 requires that configuration changes be emulated and verified in the twin before they are pushed to the physical network \cite{itu3090}; 3GPP has moved from a study of NDT management to a normative specification \cite{tgpp28915,tgpp28561}; and the IMT-2030 framework lists prediction with digital twins among the typical uses of 6G \cite{itum2160}.
+
+Four families of learning methods are proposed for this vision. Self-supervised learning (SSL) extracts representations from the unlabelled telemetry that networks produce in large volumes \cite{yang2025sslwireless,perezjove2026}. Temporal and spatio-temporal graph neural networks (TGNNs) forecast traffic and key performance indicators (KPIs) over the network topology and serve as learned network models \cite{jiang2022gnn,jin2024stgnn,ferriol2023routenetfermi}. Multi-agent reinforcement learning (MARL) allocates resources with agents whose number grows with the network \cite{feriani2021marl,li2022marl}. Network digital twins provide a synchronised replica for training, what-if analysis and verification \cite{almasan2022,ndt6g2025}. Each family has recent surveys, several of them in this journal. What is missing is a treatment of the \emph{loop} they form together, and in particular of the interfaces between its stages, where most of the practical difficulty lies. A forecast is useful only if the controller can act on it; a twin is useful only if its predictions are faithful enough to reject bad decisions and accept good ones; and a learned controller is useful only if it beats a rule, or an optimiser, that has been given the same data and tuning effort.
+
+This article is a \emph{survey}. It reviews the literature on digital-twin-assisted network slicing for 6G through the lens of the predict--allocate--verify loop, with SSL, TGNNs and MARL as the learning components of that loop. Its distinguishing features are a systematic search with a reproducible record count, a coded audit of the data, statistics and code that primary studies report, and a case study that applies the evaluation practice it recommends.
+
+\subsection{Existing Surveys and the Gap}
+\label{sec:related-surveys}
+
+Table~\ref{tab:surveys} compares this survey with 25 surveys, tutorials and magazine overviews that a reader would consult on the same topic. Every pillar has an authoritative survey. For digital twins, Mihai \emph{et al.} \cite{mihai2022dt} survey enabling technologies across industries, Wu \emph{et al.} \cite{wu2021dtn} define digital twin networks, Lin \emph{et al.} \cite{lin2023dtn} describe a reference architecture with a platform example, and two 2025--2026 surveys cover 6G NDTs end to end \cite{ndt6g2025} and divide twins into passive monitoring and active control twins \cite{dtn6g2026}. For slicing, Shen \emph{et al.} \cite{shen2022holistic} treat slicing and digital twins as the two pillars of 6G network virtualisation, Ebrahimi \emph{et al.} \cite{ebrahimi2024slicing} survey end-to-end slicing resource management, and Phyu \emph{et al.} \cite{phyu2023} and Ssengonzi \emph{et al.} \cite{ssengonzi2022} survey machine learning and deep RL for slicing. For MARL, Feriani and Hossain \cite{feriani2021marl} and Li \emph{et al.} \cite{li2022marl} give tutorials and surveys of MARL in wireless networks and the future Internet, and a 2026 review focuses on MARL for B5G slicing \cite{peerj2026marl}. For foundation models and SSL, Zhou \emph{et al.} \cite{zhou2025llm} survey LLMs for telecommunications, Zhang \emph{et al.} \cite{zhang2026fmpc} survey multi-modal foundation models for prediction and control, a systematic review covers network-traffic foundation models \cite{perezjove2026}, and a concurrent survey submitted to this journal covers wireless foundation models \cite{khan2026wfm}. For graph learning, the networking surveys are mostly about static graphs \cite{jiang2022gnn,he2021gnnwireless,suarezvarela2023gnn}, while spatio-temporal GNN surveys address road and urban data rather than cellular KPIs \cite{jin2024stgnn,jiangluo2022}.
+
+Three gaps follow from the table. First, no survey covers the five topics together: the closest, \cite{shen2022holistic} and \cite{zhang2026fmpc}, each cover two or three, and none covers temporal GNNs for network management as a topic in its own right. Second, no survey audits the evidence base of the intersection---which data primary studies use, whether they report variability over runs, and whether they release code---although such audits exist for KPI prediction \cite{mehrnia2026kpi} and traffic foundation models \cite{perezjove2026}. Third, surveys rarely apply their recommendations to a worked case. This survey addresses all three.
+
+\begin{table*}[t]
+\caption{Comparison With Existing Surveys, Tutorials and Overviews}
+\label{tab:surveys}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{L{5.3cm}L{2.0cm}cccccccc}
+\toprule
+\textbf{Survey} & \textbf{Venue} & \textbf{Year} & \textbf{DT} & \textbf{Slicing} & \textbf{SSL/FM} & \textbf{Temporal GNN} & \textbf{MARL} & \textbf{Data/repro.} & \textbf{Case study} \\
+\midrule
+Feriani and Hossain, single- and multi-agent DRL tutorial \cite{feriani2021marl} & IEEE COMST & 2021 & \no & \no & \no & \no & \yes & \no & \no \\
+Li \emph{et al.}, MARL in the future Internet \cite{li2022marl} & IEEE COMST & 2022 & \no & \no & \no & \no & \yes & \no & \no \\
+Mihai \emph{et al.}, digital twins: enabling technologies \cite{mihai2022dt} & IEEE COMST & 2022 & \yes & \no & \no & \no & \no & \pt & \yes \\
+Shen \emph{et al.}, holistic network virtualisation for 6G \cite{shen2022holistic} & IEEE COMST & 2022 & \yes & \yes & \no & \no & \no & \no & \no \\
+Ebrahimi \emph{et al.}, 5G-to-6G slicing resource management \cite{ebrahimi2024slicing} & IEEE COMST & 2024 & \no & \yes & \no & \no & \no & \pt & \no \\
+Zhou \emph{et al.}, LLMs for telecommunications \cite{zhou2025llm} & IEEE COMST & 2025 & \no & \no & \yes & \no & \no & \no & \no \\
+Zhang \emph{et al.}, multi-modal FMs for prediction and control \cite{zhang2026fmpc} & IEEE COMST & 2026 & \no & \no & \yes & \no & \pt & \pt & \no \\
+Alam \emph{et al.}, slicing in O-RAN \cite{alam2025oranslicing} & IEEE COMST & 2026 & \no & \yes & \no & \no & \no & \no & \no \\
+Wu \emph{et al.}, digital twin networks \cite{wu2021dtn} & IEEE IoT-J & 2021 & \yes & \no & \no & \no & \no & \no & \no \\
+Lin \emph{et al.}, 6G digital twin networks \cite{lin2023dtn} & IEEE Commun. Mag. & 2023 & \yes & \no & \no & \no & \no & \no & \yes \\
+Masaracchia \emph{et al.}, DT for 6G \cite{masaracchia2022} & IEEE OJ-COMS & 2022 & \yes & \no & \no & \no & \no & \no & \no \\
+Ssengonzi \emph{et al.}, deep RL for slicing \cite{ssengonzi2022} & Array & 2022 & \no & \yes & \no & \no & \pt & \no & \no \\
+Phyu \emph{et al.}, machine learning in slicing \cite{phyu2023} & IEEE Access & 2023 & \no & \yes & \no & \no & \no & \no & \no \\
+Jiang, graph-based deep learning for networks \cite{jiang2022gnn} & Comput. Commun. & 2022 & \no & \no & \no & \pt & \no & \no & \no \\
+Jin \emph{et al.}, STGNNs for urban computing \cite{jin2024stgnn} & IEEE TKDE & 2024 & \no & \no & \no & \yes & \no & \no & \no \\
+GNNs for network digital twins \cite{gnndt2023} & Future Internet & 2023 & \yes & \pt & \no & \pt & \no & \no & \yes \\
+Yang \emph{et al.}, SSL for wireless networks \cite{yang2025sslwireless} & IEEE Wireless Commun. & 2025 & \no & \no & \yes & \no & \no & \no & \yes \\
+Cui \emph{et al.}, MADRL for B5G slicing \cite{peerj2026marl} & PeerJ CS & 2026 & \no & \yes & \no & \no & \yes & \no & \no \\
+P\'erez-Jove \emph{et al.}, traffic FMs, systematic review \cite{perezjove2026} & Comput. Netw. & 2026 & \no & \no & \yes & \no & \no & \yes & \no \\
+NDT for 6G, end to end \cite{ndt6g2025} & IEEE OJ-COMS & 2025 & \yes & \no & \no & \no & \no & \no & \no \\
+DT networks for 6G: passive vs active twins \cite{dtn6g2026} & Sensors & 2026 & \yes & \pt & \no & \no & \no & \no & \no \\
+Wireless FMs for AI-native 6G (concurrent) \cite{khan2026wfm} & arXiv & 2026 & \no & \no & \yes & \no & \no & \yes & \no \\
+AI-based KPI prediction for 6G (concurrent) \cite{mehrnia2026kpi} & arXiv & 2026 & \no & \no & \no & \pt & \no & \pt & \no \\
+Deep RL for 6G AI-RAN (concurrent) \cite{lu2026airan} & arXiv & 2026 & \no & \pt & \pt & \no & \yes & \yes & \no \\
+\midrule
+\textbf{This survey} & -- & 2026 & \yes & \yes & \yes & \yes & \yes & \yes & \yes \\
+\bottomrule
+\end{tabular}
+\\[2pt]
+\parbox{\textwidth}{\footnotesize \yes{} = the abstract or contents name the topic as a main subject; \pt{} = the abstract names it as one application or sub-topic, or names a closely related technique only (e.g., single-agent deep RL for the MARL column, static GNNs for the temporal-GNN column, generic ``control tasks'' for MARL); \no{} = not named. Cells were judged by the authors from each work's abstract (retrieved through OpenAlex or arXiv) and, where available, its table of contents; a topic covered only in the body of a survey may therefore be marked lower than it deserves. ``Data/repro.'' = systematic treatment of datasets, benchmarks or reproducibility; ``Case study'' = a worked example or case study announced in the abstract. ``Concurrent'' = preprints posted in 2026.}
+\end{table*}
+
+\subsection{Contributions}
+
+The main contributions of this survey are as follows.
+\begin{itemize}
+\item \textbf{A closed-loop taxonomy.} We organise AI-native slicing into five layers---\emph{represent} (SSL), \emph{predict} (TGNNs and other forecasters), \emph{twin} (role, fidelity and synchronisation of the NDT), \emph{allocate} (MARL paradigm, action and placement) and \emph{couple} (how the layers exchange information)---with data provenance and reproducibility as cross-cutting axes, and map them onto the ITU-T Y.3090 architecture (Section~\ref{sec:background}).
+\item \textbf{A systematic search and coded audit.} We report a reproducible search of arXiv and of Crossref-indexed IEEE, ACM and other publishers' records from 2017 to 2026 (14{,}779 records retrieved, 583 screened) with a PRISMA-2020 flow, and a coded audit of 91 primary studies of learning- and twin-based slicing control, released as a coding sheet (Sections~\ref{sec:method} and~\ref{sec:audit}).
+\item \textbf{Tutorials.} We summarise the standards that define slices, control loops and NDTs (3GPP, GSMA, O-RAN, ITU-T, IRTF, ETSI, ITU-R), and the SSL, temporal-GNN and MARL building blocks at the level needed to read the primary literature critically (Sections~\ref{sec:background} and~\ref{sec:tutorial}).
+\item \textbf{Pillar reviews with lessons learned.} For SSL, TGNNs and MARL we review the literature with summary tables, separate what is demonstrated from what is proposed, and close with lessons learned and open issues (Sections~\ref{sec:ssl}--\ref{sec:marl}); we then analyse twin roles and five coupling patterns between predictor, twin and controller (Section~\ref{sec:twin}).
+\item \textbf{Cross-cutting analysis.} We map datasets, simulators and testbeds onto the stages of the loop, set out evaluation practice (seeds, intervals, three classes of baseline, optimisation bounds), give a reproducibility checklist and a unified dataset specification, and discuss security, trust and cost (Sections~\ref{sec:data} and~\ref{sec:trust}).
+\item \textbf{A case study and challenges.} We summarise a companion city-scale twin study on real Milan traffic that applies this evaluation practice (Section~\ref{sec:case}), and derive five research challenges aligned with the taxonomy (Section~\ref{sec:challenges}).
+\end{itemize}
+
+Fig.~\ref{fig:structure} shows the organisation of the article, and Table~\ref{tab:acronyms} lists the acronyms used.
+
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}[
+  sec/.style={draw, rounded corners=2pt, align=left, font=\scriptsize, text width=33mm, minimum height=10mm, fill=#1, inner sep=3pt},
+  sec/.default={blue!5},
+  hdr/.style={font=\scriptsize\bfseries, align=center},
+  arr/.style={-{Latex[length=1.5mm]}, thick, gray!70}]
+\node[sec=gray!10] (s1) {\textbf{I Introduction}\\surveys compared, contributions};
+\node[sec=gray!10, below=2mm of s1] (s2) {\textbf{II Survey Methodology}\\RQs, search, PRISMA, coding};
+\node[sec=orange!8, right=6mm of s1] (s3) {\textbf{III Background}\\slices and SLAs, O-RAN loops, NDT standards, taxonomy};
+\node[sec=orange!8, below=2mm of s3] (s4) {\textbf{IV Tutorial}\\SSL, temporal GNNs, MARL};
+\node[sec, right=6mm of s3] (s5) {\textbf{V L1: SSL}\\traffic FMs, SSL for slicing};
+\node[sec, below=2mm of s5] (s6) {\textbf{VI L2: Temporal GNNs}\\forecasting, GNN twins};
+\node[sec, right=6mm of s5] (s7) {\textbf{VII L4: MARL}\\paradigms, safety, evidence};
+\node[sec, below=2mm of s7] (s8) {\textbf{VIII L3/L5: Twin and coupling}\\roles, fidelity, patterns};
+\node[sec=green!7, below=12mm of s2] (s9) {\textbf{IX Audit of primary studies}\\data, statistics, code, baselines};
+\node[sec=green!7, right=6mm of s9] (s10) {\textbf{X Datasets and evaluation}\\data map, benchmarks, checklist};
+\node[sec=green!7, right=6mm of s10] (s11) {\textbf{XI Security, trust, cost}};
+\node[sec=green!7, right=6mm of s11] (s12) {\textbf{XII Case study}\\Milan city-scale twin};
+\node[sec=red!6, below=2mm of s10, text width=48mm] (s13) {\textbf{XIII Challenges} (C1--C5) and \textbf{XIV Conclusion}};
+\node[hdr, above=1mm of s3] {Foundations};
+\node[hdr, above=1mm of s5, xshift=20mm] {Pillar reviews (taxonomy layers)};
+\node[hdr, above=1mm of s9, xshift=40mm] {Cross-cutting analysis and synthesis};
+\draw[arr] (s2.east) -- (s4.west);
+\draw[arr] (s4.east) -- (s6.west);
+\draw[arr] (s6.east) -- (s8.west);
+\draw[arr] (s8.south) -- ++(0,-3mm) -| (s12.north);
+\draw[arr] (s2.south) -- (s9.north);
+\draw[arr] (s10.south) -- (s13.north);
+\end{tikzpicture}
+\caption{Organisation of the survey. Foundations (Sections~II--IV) prepare the pillar reviews (V--VIII), which follow the layers of the taxonomy; the audit, data, trust and case-study sections (IX--XII) cut across the layers and feed the challenges (XIII).}
+\label{fig:structure}
+\end{figure*}
+
+\begin{table}[t]
+\caption{List of Acronyms}
+\label{tab:acronyms}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}L{1.25cm}L{2.75cm}L{1.15cm}L{2.75cm}@{}}
+\toprule
+\textbf{Acronym} & \textbf{Definition} & \textbf{Acronym} & \textbf{Definition} \\
+\midrule
+CI & Confidence interval & MPC & Model-predictive control \\
+CTDE & Centralised training, decentralised execution & MSE & Mean squared error \\
+DRL & Deep reinforcement learning & NDT & Network digital twin \\
+DT & Digital twin & NFM & Network foundation model \\
+eMBB & Enhanced mobile broadband & NG.116 & GSMA Generic Network Slice Template \\
+FM & Foundation model & Non-RT/near-RT RIC & Non-/near-real-time RAN intelligent controller \\
+GNN & Graph neural network & NWDAF & Network data analytics function \\
+GST & Generic network slice template & O-RAN & Open radio access network \\
+HRLLC & Hyper-reliable low-latency comm. & PDB & Packet delay budget \\
+IPPO & Independent PPO & PER & Packet error rate \\
+KPI & Key performance indicator & PPO & Proximal policy optimisation \\
+LLM & Large language model & PRB & Physical resource block \\
+MADDPG & Multi-agent deep deterministic policy gradient & QoS & Quality of service \\
+MAPPO & Multi-agent PPO & RL & Reinforcement learning \\
+MAE & Mean absolute error; masked autoencoder & SLA & Service-level agreement \\
+MARL & Multi-agent RL & SMO & Service management and orchestration \\
+MDA & Management data analytics & SSL & Self-supervised learning \\
+MDP & Markov decision process & STGNN & Spatio-temporal GNN \\
+mMTC & Massive machine-type comm. & TGNN & Temporal GNN \\
+5QI & 5G QoS identifier & URLLC & Ultra-reliable low-latency comm. \\
+\bottomrule
+\end{tabular}
+\end{table}

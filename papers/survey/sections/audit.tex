@@ -1,0 +1,52 @@
+\section{An Audit of the Primary Literature}
+\label{sec:audit}
+
+This section reports the coded audit of 91 primary studies described in Section~\ref{sec:method}. Fig.~\ref{fig:audit} shows the distributions for the 74 studies coded from full text; the 17 studies coded from abstracts are excluded from all percentages below. The per-study coding, with the evidence URL of each study, is released as supplementary material (\texttt{audit.csv}); studies discussed individually are cited in the text.
+
+
+\begin{figure}[t]
+\centering
+\resizebox{\columnwidth}{!}{%
+\begin{tikzpicture}[x=0.85mm, y=3.2mm, font=\scriptsize]
+\newcommand{\hb}[4]{\fill[#4] (0,-#1) rectangle (#2,-#1+0.75); \node[anchor=east, font=\scriptsize] at (-1,-#1+0.37) {#3}; \node[anchor=west, font=\scriptsize] at (#2+0.8,-#1+0.37) {#2\%};}
+\node[anchor=west, font=\scriptsize\bfseries] at (-38,0.9) {Data source};
+\hb{1}{68}{Own simulator}{blue!45}
+\hb{2}{20}{Testbed / emulator}{blue!45}
+\hb{3}{4}{Public cellular traffic}{blue!45}
+\hb{4}{3}{Operator data}{blue!45}
+\hb{5}{3}{Synthetic dataset}{blue!45}
+\hb{6}{3}{Packet-level sim.\ / other}{blue!45}
+\node[anchor=west, font=\scriptsize\bfseries] at (-38,-6.6) {Statistics over runs};
+\hb{8}{64}{None reported}{orange!60}
+\hb{9}{26}{Averaged over runs}{orange!60}
+\hb{10}{7}{Multiple training seeds}{orange!60}
+\hb{11}{3}{CIs or tests}{orange!60}
+\hb{12}{1}{Single run / fixed seed}{orange!60}
+\node[anchor=west, font=\scriptsize\bfseries] at (-38,-12.6) {Artefacts and comparators};
+\hb{14}{14}{Code released}{green!55!black!50}
+\hb{15}{4}{Code promised / partial}{green!55!black!50}
+\hb{16}{16}{Optimisation/oracle comp.}{green!55!black!50}
+\hb{17}{41}{Multi-agent}{gray!50}
+\hb{18}{30}{Prediction used}{gray!50}
+\hb{19}{18}{Twin has a role}{gray!50}
+\draw[gray!60] (0,0.5) -- (0,-19.2);
+\end{tikzpicture}}
+\caption{Distribution of the audit codes over the 74 studies coded from full text (percentages of 74; categories within a group sum to 100\% up to rounding, except the last group, whose rows are independent).}
+\label{fig:audit}
+\end{figure}
+
+\subsection{Data Provenance}
+
+Fifty of the 74 full-text studies (68\%) generate their own data with a custom simulator, typically with Poisson arrivals or a parametric traffic model; 15 (20\%) use a testbed or emulator (OpenAirInterface, srsRAN, Colosseum, POWDER or an edge cluster); and only 5 (7\%) use real cellular traffic, 3 from a public dataset and 2 from an operator. One study uses a packet-level simulator, two use synthetic datasets and one an unrelated public dataset. Among the 30 multi-agent studies, only one uses real cellular traffic \cite{eftekhari2026faros}, and six run on a testbed or emulator. The abstract-only landmarks shift the picture slightly towards operator data, because the capacity-forecasting line used operator measurements \cite{bega2020deepcog,bega2020aztec,chergui2020}. The pattern mirrors findings for KPI prediction, where studies bring their own datasets and seldom release them \cite{mehrnia2026kpi}, and for wireless foundation models, where data availability is named as a key challenge \cite{khan2026wfm}.
+
+\subsection{Statistics and Artefacts}
+
+Forty-seven studies (64\%) report no variability over independent runs. Nineteen (26\%) average results over runs, trials or episodes without reporting their spread, and in some of these the runs are evaluation episodes of one trained policy rather than independent training runs. Five (7\%) report multiple training seeds, and only two (3\%) report confidence intervals or statistical tests \cite{zhou2021ran,eftekhari2026faros}. One study reports the best 64 runs per approach, which selects on the outcome \cite{nagib2023hybrid}. Ten studies (14\%) release code, two promise to and one releases partial artefacts. Comparing studies first posted up to 2023 ($n=31$) with those from 2024 onwards ($n=43$), the share with seeds or intervals rose from 2 to 5 studies and the share releasing code from 3 to 7, while the share reporting no statistics stayed near two thirds (19 and 28 studies). Reproducibility is not improving at the rate at which the literature grows.
+
+\subsection{Baselines, Prediction and Twins}
+
+Twelve studies (16\%) include an optimisation, MPC-style or oracle comparator---an ILP optimum, exhaustive search, a genie-aided bound, an oracle reference or a perfect-information heuristic \cite{panitsas2025slicepilot,nouri2024generative,bellone2022deep,tarzjani2026evolving,hu2023network}---and only two compare against an MPC-style controller \cite{wang2026coslice,sulaiman2026}. The others compare against static splits, untuned heuristics or other learners. Twenty-two studies (30\%) use a forecast or a learned prediction in the decision, mostly as an input to the state (pattern P1) or to size resources (P2). Thirteen (18\%) give a twin a role, most often as a training sandbox or forecast generator. Across all 91 studies, 35 are multi-agent, 32 use a prediction and 19 a twin, but only four combine all three \cite{ayepah2024,chergui2025llm,chergui2026mitigating,eftekhari2026faros}, and none of these uses SSL.
+
+\subsection{What the Audit Implies}
+
+Three implications follow. First, results across the literature cannot be compared: each study evaluates in its own simulator with its own traffic model, so a reported gain over a baseline is relative to a world that no other study shares. Second, most reported gains have no uncertainty attached. With the dispersion typical of deep RL, a single training run can reverse a ranking \cite{henderson2018,agarwal2021}; the 64\% of studies without any statistics give no way of judging whether their margins exceed run-to-run variation. Third, the baseline class that would tell whether learning is needed---a tuned rule or an optimiser given the same forecast---is rarely present. These observations are not a criticism of individual studies, many of which are careful within their scope; they describe what the field as a whole can and cannot conclude, and they motivate the dataset, benchmark and checklist proposals of the next section.
