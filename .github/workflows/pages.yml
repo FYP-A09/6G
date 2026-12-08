@@ -3,7 +3,7 @@ name: Deploy site to GitHub Pages
 on:
   push:
     branches: [main]
-    paths: ["site/**", "app/slice_twin/**", ".github/workflows/pages.yml"]
+    paths: ["site/**", "app/slice_twin/**", "demo/**", ".github/workflows/pages.yml"]
   workflow_dispatch:
 
 permissions:
@@ -29,6 +29,8 @@ jobs:
           cp -r site/. _site/
           cp -r app/slice_twin _site/slice-twin
           rm -f _site/slice-twin/README.md
+          mkdir -p _site/twin-demo
+          cp demo/index.html demo/twin_data.js _site/twin-demo/
           touch _site/.nojekyll
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
