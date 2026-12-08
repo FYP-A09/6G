@@ -11,6 +11,34 @@ topology state) → MARL agents (allocate resources per slice against the
 predicted state) → Digital Twin (safe sandbox to test allocation policies
 before touching the physical network).
 
+## Interactive demo
+
+`demo/index.html` is an interactive digital twin of the project on real Milan traffic, built for the viva and the project expo:
+
+- **City view:** an hourly heatmap of all 10,000 cells for one slice. It switches between real demand, the TGNN's 10-minute forecast and the forecast error.
+- **Control view:** the 25-cell network replayed decision by decision (144 per day). The controllers are equal split, the expert rule with and without the forecast, the MPC, MAPPO, MAPPO behind the digital-twin gate, and perfect foresight. For any cell you can see the allocation bars, the SLA outcome per slice, the gate's fallbacks, and forecast, demand, allocation and p95 latency.
+- **Days:** a weekday (18 Dec 2013) and Christmas Day.
+- **Charts and tables:** hourly reward per controller, the day's SLA table, city-wide demand against the forecast, and the headline results.
+
+To open it:
+
+```
+python src/unified/demo_export.py                         # writes demo/twin_data.js from the twin and the trained models
+python -m http.server 8765 --directory demo               # or simply open demo/index.html in a browser
+```
+
+## Reproduce everything
+
+```
+pip install torch==2.8.0 --index-url https://download.pytorch.org/whl/cpu
+pip install -r requirements.txt
+python reproduce.py --list      # every stage, its cost, and whether its outputs exist
+python reproduce.py             # rebuild all results, tables, figures, the demo and both PDFs from the trained models
+python reproduce.py --train     # also retrain every model (several CPU-days)
+```
+
+GitHub Actions (`.github/workflows/tests.yml`) runs the unit tests and compiles both papers on every push.
+
 ## Repo layout
 
 ```

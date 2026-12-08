@@ -1,0 +1,144 @@
+"""Rebuild every result, table, figure and PDF of the papers with one command.
+
+    python reproduce.py --list              # the stages, what each writes, and whether it is up to date
+    python reproduce.py                     # analysis stages only (uses the trained checkpoints), then the papers
+    python reproduce.py --train             # also retrain every model (days of CPU time; see the estimates)
+    python reproduce.py --only mpc,numbers  # just these stages
+    python reproduce.py --from stats        # this stage and every later one
+    python reproduce.py --force             # rerun stages whose outputs already exist
+    python reproduce.py --dry-run           # print the commands without running them
+
+Stages run in order and stop at the first failure. A stage is skipped when all its outputs exist, unless --force.
+The Milan grid (data/processed/unified_twin_local, or FYP_TWIN_BASE) must be present for every stage except
+`papers` and `tests`; see data/raw/README.md for how to obtain it.
+"""
+from __future__ import annotations
+
+import argparse
+import os
+import shutil
+import subprocess
+import sys
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+U = "src/unified/"
+CK = "data/processed/unified/"
+REP = "reports/unified/"
+
+
+@dataclass
+class Stage:
+    name: str
+    what: str
+    cmds: list
+    outs: list = field(default_factory=list)
+    train: bool = False
+    hours: float = 0.0
+
+
+def py(script, *args):
+    return [sys.executable, "-u", U + script, *map(str, args)]
+
+
+SEEDS10 = range(10)
+STAGES = [
+    Stage("forecaster", "City TGNN forecaster on 39 training days", [py("forecast_city_v2.py")],
+          [CK + "tgnn_city_forecaster_v2.pt", REP + "forecast_city_v2.json"], train=True, hours=1.0),
+    Stage("ablation", "Forecaster ablation: no graph, global scale, core only",
+          [py("forecast_ablation.py", "train", v) for v in ("no_graph", "global_scale", "core_only")] + [py("forecast_ablation.py", "report")],
+          [REP + "forecast_ablation.json"], train=True, hours=2.0),
+    Stage("value", "Value of the forecast to the expert rule at 9, 25 and 100 cells", [py("forecast_value_v2.py")],
+          [REP + "forecast_value_v2.json"], hours=0.5),
+    Stage("rules", "Rule baselines tuned on the training days", [py("marl_v2_tuned_expert.py"), py("marl_v2_tuned_expert_rich.py")],
+          [REP + "marl_v2_tuned_expert.json", REP + "marl_v2_tuned_expert_rich.json"], hours=0.5),
+    Stage("maddpg", "Shared MADDPG, 10 seeds, 25 cells", [py("marl_v2_best.py", "train", s) for s in SEEDS10] + [py("marl_v2_best.py", "report")],
+          [CK + f"marl_v2_best_seed{s}.pt" for s in SEEDS10], train=True, hours=20.0),
+    Stage("ppo", "IPPO and MAPPO, 10 seeds each, 25 cells",
+          [py("marl_v2_ppo.py", "train", m, s) for m in ("ippo", "mappo") for s in SEEDS10] + [py("marl_v2_ppo.py", "report")],
+          [CK + f"marl_v2_ppo_{m}_{s}.pt" for m in ("ippo", "mappo") for s in SEEDS10], train=True, hours=30.0),
+    Stage("sizes", "Shared MADDPG at 9 cells (5 seeds) and 100 cells (3 seeds), with rule references",
+          [py("marl_v2_scaling_refs.py")] + [py("marl_v2_best_size.py", "train", 3, s) for s in range(5)]
+          + [py("marl_v2_best_size.py", "train", 10, s) for s in range(3)] + [py("marl_v2_best_size.py", "report", n) for n in (3, 10)],
+          [REP + "marl_v2_best_9.json", REP + "marl_v2_best_100.json"], train=True, hours=30.0),
+    Stage("gate", "Digital-twin gate (original evaluation)", [py("marl_v2_gate.py")], [REP + "marl_v2_gate.json"], hours=0.3),
+    Stage("simu5g", "Surrogate vs Simu5G latency sweep", [py("simu5g_sweep.py")], [REP + "simu5g_sweep.json"], hours=0.1),
+    Stage("stats", "Seed-level statistics of every controller and rule on both test windows", [py("paper_stats.py")],
+          [REP + "paper_stats.json"], hours=1.0),
+    Stage("mpc", "Model-predictive control baseline and optimisation bound", [py("mpc_baseline.py")], [REP + "mpc_baseline.json"], hours=1.0),
+    Stage("fquality", "Forecast-error sweep for rule, MPC, IPPO and MAPPO", [py("forecast_quality.py")], [REP + "forecast_quality.json"], hours=1.5),
+    Stage("gateeval", "Gate false-approval and false-rejection rates, conformal variant", [py("gate_eval.py")], [REP + "gate_eval.json"], hours=1.0),
+    Stage("fbase", "Forecasting baselines at 10, 30 and 60 minutes", [py("forecast_baselines.py")], [REP + "forecast_baselines.json"], hours=1.5),
+    Stage("fseeds", "Seeds 1-2 of every forecaster and Graph WaveNet (seeds 0-2)",
+          [py("forecast_seeds.py", "train", k, s) for k, s in (("tgnn", 1), ("tgnn", 2), ("gwn", 0), ("gwn", 1), ("gwn", 2), ("stid", 1), ("stid", 2))]
+          + [py("forecast_seeds.py", "eval", k, s) for k, s in (("tabular", 1), ("tabular", 2), ("stid", 1), ("stid", 2), ("gwn", 0), ("gwn", 1), ("gwn", 2), ("tgnn", 1), ("tgnn", 2))]
+          + [py("forecast_seeds.py", "summary")],
+          [REP + "forecast_seeds.json"], train=True, hours=8.0),
+    Stage("extra", "IQM, bootstrap intervals, effect sizes, Holm correction, inference time", [py("stats_extra.py")],
+          [REP + "stats_extra.json"], hours=0.2),
+    Stage("numbers", "Paper tables, macros and figures from the JSON reports", [py("paper_numbers.py")],
+          ["papers/technical/generated/numbers.tex"], hours=0.05),
+    Stage("demo", "Data for the interactive digital-twin demo", [py("demo_export.py")], ["demo/twin_data.js"], hours=0.05),
+    Stage("papers", "Compile both papers to PDF",
+          [["latexmk", "-pdf", "-interaction=nonstopmode", "-cd", f"papers/{p}/main.tex"] for p in ("technical", "survey")],
+          ["papers/technical/main.pdf", "papers/survey/main.pdf"], hours=0.05),
+    Stage("tests", "Unit tests", [[sys.executable, "-m", "pytest", "-q"]], [], hours=0.01),
+]
+
+
+def up_to_date(st):
+    return bool(st.outs) and all((ROOT / o).exists() for o in st.outs)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--list", action="store_true")
+    ap.add_argument("--train", action="store_true", help="include the model-training stages")
+    ap.add_argument("--only", help="comma-separated stage names")
+    ap.add_argument("--from", dest="start", help="start at this stage")
+    ap.add_argument("--force", action="store_true")
+    ap.add_argument("--dry-run", action="store_true")
+    a = ap.parse_args()
+    names = [s.name for s in STAGES]
+    if a.list:
+        for s in STAGES:
+            flag = "train" if s.train else "     "
+            print(f"{s.name:11s} {flag}  ~{s.hours:5.2f} h  {'done' if up_to_date(s) else 'todo'}  {s.what}")
+        return
+    sel = STAGES
+    if a.only:
+        want = a.only.split(",")
+        bad = [w for w in want if w not in names]
+        if bad:
+            sys.exit(f"unknown stage(s): {', '.join(bad)}; see --list")
+        sel = [s for s in STAGES if s.name in want]
+    elif a.start:
+        if a.start not in names:
+            sys.exit(f"unknown stage {a.start}; see --list")
+        sel = STAGES[names.index(a.start):]
+    if not a.only:
+        sel = [s for s in sel if a.train or not s.train]
+    env = dict(os.environ)
+    local = ROOT / "data" / "processed" / "unified_twin_local"
+    if "FYP_TWIN_BASE" not in env and local.exists():
+        env["FYP_TWIN_BASE"] = str(local)
+    for s in sel:
+        if up_to_date(s) and not a.force:
+            print(f"[skip] {s.name}: outputs exist")
+            continue
+        if s.name == "papers" and not shutil.which("latexmk"):
+            print("[skip] papers: latexmk not found (install TeX Live or MiKTeX)")
+            continue
+        print(f"[run ] {s.name}: {s.what} (~{s.hours} h)", flush=True)
+        t = time.time()
+        for c in s.cmds:
+            print("       $", " ".join(str(x) for x in c), flush=True)
+            if not a.dry_run and subprocess.run(c, cwd=ROOT, env=env).returncode != 0:
+                sys.exit(f"[fail] {s.name}: {' '.join(map(str, c))}")
+        print(f"[done] {s.name} in {time.time() - t:.0f} s", flush=True)
+
+
+if __name__ == "__main__":
+    main()

@@ -235,29 +235,57 @@ def main():
                 "lightgbm": "Lgbm", "stid": "Stid", "tgnn_v2": "Tgnn"}
         hkey = {"h1": "One", "h3": "Three", "h6": "Six"}
         avg = lambda v: 100 * float(np.mean(v))
+        # seeds 0-2 of every learned forecaster and Graph WaveNet (forecast_seeds.py), when available
+        fs = J("forecast_seeds.json") if (REP / "forecast_seeds.json").exists() else None
+        seedkey = {"linear": "linear", "lightgbm": "lightgbm", "stid": "stid", "gwn": "gwn", "tgnn_v2": "tgnn"}
+        if fs and "gwn" in fs["seeds"]:
+            flabel = {k: v for k, v in flabel.items() if k != "tgnn_v2"} | {"gwn": "Graph WaveNet \\cite{wu2019gwnet}", "tgnn_v2": flabel["tgnn_v2"]}
+            fkey["gwn"] = "Gwn"
+
+        def fval(k, wn, h, reg):
+            """(mean reduction %, sd over seeds % or None) averaged over the three slices."""
+            if fs and k in seedkey and fs["seeds"].get(seedkey[k], 0) > 1:
+                r = fs["results"][wn][h][seedkey[k]][reg]
+                return 100 * r["slice_mean"], 100 * r["slice_mean_sd"]
+            return avg(fb[wn][h][k][reg]["better_than_persistence"]), None
+
         cols = [(wn, reg) for wn in ("week", "holiday") for reg in ("city_10000", "center_900")]
         frows = []
         for k, lab in flabel.items():
             cells = []
             for wn, reg in cols:
                 for h in ("h1", "h3", "h6"):
-                    v = avg(fb[wn][h][k][reg]["better_than_persistence"])
-                    others = [avg(fb[wn][h][o][reg]["better_than_persistence"]) for o in flabel]
+                    v, sd = fval(k, wn, h, reg)
+                    best = max(fval(o, wn, h, reg)[0] for o in flabel)
                     txt = "$<{-}100$" if v < -100 else f"{v:.1f}"
-                    cells.append(f"\\textbf{{{txt}}}" if v == max(others) else txt)
+                    txt = f"\\textbf{{{txt}}}" if v == best else txt
+                    cells.append(txt + (f"{{\\tiny$\\pm${sd:.1f}}}" if sd is not None else ""))
             frows.append(f"{lab} & " + " & ".join(cells) + " \\\\")
         (OUT / "tab_fcbase.tex").write_text("\n".join(frows) + "\n", encoding="utf-8")
+        if fs:
+            mac += macro("fbSeeds", str(min(v for k, v in fs["seeds"].items())))
+            for wn in ("week", "holiday"):
+                W = wkey[wn]
+                for h, H_ in hkey.items():
+                    for k in seedkey:
+                        if k in fkey and fs["seeds"].get(seedkey[k], 0) > 1:
+                            r = fs["results"][wn][h][seedkey[k]]["city_10000"]
+                            mac += macro(f"fbs{fkey[k]}{H_}{W}", "/".join(f"{100 * v:.0f}" for v in r["per_slice_mean"]))
+                            mac += macro(f"fbsAvg{fkey[k]}{H_}{W}", f"{100 * r['slice_mean']:.1f}")
+                            mac += macro(f"fbsSd{fkey[k]}{H_}{W}", f"{100 * r['slice_mean_sd']:.1f}")
         for wn in ("week", "holiday"):
             W = wkey[wn]
             for h, H_ in hkey.items():
                 for k, K in fkey.items():
+                    if k not in fb[wn][h]:
+                        continue
                     r = fb[wn][h][k]["city_10000"]
                     mac += macro(f"fb{K}{H_}{W}", "/".join(f"{100 * v:.0f}" for v in r["better_than_persistence"]))
                     mac += macro(f"fbAvg{K}{H_}{W}", f"{avg(r['better_than_persistence']):.1f}")
                     mac += macro(f"fbCells{K}{H_}{W}", f"{100 * fb[wn][h]['cells_beating_persistence'][k]:.0f}")
                 mac += macro(f"fbNrmsePers{H_}{W}", "/".join(f"{v:.2f}" for v in fb[wn][h]["persistence"]["city_10000"]["nrmse"]))
                 mac += macro(f"fbNrmseTgnn{H_}{W}", "/".join(f"{v:.2f}" for v in fb[wn][h]["tgnn_v2"]["city_10000"]["nrmse"]))
-                bk = max(fkey, key=lambda k: avg(fb[wn][h][k]["city_10000"]["better_than_persistence"]))
+                bk = max((k for k in fkey if k in fb[wn][h]), key=lambda k: avg(fb[wn][h][k]["city_10000"]["better_than_persistence"]))
                 mac += macro(f"fbBest{H_}{W}", flabel[bk].split(" \\cite")[0])
 
     # ---------------- fixed results quoted in the text ----------------

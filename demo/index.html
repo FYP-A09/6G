@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Milan Slicing Twin</title>
+<meta name="claude:search" content="An interactive digital twin of 6G network slicing on real Milan mobile traffic. Scrub or play through a day to see a 100 by 100 city heatmap of eMBB, URLLC and mMTC demand against a graph neural network forecast, and a 25-cell network sliced by rules, model-predictive control and multi-agent reinforcement learning. Dark operations-console look with per-cell allocation bars, SLA markers and reward charts.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a network operations console, dense and exact
+   IDEA the NOC wall: a live city map beside the cells under control, one clock driving both
+   PICTURE the 100x100 Milan grid heatmap, with the controlled 5x5 block outlined and replayed beside it
+   COLOUR plum-black ground, white ink, rose for URLLC and the accent, dusk lilac for eMBB, sea green for mMTC
+   TYPE Inter Tight 300/700 for titles and big figures, Inter for text
+   LAYOUT laptop: title and clock across the top, map left 55%, cell grid right; phone: title, map, clock, cells */
+:root{color-scheme:dark;--bg:#1a0f1f;--panel:#24162b;--line:#3b2a45;--ink:#fbf7fc;--mute:#b7a9c2;--rose:#ff8fa3;--dusk:#8f7aa8;--embb:#a99be0;--urllc:#ff8fa3;--mmtc:#7fd6bf;--idle:#4a3a55}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,44px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font:300 clamp(30px,4.4vw,50px)/1.05 "Inter Tight",Inter,sans-serif;letter-spacing:-.02em;margin:0 0 10px;text-wrap:balance}
+h1 b{font-weight:700}
+h2{font:500 26px/1.15 "Inter Tight",Inter,sans-serif;letter-spacing:-.01em;margin:0 0 6px}
+p{margin:0 0 10px;max-width:70ch}
+.lede{color:var(--mute);font-size:17px}
+.mute{color:var(--mute)}
+.small{font-size:13px;color:var(--mute)}
+.bar{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin:18px 0 0}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+button{font:500 14px Inter,sans-serif;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;min-height:40px;padding:8px 12px;cursor:pointer}
+button:hover{border-color:var(--dusk)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--rose);outline-offset:2px}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#play{min-width:92px;background:var(--rose);color:#2a0d16;border-color:var(--rose);font-weight:600}
+.clock{font:300 clamp(34px,4vw,48px)/1 "Inter Tight",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+input[type=range]{flex:1 1 260px;accent-color:var(--rose);height:40px}
+.main{display:grid;grid-template-columns:minmax(0,11fr) minmax(0,9fr);gap:24px;margin-top:18px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+.mapbox{position:relative;aspect-ratio:1;width:100%;border-radius:8px;overflow:hidden;background:#120a16}
+.mapbox canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated}
+.legend{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mute);margin-top:10px;flex-wrap:wrap}
+.ramp{height:10px;flex:1 1 140px;border-radius:5px}
+.cells{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:12px}
+.cell{background:#1d1224;border:1px solid var(--line);border-radius:8px;padding:6px;cursor:pointer;text-align:left;min-height:0;font:inherit}
+.cell[aria-pressed=true]{background:#2f1d38;border-color:var(--rose);color:var(--ink)}
+.stackbar{display:flex;height:34px;border-radius:4px;overflow:hidden;flex-direction:column-reverse}
+.stackbar i{display:block;width:100%}
+.pips{display:flex;gap:3px;margin-top:5px}
+.pips span{flex:1;height:6px;border-radius:3px}
+.cell .rw{font:500 12px Inter;color:var(--mute);margin-top:3px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.cell .fb{color:var(--rose)}
+.detail{margin-top:12px;font-size:14px}
+.detail table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.detail th,.detail td{padding:4px 6px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+.detail th:first-child,.detail td:first-child{text-align:left}
+.keys{display:flex;flex-wrap:wrap;gap:12px;font-size:13px;color:var(--mute);margin-top:10px}
+.keys i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px}
+.fig{position:relative;min-height:300px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font:13px Inter,sans-serif;fill:var(--mute);paint-order:stroke;stroke:var(--panel);stroke-width:4px}
+.scroll{overflow-x:auto}
+table.res{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+table.res th,table.res td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+table.res th:first-child,table.res td:first-child{text-align:left;white-space:normal}
+table.res tr.sel td{color:var(--rose)}
+.hrow{display:grid;grid-template-columns:minmax(9em,15em) minmax(0,1fr) 4.2em;gap:10px;align-items:center;font-size:14px;margin:5px 0}
+.hrow .track{height:14px;background:#1d1224;border-radius:7px;overflow:hidden}
+.hrow .track i{display:block;height:100%;background:var(--dusk);border-radius:7px}
+.hrow.hi .track i{background:var(--rose)}
+.hrow b{font-weight:500;text-align:right;font-variant-numeric:tabular-nums}
+code{font-size:14px;overflow-wrap:anywhere;color:var(--mute)}
+#loading{color:var(--mute)}
+@media(max-width:900px){.main,.grid2{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.cells{gap:4px}.stackbar{height:26px}.cell{padding:4px}.hrow{grid-template-columns:minmax(7em,10em) minmax(0,1fr) 3.6em;font-size:13px}table.res{font-size:13px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+  <h1 id="title">A digital twin of Milan, sliced for <b>6G</b></h1>
+  <p class="lede" id="lede">Real traffic from 10,000 cells of the Telecom Italia Milan grid, a graph neural network forecasting the next 10 minutes, and seven controllers dividing each cell's capacity between eMBB, URLLC and mMTC. <span id="loading">Loading the twin…</span></p>
+  <div class="bar">
+    <div class="seg" id="days"></div>
+    <button id="play" type="button">Play</button>
+    <span class="clock" id="clock">00:10</span>
+    <input type="range" id="t" min="0" max="143" value="54" aria-label="Time of day">
+  </div>
+</div></header>
+
+<main class="band" style="padding-top:0"><div class="wrap">
+  <div class="main">
+    <section class="card" aria-label="City map">
+      <h2>All 10,000 cells</h2>
+      <div class="bar" style="margin-top:6px">
+        <div class="seg" id="slices"></div>
+        <div class="seg" id="modes"></div>
+      </div>
+      <div class="mapbox" style="margin-top:12px"><canvas id="map" width="100" height="100"></canvas><canvas id="overlay"></canvas></div>
+      <div class="legend"><span id="lo">low</span><span class="ramp" id="ramp"></span><span id="hi">high</span></div>
+      <p class="small" style="margin-top:8px" id="mapnote">Hourly frames. The outlined 5×5 block in central Milan is the network the controllers on the right are slicing.</p>
+    </section>
+    <section class="card" aria-label="Controlled cells">
+      <h2>The 25 cells under control</h2>
+      <div class="seg" id="ctrls" style="margin-top:8px"></div>
+      <div class="cells" id="cells"></div>
+      <div class="keys"><span><i style="background:var(--embb)"></i>eMBB</span><span><i style="background:var(--urllc)"></i>URLLC</span><span><i style="background:var(--mmtc)"></i>mMTC</span><span><i style="background:var(--idle)"></i>idle</span><span>Pips: SLA met (filled) or missed (outline)</span></div>
+      <div class="detail" id="detail"></div>
+    </section>
+  </div>
+</div></main>
+
+<section class="band" style="padding-top:0"><div class="wrap grid2">
+  <div class="card">
+    <h2 id="racetitle">Reward through the day</h2>
+    <p class="small">Mean reward of the 25 cells per hour (1 = every SLA met, all demand served, no churn). The selected controller is in rose.</p>
+    <div class="fig" id="race"><svg></svg></div>
+  </div>
+  <div class="card">
+    <h2>The day in numbers</h2>
+    <div class="scroll"><table class="res" id="daytable"></table></div>
+    <p class="small" style="margin-top:8px">SLA columns: share of cell-decisions that met the slice's latency, jitter and loss targets. Gate: share of MAPPO proposals the twin approved.</p>
+  </div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap grid2">
+  <div class="card">
+    <h2 id="sertitle">City-wide demand against the forecast</h2>
+    <div class="seg" id="wins" style="margin:8px 0"></div>
+    <div class="fig" id="series"><svg></svg></div>
+    <div class="keys"><span><i style="background:var(--ink)"></i>real</span><span><i style="background:var(--rose)"></i>TGNN forecast, 10 min ahead</span></div>
+  </div>
+  <div class="card">
+    <h2>Results across the test windows</h2>
+    <div class="seg" id="rwins" style="margin:8px 0"></div>
+    <div id="bars"></div>
+    <p class="small" style="margin-top:10px" id="fctext"></p>
+  </div>
+</div></section>
+
+<footer class="band" style="padding-top:0"><div class="wrap">
+  <p class="small">Data: Telecom Italia Big Data Challenge, Milan grid, Nov–Dec 2013 (Open Database License). Rewards and SLA outcomes come from the project's calibrated QoS model; the learned controllers were trained on days 1–40 and are tested here on days they never saw. Rebuild with <code>python src/unified/demo_export.py</code>.</p>
+</div></footer>
+
+<script src="twin_data.js"></script>
+<script>
+{
+const T = window.TWIN;
+const SL = ["eMBB", "URLLC", "mMTC"], SC = ["--embb", "--urllc", "--mmtc"];
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+const st = {day: "weekday", k: 54, slice: 1, mode: "real", ctrl: "mappo", cell: 12, win: "week", rwin: "week", playing: false};
+const D = {};
+
+async function unpack(b) {
+  const bin = atob(b.b64), u = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+  const buf = await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
+  return b.dtype === "uint16" ? new Uint16Array(buf) : new Uint8Array(buf);
+}
+
+async function load() {
+  if (!T) { $("loading").textContent = "twin_data.js is missing: run python src/unified/demo_export.py."; return; }
+  for (const [key, d] of Object.entries(T.control.days)) {
+    const c = T.city.days[key], o = {date: d.date, demand: await unpack(d.demand), forecast: await unpack(d.forecast),
+      real: await unpack(c.real), fc: await unpack(c.forecast), hours: c.hours, runs: {}};
+    for (const [id, r] of Object.entries(d.runs)) {
+      o.runs[id] = {mean: r.mean_reward, sla: r.sla_ok, approval: r.approval};
+      for (const f of ["action", "flags", "reward", "lat", "cap", "util"]) o.runs[id][f] = await unpack(r[f]);
+    }
+    D[key] = o;
+  }
+  $("loading").textContent = "";
+  start();
+}
+
+const hhmm = k => { const m = (k + 1) * 10; return String(Math.floor(m / 60) % 24).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0"); };
+const dayLabel = key => key === "weekday" ? "Wed 18 Dec 2013" : "Christmas Day 2013";
+const ctrlName = id => T.control.controllers.find(c => c.id === id).name;
+
+function seg(el, items, cur, on) {
+  $(el).innerHTML = items.map(([v, l]) => `<button type="button" data-v="${esc(v)}" aria-pressed="${v === cur}">${esc(l)}</button>`).join("");
+  $(el).onclick = e => { const b = e.target.closest("button"); if (b) on(b.dataset.v); };
+}
+
+/* ---------- colour ramps ---------- */
+const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+function ramp(stops) {
+  const lut = new Uint8ClampedArray(256 * 3);
+  for (let i = 0; i < 256; i++) {
+    const x = i / 255 * (stops.length - 1), j = Math.min(Math.floor(x), stops.length - 2), f = x - j;
+    const a = hex(stops[j]), b = hex(stops[j + 1]);
+    for (let c = 0; c < 3; c++) lut[i * 3 + c] = a[c] + (b[c] - a[c]) * f;
+  }
+  return lut;
+}
+const SEQ = ramp(["#140b18", "#3d2450", "#8f7aa8", "#ff8fa3", "#fff4f6"]);
+const DIV = ramp(["#7fb0ff", "#2b3d66", "#140b18", "#6a2a3c", "#ff8fa3"]);
+const L50 = Math.log1p(50);
+const dec = (v, s) => (Math.exp(v / 255 * L50) - 1) * T.city.p99[s] / 50;
+
+function drawMap() {
+  const d = D[st.day], f = Math.max(0, Math.min(23, Math.round((st.k + 1 - 3) / 6)));
+  const img = new ImageData(100, 100), s = st.slice, off = f * 30000;
+  for (let i = 0; i < 10000; i++) {
+    const r = d.real[off + i * 3 + s], p = d.fc[off + i * 3 + s];
+    let lut = SEQ, v = st.mode === "forecast" ? p : r;
+    if (st.mode === "error") {
+      const e = dec(p, s) - dec(r, s), sc = T.city.p99[s] * 0.08;
+      v = Math.max(0, Math.min(255, Math.round(127.5 + 127.5 * Math.tanh(e / sc)))); lut = DIV;
+    }
+    img.data.set([lut[v * 3], lut[v * 3 + 1], lut[v * 3 + 2], 255], i * 4);
+  }
+  $("map").getContext("2d").putImageData(img, 0, 0);
+  const ov = $("overlay"), W = ov.clientWidth, px = W / 100, g = ov.getContext("2d");
+  ov.width = W * devicePixelRatio; ov.height = W * devicePixelRatio; g.scale(devicePixelRatio, devicePixelRatio);
+  const rc = T.control.cells, r0 = Math.min(...rc.map(c => c[0])), c0 = Math.min(...rc.map(c => c[1]));
+  g.strokeStyle = "#ffffff"; g.lineWidth = 2; g.strokeRect(c0 * px - 1, r0 * px - 1, 5 * px + 2, 5 * px + 2);
+  const sel = rc[st.cell]; g.strokeStyle = css("--rose"); g.strokeRect(sel[1] * px, sel[0] * px, px, px);
+  const lut = st.mode === "error" ? DIV : SEQ;
+  $("ramp").style.background = `linear-gradient(90deg,${[0, 64, 128, 192, 255].map(i => `rgb(${lut[i * 3]},${lut[i * 3 + 1]},${lut[i * 3 + 2]})`).join(",")})`;
+  $("lo").textContent = st.mode === "error" ? "forecast too low" : "quiet";
+  $("hi").textContent = st.mode === "error" ? "forecast too high" : "busy (log scale)";
+  $("mapnote").textContent = `${SL[s]} at ${d.hours[f]}, ${st.mode === "real" ? "real demand" : st.mode === "forecast" ? "TGNN forecast made 10 minutes earlier" : "forecast minus real demand"}. The outlined 5×5 block in central Milan is the network sliced on the right.`;
+}
+
+function drawCells() {
+  const d = D[st.day], r = d.runs[st.ctrl], k = st.k, N = 25;
+  $("cells").innerHTML = Array.from({length: N}, (_, c) => {
+    const a = [0, 1, 2, 3].map(j => r.action[(k * N + c) * 4 + j] / 250), fl = r.flags[k * N + c];
+    const segs = [["--embb", a[0]], ["--urllc", a[1]], ["--mmtc", a[2]], ["--idle", a[3]]].map(([v, w]) => `<i style="height:${(w * 100).toFixed(1)}%;background:var(${v})"></i>`).join("");
+    const pips = [0, 1, 2].map(s => (fl >> s) & 1 ? `<span style="background:var(${SC[s]})"></span>` : `<span style="border:1.5px solid var(${SC[s]})"></span>`).join("");
+    const rw = (r.reward[k * N + c] / 250).toFixed(2), fb = fl & 8 ? ` <span class="fb">fallback</span>` : "";
+    return `<button type="button" class="cell" data-c="${c}" aria-pressed="${c === st.cell}" aria-label="Cell ${c + 1}"><div class="stackbar">${segs}</div><div class="pips">${pips}</div><div class="rw">${rw}${fb}</div></button>`;
+  }).join("");
+  const c = st.cell, rows = [0, 1, 2].map(s => {
+    const dem = d.demand[(k * N + c) * 3 + s] / 100, fc = d.forecast[(k * N + c) * 3 + s] / 100;
+    const cap = r.cap[k * N + c] / 100, alloc = r.action[(k * N + c) * 4 + s] / 250 * cap, lat = r.lat[(k * N + c) * 3 + s] / 100;
+    const ok = (r.flags[k * N + c] >> s) & 1;
+    return `<tr><td>${SL[s]}</td><td>${fc.toFixed(1)}</td><td>${dem.toFixed(1)}</td><td>${alloc.toFixed(1)}</td><td>${lat >= 650 ? "&gt;650" : lat.toFixed(1)}</td><td>${ok ? "met" : "missed"}</td></tr>`;
+  }).join("");
+  const rc = T.control.cells[c];
+  $("detail").innerHTML = `<p class="small" style="margin:0 0 6px">Cell ${c + 1} (grid row ${rc[0]}, column ${rc[1]}) at ${hhmm(k)}, ${esc(ctrlName(st.ctrl))}. Capacity this interval ${(r.cap[k * N + c] / 100).toFixed(1)} Mbps after interference from its neighbours.</p>
+  <div class="scroll"><table><thead><tr><th>Slice</th><th>Forecast</th><th>Demand</th><th>Allocated</th><th>p95 ms</th><th>SLA</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+
+function drawRace() {
+  const s = $("race").firstElementChild, W = s.clientWidth, H = s.clientHeight, d = D[st.day];
+  const m = {l: 44, r: W < 520 ? 12 : 150, t: 12, b: 28}, ids = T.control.controllers.map(c => c.id);
+  const hourly = id => Array.from({length: 24}, (_, h) => { let a = 0; for (let k = h * 6; k < h * 6 + 6; k++) for (let c = 0; c < 25; c++) a += d.runs[id].reward[k * 25 + c]; return a / 150 / 250; });
+  const ser = Object.fromEntries(ids.map(id => [id, hourly(id)]));
+  const lo = Math.max(0, Math.floor(Math.min(...Object.values(ser).flat()) * 10) / 10), hi = 1;
+  const x = h => m.l + (W - m.l - m.r) * (h + 0.5) / 24, y = v => m.t + (H - m.t - m.b) * (hi - v) / (hi - lo);
+  let g = "";
+  for (let v = lo; v <= hi + 1e-9; v += 0.1) g += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${m.l - 8}" y="${y(v) + 4}" text-anchor="end">${v.toFixed(1)}</text>`;
+  for (let h = 0; h <= 24; h += W < 520 ? 12 : 6) g += `<text x="${x(h) - (W - m.l - m.r) / 48}" y="${H - 6}" text-anchor="${h === 0 ? "start" : h === 24 ? "end" : "middle"}">${String(h).padStart(2, "0")}:00</text>`;
+  const cx = m.l + (W - m.l - m.r) * (st.k + 1) / 144;
+  g += `<line x1="${cx}" x2="${cx}" y1="${m.t}" y2="${H - m.b}" stroke="var(--mute)" stroke-dasharray="3 4"/>`;
+  const order = ids.filter(i => i !== st.ctrl).concat([st.ctrl]);
+  for (const id of order) {
+    const v = ser[id], sel = id === st.ctrl, p = v.map((u, h) => `${h ? "L" : "M"}${x(h).toFixed(1)},${y(u).toFixed(1)}`).join("");
+    g += `<path d="${p}" fill="none" stroke="${sel ? "var(--rose)" : "var(--dusk)"}" stroke-width="${sel ? 3 : 1.2}" opacity="${sel ? 1 : 0.7}"/>`;
+  }
+  if (W >= 520) {
+    const ends = ids.map(id => ({id, v: ser[id][23]})).sort((a, b) => b.v - a.v);
+    let last = -1e9;
+    for (const e of ends) { let yy = Math.max(y(e.v) + 4, last + 15); last = yy; g += `<text x="${W - m.r + 6}" y="${yy}" style="fill:${e.id === st.ctrl ? "var(--rose)" : "var(--mute)"}">${esc(ctrlName(e.id).replace(/ \(.*\)/, ""))}</text>`; }
+  }
+  s.innerHTML = g;
+  $("racetitle").textContent = `Reward through ${dayLabel(st.day)}`;
+}
+
+function drawTable() {
+  const d = D[st.day], pc = v => (100 * v).toFixed(0) + "%";
+  $("daytable").innerHTML = `<thead><tr><th>Controller</th><th>Reward</th><th>eMBB</th><th>URLLC</th><th>mMTC</th><th>Gate</th></tr></thead><tbody>` +
+    T.control.controllers.map(c => { const r = d.runs[c.id]; return `<tr class="${c.id === st.ctrl ? "sel" : ""}"><td>${esc(c.name)}</td><td>${r.mean.toFixed(3)}</td><td>${pc(r.sla[0])}</td><td>${pc(r.sla[1])}</td><td>${pc(r.sla[2])}</td><td>${c.id === "mappo_gate" ? pc(r.approval) : ""}</td></tr>`; }).join("") + "</tbody>";
+}
+
+function drawSeries() {
+  const s = $("series").firstElementChild, W = s.clientWidth, H = s.clientHeight, w = T.city.series[st.win], sl = st.slice;
+  const real = w.real.map(r => r[sl]), fc = w.forecast.map(r => r[sl]), n = real.length;
+  const top = Math.max(...real, ...fc), step = [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100].find(u => top / u <= 5), hi = Math.ceil(top * 1.02 / step) * step;
+  const m = {l: 48, r: 12, t: 10, b: 28};
+  const x = i => m.l + (W - m.l - m.r) * i / (n - 1), y = v => m.t + (H - m.t - m.b) * (1 - v / hi);
+  let g = "";
+  for (let v = 0; v <= hi + 1e-9; v += step) g += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${m.l - 6}" y="${y(v) + 4}" text-anchor="end">${+v.toFixed(1)}</text>`;
+  const days = Math.round(n / 48), d0 = new Date(w.start + "T00:00:00");
+  for (let dd = 0; dd < days; dd += W < 520 ? 2 : 1) { const dt = new Date(d0); dt.setDate(d0.getDate() + dd); g += `<text x="${x(dd * 48 + 24)}" y="${H - 6}" text-anchor="middle">${dt.getDate()} Dec</text>`; }
+  const path = a => a.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join("");
+  g += `<path d="${path(real)}" fill="none" stroke="var(--ink)" stroke-width="1.6"/><path d="${path(fc)}" fill="none" stroke="var(--rose)" stroke-width="1.3" opacity=".9"/>`;
+  g += `<text x="${m.l + 4}" y="${m.t + 14}" text-anchor="start">${SL[sl]}, Gbps over all cells</text>`;
+  s.innerHTML = g;
+  const err = (a, b) => Math.sqrt(a.reduce((t, v, i) => t + (v - b[i]) ** 2, 0) / a.length);
+  const pe = w.persistence.map(r => r[sl]);
+  $("sertitle").textContent = `City-wide ${SL[sl]}: forecast error ${(100 * (1 - err(real, fc) / err(real, pe))).toFixed(0)}% below persistence`;
+}
+
+function drawResults() {
+  const R = T.results.controllers[st.rwin], ent = Object.entries(R), lo = 0.7;
+  $("bars").innerHTML = ent.map(([k, v]) => `<div class="hrow ${/MAPPO/.test(k) ? "hi" : ""}"><span>${esc(k)}</span><span class="track"><i style="width:${Math.max(2, (v - lo) / (1 - lo) * 100).toFixed(1)}%"></i></span><b>${v.toFixed(3)}</b></div>`).join("");
+  const F = T.results.forecasting[st.rwin].h1;
+  $("fctext").textContent = `Mean daily reward on the ${st.rwin === "week" ? "held-out week (16–22 Dec)" : "holiday window (23–31 Dec)"}, axis from 0.7. Forecasting at 10 minutes, city-wide MSE reduction against persistence: TGNN ${F.tgnn_v2}%, LightGBM ${F.lightgbm}%, STID ${F.stid}%, ridge ${F.linear}%.`;
+}
+
+function headline() {
+  const d = D[st.day], u = id => Math.round(100 * d.runs[id].sla[1]);
+  $("title").innerHTML = `On ${dayLabel(st.day)}, MAPPO meets the URLLC SLA in <b>${u("mappo")}%</b> of decisions; the default rule, ${u("rule_now")}%`;
+}
+
+function render() {
+  $("clock").textContent = hhmm(st.k); $("t").value = st.k;
+  drawMap(); drawCells(); drawRace();
+}
+
+function start() {
+  const daysOn = v => { st.day = v; setDays(); full(); };
+  const setDays = () => seg("days", [["weekday", "18 Dec, weekday"], ["christmas", "25 Dec, Christmas"]], st.day, daysOn);
+  const setSl = () => seg("slices", SL.map((l, i) => [String(i), l]), String(st.slice), v => { st.slice = +v; setSl(); drawMap(); drawSeries(); });
+  const setMd = () => seg("modes", [["real", "Real"], ["forecast", "Forecast"], ["error", "Error"]], st.mode, v => { st.mode = v; setMd(); drawMap(); });
+  const setCt = () => seg("ctrls", T.control.controllers.map(c => [c.id, c.name.replace(/ \(.*\)/, "")]), st.ctrl, v => { st.ctrl = v; setCt(); drawCells(); drawRace(); drawTable(); });
+  const setWn = () => seg("wins", [["week", "Held-out week"], ["holiday", "Holiday window"]], st.win, v => { st.win = v; setWn(); drawSeries(); });
+  const setRw = () => seg("rwins", [["week", "Held-out week"], ["holiday", "Holiday window"]], st.rwin, v => { st.rwin = v; setRw(); drawResults(); });
+  setDays(); setSl(); setMd(); setCt(); setWn(); setRw();
+  $("cells").onclick = e => { const b = e.target.closest(".cell"); if (b) { st.cell = +b.dataset.c; drawCells(); drawMap(); } };
+  $("t").oninput = e => { st.k = +e.target.value; render(); };
+  let timer = null;
+  $("play").onclick = () => {
+    if (timer) { clearInterval(timer); timer = null; $("play").textContent = "Play"; return; }
+    $("play").textContent = "Pause";
+    timer = setInterval(() => { st.k = (st.k + 1) % 144; render(); }, 220);
+  };
+  const full = () => { headline(); render(); drawTable(); };
+  full(); drawSeries(); drawResults();
+  const ro = new ResizeObserver(() => { drawMap(); drawRace(); drawSeries(); });
+  ro.observe($("race")); ro.observe($("series")); ro.observe($("overlay"));
+}
+
+load().catch(e => { $("loading").textContent = "Could not load the twin data: " + e.message; });
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,210 @@
+"""Export the data behind the interactive digital-twin demo (demo/index.html).
+
+Two views, both on real Milan traffic:
+
+  city     all 10,000 cells, hourly frames of two test days: real per-slice demand and the city TGNN's
+           10-minute-ahead forecast; plus the city-wide totals (real vs forecast) every 30 minutes over
+           the held-out week and the holiday window
+  control  the 25-cell slicing network replayed step by step (144 decisions per day) under seven
+           controllers: equal split, the expert headroom rule on current demand and on the TGNN forecast,
+           the forecast-driven MPC, MAPPO (best validation seed), MAPPO behind the digital-twin gate,
+           and the MPC with the true next demand (perfect foresight)
+
+Everything is quantised and gzip-compressed into demo/twin_data.js (window.TWIN), which index.html
+loads with a plain <script> tag, so the demo opens from the file system without a server.
+
+Run: python src/unified/demo_export.py
+"""
+from __future__ import annotations
+
+import base64
+import datetime as dt
+import gzip
+import json
+import sys
+import time
+from pathlib import Path
+
+import numpy as np
+import torch
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from unified import env as envmod  # noqa: E402
+from unified import forecast_ablation as fa  # noqa: E402
+from unified import forecast_city_v2 as v2  # noqa: E402
+from unified import marl_v2 as m  # noqa: E402
+from unified.data import GRID, block_cells  # noqa: E402
+from unified.env import equal_split, headroom  # noqa: E402
+from unified.marl_v2_gate import TUNED, predicted_reward  # noqa: E402
+from unified.marl_v2_ppo import PPO  # noqa: E402
+from unified.mpc_baseline import mpc_policy  # noqa: E402
+from unified.paper_stats import CACHE62, WINDOWS, window_env  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[2]
+CK = ROOT / "data" / "processed" / "unified"
+REP = ROOT / "reports" / "unified"
+OUT = ROOT / "demo"
+DAY = m.DAY
+START = dt.date(2013, 11, 1)
+DEMO_DAYS = {"weekday": ("week", 47), "christmas": ("holiday", 54)}   # Wed 18 Dec and Wed 25 Dec 2013
+DEFAULT_UTIL = (0.65, 0.5, 0.65)
+
+
+def blob(a: np.ndarray) -> dict:
+    return {"dtype": str(a.dtype), "shape": list(a.shape), "b64": base64.b64encode(gzip.compress(a.tobytes(), 9)).decode()}
+
+
+def q8(x, scale):
+    return np.clip(np.rint(np.asarray(x) * scale), 0, 255).astype(np.uint8)
+
+
+def q16(x, scale):
+    return np.clip(np.rint(np.asarray(x) * scale), 0, 65535).astype(np.uint16)
+
+
+def best_mappo(env):
+    best = None
+    for f in CK.glob("marl_v2_ppo_mappo_*.pt"):
+        if "simu5g" in f.stem:
+            continue
+        ck = torch.load(f, weights_only=False)
+        if best is None or ck["val"] > best[0]:
+            best = (ck["val"], f, ck)
+    val, f, ck = best
+    a = PPO(ck["n"], ck["f"], env.nbr_matrix, "mappo", int(f.stem.split("_")[-1]))
+    a.actor.load_state_dict(ck["actor"])
+    return a.policy, f.stem, round(float(val), 4)
+
+
+def rollout(env, policy, start, gated=False):
+    """One day; returns per-step arrays for the 25 cells."""
+    obs = env.reset(start=start)
+    env.t_end = min(start + DAY, env.T - 1)
+    rec = {k: [] for k in ("action", "sla", "reward", "lat", "cap", "approved", "util")}
+    done = False
+    while not done:
+        act = policy(env, obs)
+        ok = np.ones(env.N, bool)
+        if gated:
+            envmod.HEADROOM_UTILISATION = TUNED
+            fb = headroom(env, None, "forecast")
+            envmod.HEADROOM_UTILISATION = DEFAULT_UTIL
+            dem = env.forecast[env.t].astype(float)
+            ok = predicted_reward(env, act, dem) >= predicted_reward(env, fb, dem)
+            act = np.where(ok[:, None], act, fb)
+        act = np.clip(np.asarray(act, float), 0, None)
+        act = act / np.maximum(act.sum(axis=1, keepdims=True), 1e-9)
+        obs, r, _, done, info = env.step(act)
+        rec["action"].append(act); rec["sla"].append(info["sla_ok"]); rec["reward"].append(r)
+        rec["lat"].append(info["latency_p95_ms"]); rec["cap"].append(info["capacity_mbps"])
+        rec["approved"].append(ok); rec["util"].append(info["utilisation"])
+    return {k: np.array(v) for k, v in rec.items()}
+
+
+def control_view():
+    D, F = m.build_data(days=62, cache=CACHE62)
+    mpc = json.loads((REP / "mpc_baseline.json").read_text(encoding="utf-8"))["tuning"]
+    out = {"cells": [], "controllers": [], "days": {}}
+    ids = block_cells(5)
+    out["cells"] = [[(c - 1) // GRID, (c - 1) % GRID] for c in ids]
+    envmod.HEADROOM_UTILISATION = DEFAULT_UTIL
+    for key, (wname, day) in DEMO_DAYS.items():
+        env, base, _ = window_env(D, F, wname)
+        mappo, stem, val = best_mappo(env)
+        ctrls = [
+            ("equal", "Equal split", equal_split, False),
+            ("rule_now", "Expert rule (current demand)", lambda e, o: headroom(e, o, "current"), False),
+            ("rule_fc", "Expert rule + TGNN forecast", lambda e, o: headroom(e, o, "forecast"), False),
+            ("mpc", "MPC + TGNN forecast", mpc_policy("forecast", mpc["forecast"]["params"]), False),
+            ("mappo", "MAPPO (learned, 10-seed best)", mappo, False),
+            ("mappo_gate", "MAPPO + digital-twin gate", mappo, True),
+            ("oracle", "Perfect foresight (MPC bound)", mpc_policy("oracle", mpc["oracle"]["params"]), False),
+        ]
+        out["controllers"] = [{"id": c[0], "name": c[1]} for c in ctrls]
+        out["mappo_checkpoint"] = {"file": stem, "val_reward": val}
+        start = (day - WINDOWS[wname][0]) * DAY + 1
+        dd = {"date": str(START + dt.timedelta(day)), "label": key,
+              "demand": blob(q16(env.demand[start + 1:start + 1 + DAY], 100)),       # Mbps x100, demand served at each step
+              "forecast": blob(q16(env.forecast[start:start + DAY], 100)),
+              "runs": {}}
+        for cid, name, pol, gated in ctrls:
+            r = rollout(env, pol, start, gated)
+            sla_bits = (r["sla"][..., 0] * 1 + r["sla"][..., 1] * 2 + r["sla"][..., 2] * 4 + (~r["approved"]) * 8).astype(np.uint8)
+            dd["runs"][cid] = {"mean_reward": round(float(r["reward"].mean()), 4),
+                               "sla_ok": [round(float(x), 4) for x in r["sla"].mean(axis=(0, 1))],
+                               "approval": round(float(r["approved"].mean()), 4),
+                               "action": blob(q8(r["action"], 250)), "flags": blob(sla_bits),
+                               "reward": blob(q8(np.clip(r["reward"], 0, 1), 250)),
+                               "lat": blob(q16(r["lat"], 100)), "cap": blob(q16(r["cap"], 100)),
+                               "util": blob(q8(np.clip(r["util"], 0, 2.5), 100))}
+            print(key, cid, dd["runs"][cid]["mean_reward"], dd["runs"][cid]["sla_ok"], flush=True)
+        out["days"][key] = dd
+    return out
+
+
+def city_view():
+    torch.set_num_threads(4)
+    grid, scale = fa.setup()
+    ck = torch.load(v2.MODEL, weights_only=False)
+    model = v2.CityTGNN(); model.load_state_dict(ck["state"]); model.eval()
+    cs = ck["cell_scale"]
+    out = {"days": {}, "series": {}}
+    p99 = None
+    for key, (_, day) in DEMO_DAYS.items():
+        t0 = day * DAY - DAY - 20
+        D = v2.load_range(grid, scale, t0, (day + 1) * DAY + 1)
+        ts = np.array([day * DAY + 6 * h + 2 for h in range(24)])           # forecast made at hh:30 for hh:40
+        fc = v2.predict(model, D, t0, ts, cs)
+        real = D[ts + 1 - t0]
+        if p99 is None:
+            p99 = np.percentile(real.reshape(-1, 3), 99.5, axis=0)
+        # log scale to 0..255 per slice, relative to the 99.5th percentile of the weekday
+        enc = lambda x: q8(np.log1p(np.maximum(x, 0) / p99 * 50) / np.log1p(50), 255)
+        out["days"][key] = {"date": str(START + dt.timedelta(day)), "real": blob(enc(real)), "forecast": blob(enc(fc)),
+                            "hours": [f"{(6 * h + 3) // 6:02d}:{((6 * h + 3) % 6) * 10:02d}" for h in range(24)]}
+        print("city", key, flush=True)
+    out["p99"] = [round(float(x), 3) for x in p99]
+    for wname, (d0, d1) in WINDOWS.items():
+        t0 = d0 * DAY - DAY - 20
+        D = v2.load_range(grid, scale, t0, d1 * DAY + 1)
+        ts = np.arange(d0 * DAY, d1 * DAY - 1, 3)
+        fc = v2.predict(model, D, t0, ts, cs)
+        out["series"][wname] = {"start": str(START + dt.timedelta(d0)), "step_min": 30,
+                                "real": np.round(D[ts + 1 - t0].sum(axis=1) / 1000, 3).tolist(),       # Gbps
+                                "forecast": np.round(fc.sum(axis=1) / 1000, 3).tolist(),
+                                "persistence": np.round(D[ts - t0].sum(axis=1) / 1000, 3).tolist()}
+        print("series", wname, flush=True)
+    return out
+
+
+def results_summary():
+    ps = json.loads((REP / "paper_stats.json").read_text(encoding="utf-8"))
+    mpc = json.loads((REP / "mpc_baseline.json").read_text(encoding="utf-8"))
+    fb = json.loads((REP / "forecast_baselines.json").read_text(encoding="utf-8"))["results"]
+    rows = {}
+    for w in ("week", "holiday"):
+        R = ps["rules"][w]
+        mean = lambda v: round(float(np.mean(v)), 4)
+        rows[w] = {"Equal split": mean(R["equal_split"]["per_day"]), "Expert rule (current)": mean(R["expert_current"]["per_day"]),
+                   "Expert rule + forecast": mean(R["expert_forecast"]["per_day"]), "Rich tuned rule + forecast": mean(R["rich_tuned_forecast"]["per_day"]),
+                   "MPC + forecast": mean(mpc["windows"][w]["mpc_forecast"]["per_day"])}
+        for fam, lab in (("maddpg_shared", "Shared MADDPG"), ("ippo", "IPPO"), ("mappo", "MAPPO")):
+            rows[w][f"{lab} (10 seeds)"] = ps["controllers"][w]["summary"][fam]["reward"]["mean"]
+        rows[w]["Perfect foresight (MPC bound)"] = mean(mpc["windows"][w]["mpc_oracle"]["per_day"])
+    fc = {w: {h: {k: round(100 * float(np.mean(fb[w][h][k]["city_10000"]["better_than_persistence"])), 1)
+                  for k in ("linear", "lightgbm", "stid", "tgnn_v2")} for h in ("h1", "h3", "h6")} for w in fb}
+    return {"controllers": rows, "forecasting": fc}
+
+
+def main():
+    t = time.time()
+    data = {"generated": time.strftime("%Y-%m-%d"), "grid": GRID, "control": control_view(), "city": city_view(),
+            "results": results_summary()}
+    OUT.mkdir(exist_ok=True)
+    js = "window.TWIN = " + json.dumps(data, separators=(",", ":")) + ";\n"
+    (OUT / "twin_data.js").write_text(js, encoding="utf-8")
+    print("wrote demo/twin_data.js", round(len(js) / 1e6, 2), "MB", round(time.time() - t), "s")
+
+
+if __name__ == "__main__":
+    main()
