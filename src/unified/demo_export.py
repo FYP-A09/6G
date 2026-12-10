@@ -211,10 +211,34 @@ def results_summary():
     return {"controllers": rows, "forecasting": fc, "city": city}
 
 
+def whatif_view():
+    """The what-if lab: affected-area reward through 18 Dec under each event, from whatif.py."""
+    p, z = REP / "whatif.json", CK / "whatif_demo.npz"
+    if not (p.exists() and z.exists()):
+        return None
+    W, Z = json.loads(p.read_text(encoding="utf-8")), np.load(z)
+    lines = {"equal": "Equal split", "rule_fc": "Expert rule + forecast", "rule_tuned": "Tuned rule + forecast",
+             "mpc": "MPC + forecast", "mappo_s0": "MAPPO", "mappogate_s0": "MAPPO + twin gate"}
+    r3 = lambda a: [round(float(x), 3) for x in a]
+    out = {"block": W["block"], "places": W["places"], "windows": W["windows"], "lines": lines, "scen": {}}
+    for which, vs in W["results"].items():
+        for v, r in vs.items():
+            s = r["summary"]
+            get = lambda k, f: s[k][f]["mean"] if isinstance(s[k][f], dict) else s[k][f]
+            rows = [("Equal split", "equal"), ("Expert rule + forecast", "rule_fc"), ("Tuned rule + forecast", "rule_tuned"),
+                    ("MPC + forecast", "mpc"), ("IPPO (10 seeds)", "ippo"), ("MAPPO (10 seeds)", "mappo"),
+                    ("MAPPO + twin gate (10 seeds)", "mappogate")]
+            out["scen"].setdefault(which, {})[v] = {
+                "bars": {lab: [round(get(k, "reward"), 4), round(get(k, "nominal_reward"), 4), round(get(k, "urllc_sla"), 4)] for lab, k in rows},
+                "series": {k: r3(Z[f"{which}_{v}_{k}"]) for k in lines},
+                "nominal": {k: r3(Z[f"{which}_{v}_{k}_nominal"]) for k in lines}}
+    return out
+
+
 def main():
     t = time.time()
     data = {"generated": time.strftime("%Y-%m-%d"), "grid": GRID, "control": control_view(), "city": city_view(),
-            "results": results_summary()}
+            "results": results_summary(), "whatif": whatif_view()}
     OUT.mkdir(exist_ok=True)
     js = "window.TWIN = " + json.dumps(data, separators=(",", ":")) + ";\n"
     (OUT / "twin_data.js").write_text(js, encoding="utf-8")

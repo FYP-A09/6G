@@ -119,6 +119,15 @@ every number is in `reports/unified/` (`paper_stats.json` for the 25-cell compar
   run unchanged on the whole city, beat every rule on every seed and in every region (MAPPO +0.011 over the best rule city-wide on the week,
   +0.036 in the loaded centre) and come within 0.001 of the MPC (0.9939 vs 0.9944), in about 12 s per seed against 6,324 s for the MPC.
   On the 25 training cells, now with loaded neighbours, they beat the MPC (0.907 vs 0.897 on the week).
+- **What the learned policy looks at** (`policy_explain.json`, 10 seeds per family): hiding the forecast at run time costs MAPPO
+  0.061 reward, more than any other input (current demand 0.028, previous action 0.015). Replacing the forecast with current demand
+  costs only 0.001, and perfect foresight gains only 0.003. The policy uses the forecast as its measure of the demand level, not as
+  news about the next interval. This is why better forecasts barely help it. Locally, time of day moves its shares most.
+- **What-if stress tests** (`whatif.json`, central 900 cells, 18 Dec): a flash crowd, a site outage, a 40% capacity loss and an
+  interference spike that no controller was trained for. In the affected cells the learners fall behind the best rule or MPC on every
+  seed (by 0.03, 0.12, 0.14 and 0.02). Around the outage their URLLC SLA drops to 32% against 90% for the tuned rule, because the
+  actor cannot see capacity. Running MAPPO behind the twin gate recovers most of the loss (within 0.001-0.02 of the best controller;
+  it beats the MPC on 7/10 seeds when the flash crowd is planned). The demo has a What-if lab for all four events.
 - **Statistics** (`stats_extra.json`): Holm-corrected Wilcoxon p = 0.006 for the PPO-family gains on both windows, Cohen's d_z about 20;
   the off-policy learner's bootstrap interval on the week includes zero. The shared actor takes 0.18 ms per decision for 25 cells and
   28 ms for 10,000 cells on one CPU thread.

@@ -344,6 +344,46 @@ def main():
                     mac += macro(f"cc{K}Gain{R}{W}", f"{g['mean']:+.4f}") + macro(f"cc{K}Pos{R}{W}", f"{g['seeds_positive']}/{g['seeds']}")
                     mac += macro(f"cc{K}Rule{R}{W}", clab[g["best_rule"]].lower())
 
+    # ---------------- what-if stress tests (whatif.json) ----------------
+    if (REP / "whatif.json").exists() and "seconds" in J("whatif.json"):
+        wi = J("whatif.json")["results"]
+        cols = [("flash", "reactive", "Fl", "Re"), ("flash", "informed", "Fl", "In"), ("outage", "reactive", "Ou", "Re"),
+                ("outage", "informed", "Ou", "In"), ("degrade", "reactive", "De", "Re"), ("interfere", "reactive", "If", "Re")]
+        wlab = {"equal": "Equal split", "rule_fc": "Expert rule, TGNN forecast", "rule_tuned": "Tuned rule, TGNN forecast",
+                "mpc": "MPC, TGNN forecast", "ippo": "IPPO (10 seeds)", "mappo": "MAPPO (10 seeds)",
+                "mappogate": "MAPPO + twin gate (10 seeds)"}
+        get = lambda S, k, f: S[k][f]["mean"] if isinstance(S[k][f], dict) else S[k][f]
+        wrows = []
+        for k, lab in wlab.items():
+            cells = []
+            for sc, var, _, _ in cols:
+                S = wi[sc][var]["summary"]
+                v, d = get(S, k, "reward"), get(S, k, "drop")
+                best = max(get(S, kk, "reward") for kk in wlab)
+                txt = f"{v:.3f}"
+                cells.append((f"\\textbf{{{txt}}}" if abs(v - best) < 5e-5 else txt) + f"{{\\tiny\\,(${-d:+.3f}$)}}")
+            wrows.append(f"{lab} & " + " & ".join(cells) + " \\\\")
+        (OUT / "tab_whatif.tex").write_text("\n".join(wrows) + "\n", encoding="utf-8")
+        for sc, var, S2, V2 in cols:
+            S = wi[sc][var]["summary"]
+            for k, K in (("equal", "Equal"), ("rule_fc", "Rule"), ("rule_tuned", "Tuned"), ("mpc", "Mpc"), ("ippo", "Ippo"), ("mappo", "Mappo"), ("mappogate", "Gate")):
+                mac += macro(f"wi{S2}{V2}{K}", F3(get(S, k, "reward"))) + macro(f"wi{S2}{V2}{K}Drop", F3(get(S, k, "drop")))
+                mac += macro(f"wi{S2}{V2}{K}Urllc", f"{100 * get(S, k, 'urllc_sla'):.0f}")
+            for fam, K in (("ippo", "Ippo"), ("mappo", "Mappo"), ("mappogate", "Gate")):
+                g = S[f"{fam}_vs_best"]
+                mac += macro(f"wi{S2}{V2}{K}Gain", f"{g['gain']:+.3f}") + macro(f"wi{S2}{V2}{K}Pos", f"{g['seeds_positive']}/{g['seeds']}")
+
+    # ---------------- what the policy looks at (policy_explain.json) ----------------
+    if (REP / "policy_explain.json").exists():
+        pe = J("policy_explain.json")
+        ps_ = pe["summary"]
+        for fam, K in (("ippo", "Ippo"), ("mappo", "Mappo")):
+            for g, G in (("demand", "Demand"), ("prev_action", "Prev"), ("prev_sla", "Sla"), ("own_load", "Load"),
+                         ("nbr_load", "Nbr"), ("time", "Time"), ("forecast", "Fc")):
+                mac += macro(f"pe{K}{G}", F3(ps_[fam]["occlusion"][g]["mean"]))
+            mac += macro(f"pe{K}Persist", F3(ps_[fam]["forecast_as_persistence"]["mean"]))
+            mac += macro(f"pe{K}Oracle", F3(-ps_[fam]["forecast_as_oracle"]["mean"]))
+
     # ---------------- fixed results quoted in the text ----------------
     fc2 = J("forecast_city_v2.json")["regions"]
     mac += macro("cityGain", "/".join(f"{100 * v:.0f}" for v in fc2["city_10000"]["tgnn_v2"]["better_than_persistence"]))
@@ -398,6 +438,37 @@ def main():
     ax.legend(fontsize=6, ncol=3, loc="lower left")
     ax.set_title("City-wide; plain = week, hatched = holiday", fontsize=7)
     fig.tight_layout(); fig.savefig(FIG / "forecast_ablation.pdf"); plt.close(fig)
+
+    if (REP / "policy_explain.json").exists():
+        pe = J("policy_explain.json")
+        groups = list(pe["groups"])
+        glab = {"demand": "Current\ndemand", "prev_action": "Previous\naction", "prev_sla": "Previous\nSLA", "own_load": "Own\nload",
+                "nbr_load": "Neighbour\nload", "time": "Time of\nday", "forecast": "Forecast"}
+        fig, axes = plt.subplots(1, 2, figsize=(7.0, 2.5), gridspec_kw={"width_ratios": [1.7, 1]})
+        ax = axes[0]
+        cats = groups + ["fc_persist"]
+        x = np.arange(len(cats))
+        for j, (fam, col) in enumerate((("ippo", "#4C72B0"), ("mappo", "#DD8452"))):
+            rows = [r for k, r in pe["seeds"].items() if k.startswith(fam)]
+            vals = [[r["occlusion"][g] for r in rows] for g in groups] + [[r["forecast_as_persistence"] for r in rows]]
+            ax.bar(x + (j - 0.5) * 0.38, [np.mean(v) for v in vals], 0.38, yerr=[np.std(v, ddof=1) for v in vals],
+                   color=col, label=fam.upper(), capsize=1.5, error_kw={"lw": 0.6})
+        ax.axhline(0, color="k", lw=0.6)
+        short_ = {"demand": "Demand", "prev_action": "Prev.\naction", "prev_sla": "Prev.\nSLA", "own_load": "Own\nload",
+                  "nbr_load": "Nbr.\nload", "time": "Time\nof day", "forecast": "Fore-\ncast"}
+        ax.set_xticks(x); ax.set_xticklabels([short_[g] for g in groups] + ["Fc. :=\ncurrent"], fontsize=6.5)
+        ax.set_ylabel("Reward lost when hidden"); ax.legend(fontsize=7); ax.grid(axis="y", lw=0.3, alpha=0.5)
+        ax.set_title("(a) Occlusion at run time, held-out week", fontsize=8)
+        ax = axes[1]
+        S = np.array(pe["summary"]["mappo"]["sensitivity"])
+        im = ax.imshow(S, cmap="Purples", aspect="auto")
+        ax.set_yticks(range(len(groups))); ax.set_yticklabels([glab[g].replace("\n", " ") for g in groups], fontsize=6.5)
+        ax.set_xticks(range(4)); ax.set_xticklabels(pe["outputs"], fontsize=7)
+        for i in range(S.shape[0]):
+            for j in range(S.shape[1]):
+                ax.text(j, i, f"{S[i, j]:.2f}", ha="center", va="center", fontsize=5.5, color="white" if S[i, j] > S.max() * 0.6 else "black")
+        ax.set_title("(b) MAPPO share sensitivity", fontsize=8)
+        fig.tight_layout(); fig.savefig(FIG / "policy_explain.pdf"); plt.close(fig)
     print("wrote", OUT, FIG)
 
 

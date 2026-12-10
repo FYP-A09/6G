@@ -71,3 +71,20 @@ def test_residual_quantiles_increase_with_alpha():
     a = sorted(Q)
     for lo, hi in zip(a, a[1:]):
         assert np.all(Q[hi] >= Q[lo] - 1e-9)
+
+
+def test_whatif_event_shape_has_ramps_and_plateau():
+    from unified.whatif import shape, slot
+    s = shape(slot(19), slot(22), ramp=3)
+    assert s[slot(19)] == 1.0 and s[slot(22) - 1] == 1.0 and s[slot(12)] == 0.0
+    assert 0 < s[slot(19) - 1] < 1 and 0 < s[slot(22)] < 1
+    assert np.all(np.diff(s[slot(18):slot(19) + 1]) >= 0)
+
+
+def test_capacity_factor_lowers_capacity_only_where_applied():
+    env = _env()
+    env.reset(start=0)
+    full = env.capacity_at(1).copy()
+    env.capacity_factor = np.ones((env.T, env.N)); env.capacity_factor[1, 0] = 0.6
+    cap = env.capacity_at(1)
+    assert cap[0] == pytest.approx(0.6 * full[0]) and np.allclose(cap[1:], full[1:])

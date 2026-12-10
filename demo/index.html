@@ -143,6 +143,30 @@ code{font-size:14px;overflow-wrap:anywhere;color:var(--mute)}
   </div>
 </div></section>
 
+<section class="band" style="padding-top:0" id="wisec" hidden><div class="wrap">
+  <div class="card">
+    <h2 id="wititle">What-if lab: events no controller was trained for</h2>
+    <p class="small">The twin replays Wed 18 Dec on the central 900 cells with an event added. Every controller runs unchanged. Charts show reward in the affected cells (the event cells and their neighbours). Dashed lines show the same controller on the normal day.</p>
+    <div class="seg" id="wiscen" style="margin:10px 0 6px"></div>
+    <div class="seg" id="wivar" style="margin:0 0 6px"></div>
+    <div class="grid2" style="margin-top:10px">
+      <div>
+        <div class="seg" id="wilines" style="margin-bottom:6px"></div>
+        <div class="fig" id="wichart"><svg></svg></div>
+      </div>
+      <div>
+        <div style="display:grid;grid-template-columns:160px minmax(0,1fr);gap:14px;align-items:start">
+          <div class="mapbox" style="border:1px solid var(--line)"><canvas id="wimap" width="30" height="30"></canvas></div>
+          <p class="small" id="wiplace" style="margin:0"></p>
+        </div>
+        <h2 style="font-size:19px;margin-top:14px">Reward in the affected cells during the event</h2>
+        <div id="wibars"></div>
+        <p class="small" style="margin-top:8px" id="witext"></p>
+      </div>
+    </div>
+  </div>
+</div></section>
+
 <footer class="band" style="padding-top:0"><div class="wrap">
   <p class="small">Data: Telecom Italia Big Data Challenge, Milan grid, Nov–Dec 2013 (Open Database License). Rewards and SLA outcomes come from the project's calibrated QoS model; the learned controllers were trained on days 1–40 and are tested here on days they never saw. Rebuild with <code>python src/unified/demo_export.py</code>.</p>
 </div></footer>
@@ -319,6 +343,49 @@ function drawResults() {
   $("fctext").textContent = `Mean daily reward on the ${st.rwin === "week" ? "held-out week (16–22 Dec)" : "holiday window (23–31 Dec)"}, axis from 0.7. Forecasting at 10 minutes, city-wide MSE reduction against persistence: TGNN ${F.tgnn_v2}%, LightGBM ${F.lightgbm}%, STID ${F.stid}%, ridge ${F.linear}%.`;
 }
 
+const WI = T && T.whatif;
+const WIS = {flash: ["Flash crowd", "A stadium-sized crowd fills a 3×3 cluster from 19:00 to 22:00: eMBB and URLLC demand triple, mMTC rises by half."],
+  outage: ["Site outage", "A 2×2 site goes dark from 12:00 to 15:00, and its live neighbours take over its traffic."],
+  degrade: ["Capacity loss", "The 5×5 block the learners trained on loses 40% of its capacity from 08:00 to 20:00 (backhaul fault or energy saving)."],
+  interfere: ["Interference spike", "A 5×5 area sees three times the usual inter-cell coupling from 08:00 to 20:00."]};
+
+function drawWi() {
+  const sc = WI.scen[st.wis][st.wiv], s = $("wichart").firstElementChild, W = s.clientWidth, H = s.clientHeight;
+  const ids = Object.keys(WI.lines), [k0, k1] = WI.windows[st.wis];
+  const m = {l: 44, r: 12, t: 12, b: 28}, all = ids.flatMap(i => sc.series[i].concat(sc.nominal[i]));
+  const lo = Math.max(0, Math.floor(Math.min(...all) * 10) / 10), hi = 1;
+  const x = k => m.l + (W - m.l - m.r) * (k + 1) / 144, y = v => m.t + (H - m.t - m.b) * (hi - v) / (hi - lo);
+  let g = `<rect x="${x(k0 - 1)}" y="${m.t}" width="${x(k1 - 1) - x(k0 - 1)}" height="${H - m.t - m.b}" fill="var(--rose)" opacity=".1"/>`;
+  for (let v = lo; v <= hi + 1e-9; v += 0.1) g += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${m.l - 8}" y="${y(v) + 4}" text-anchor="end">${v.toFixed(1)}</text>`;
+  for (let h = 0; h <= 24; h += W < 520 ? 12 : 6) g += `<text x="${m.l + (W - m.l - m.r) * h / 24}" y="${H - 6}" text-anchor="${h === 0 ? "start" : h === 24 ? "end" : "middle"}">${String(h).padStart(2, "0")}:00</text>`;
+  const path = a => a.map((u, k) => `${k ? "L" : "M"}${x(k).toFixed(1)},${y(u).toFixed(1)}`).join("");
+  for (const id of ids.filter(i => i !== st.wil).concat([st.wil])) {
+    const sel = id === st.wil;
+    g += `<path d="${path(sc.series[id])}" fill="none" stroke="${sel ? "var(--rose)" : "var(--dusk)"}" stroke-width="${sel ? 2.6 : 1}" opacity="${sel ? 1 : 0.55}"/>`;
+  }
+  g += `<path d="${path(sc.nominal[st.wil])}" fill="none" stroke="var(--ink)" stroke-width="1.2" stroke-dasharray="4 4" opacity=".8"/>`;
+  g += `<text x="${m.l + 6}" y="${m.t + 14}" text-anchor="start">${esc(WI.lines[st.wil])}: event (rose), normal day (dashed)</text>`;
+  s.innerHTML = g;
+}
+
+function drawWiSide() {
+  const sc = WI.scen[st.wis][st.wiv], [r0, c0, n] = WI.places[st.wis], [B0, S] = WI.block;
+  const cv = $("wimap"), g = cv.getContext("2d");
+  g.fillStyle = "#120a16"; g.fillRect(0, 0, S, S);
+  const ev = new Set(); for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) ev.add((r0 + i - B0) * S + (c0 + j - B0));
+  g.fillStyle = css("--dusk");
+  for (const e of ev) for (const [dr, dc] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const r = Math.floor(e / S) + dr, c = e % S + dc; if (r >= 0 && r < S && c >= 0 && c < S) g.fillRect(c, r, 1, 1); }
+  g.fillStyle = st.wis === "outage" ? "#000" : css("--rose");
+  for (const e of ev) g.fillRect(e % S, Math.floor(e / S), 1, 1);
+  if (st.wis === "outage") { g.strokeStyle = css("--rose"); g.lineWidth = 0.25; g.strokeRect(c0 - B0 + 0.1, r0 - B0 + 0.1, n - 0.2, n - 0.2); }
+  $("wiplace").innerHTML = `${esc(WIS[st.wis][1])}<br>The map shows the central 30×30 block, with the event cells in ${st.wis === "outage" ? "black (switched off)" : "rose"} and the neighbours they affect in lilac.`;
+  const ent = Object.entries(sc.bars), vals = ent.flatMap(([, v]) => [v[0], v[1]]);
+  const lo = Math.max(0, Math.floor(Math.min(...vals) * 10) / 10), hi = Math.min(1, Math.ceil(Math.max(...vals) * 10) / 10), w = v => Math.max(2, (v - lo) / (hi - lo) * 100);
+  $("wibars").innerHTML = ent.map(([k, v]) => `<div class="hrow ${/MAPPO/.test(k) ? "hi" : ""}"><span>${esc(k)}</span><span class="track" style="position:relative"><i style="width:${w(v[0]).toFixed(1)}%"></i><s style="position:absolute;top:0;bottom:0;left:${w(v[1]).toFixed(1)}%;width:2px;background:var(--ink);opacity:.8"></s></span><b>${v[0].toFixed(3)}</b></div>`).join("");
+  const best = ent.reduce((a, b) => b[1][0] > a[1][0] ? b : a), mp = sc.bars["MAPPO (10 seeds)"];
+  $("witext").textContent = `Axis from ${lo.toFixed(1)} to ${hi.toFixed(1)}. The white tick marks each controller on the normal day. Best under this event: ${best[0]} (${best[1][0].toFixed(3)}). MAPPO loses ${(mp[1] - mp[0]).toFixed(3)} against its normal day and keeps the URLLC SLA in ${Math.round(100 * mp[2])}% of decisions.`;
+}
+
 function headline() {
   const d = D[st.day], u = id => Math.round(100 * d.runs[id].sla[1]);
   $("title").innerHTML = `On ${dayLabel(st.day)}, MAPPO meets the URLLC SLA in <b>${u("mappo")}%</b> of decisions; the default rule, ${u("rule_now")}%`;
@@ -339,6 +406,18 @@ function start() {
   const setWn = () => seg("wins", [["week", "Held-out week"], ["holiday", "Holiday window"]], st.win, v => { st.win = v; setWn(); drawSeries(); });
   const setRw = () => seg("rwins", [["week", "Held-out week"], ["holiday", "Holiday window"]], st.rwin, v => { st.rwin = v; setRw(); drawResults(); });
   setDays(); setSl(); setMd(); setCc(); setCt(); setWn(); setRw();
+  if (WI) {
+    $("wisec").hidden = false;
+    Object.assign(st, {wis: "flash", wiv: "reactive", wil: "mappo_s0"});
+    const wiAll = () => { drawWi(); drawWiSide(); };
+    const setWv = () => { const vs = Object.keys(WI.scen[st.wis]); if (!vs.includes(st.wiv)) st.wiv = vs[0];
+      $("wivar").hidden = vs.length < 2;
+      seg("wivar", vs.map(v => [v, v === "reactive" ? "Unplanned: forecast learns it live" : "Planned: the twin knows the schedule"]), st.wiv, v => { st.wiv = v; setWv(); wiAll(); }); };
+    const setWs = () => seg("wiscen", Object.keys(WI.scen).map(k => [k, WIS[k] ? WIS[k][0] : k]), st.wis, v => { st.wis = v; setWs(); setWv(); wiAll(); });
+    const setWl = () => seg("wilines", Object.entries(WI.lines), st.wil, v => { st.wil = v; setWl(); drawWi(); });
+    setWs(); setWv(); setWl(); wiAll();
+    new ResizeObserver(drawWi).observe($("wichart"));
+  }
   $("cells").onclick = e => { const b = e.target.closest(".cell"); if (b) { st.cell = +b.dataset.c; drawCells(); drawMap(); } };
   $("t").oninput = e => { st.k = +e.target.value; render(); };
   let timer = null;
