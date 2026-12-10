@@ -76,6 +76,12 @@ STAGES = [
           + [py("forecast_seeds.py", "eval", k, s) for k, s in (("tabular", 1), ("tabular", 2), ("stid", 1), ("stid", 2), ("gwn", 0), ("gwn", 1), ("gwn", 2), ("tgnn", 1), ("tgnn", 2))]
           + [py("forecast_seeds.py", "summary")],
           [REP + "forecast_seeds.json"], train=True, hours=8.0),
+    Stage("city", "Zero-shot control of all 10,000 cells on the 16 test days", [py("city_control.py")],
+          [REP + "city_control.json", CK + "city_control_demo.npz"], hours=2.0),
+    Stage("uqmpc", "Uncertainty-aware MPC with conformal quantiles of the forecast error", [py("uq_mpc.py")],
+          [REP + "uq_mpc.json"], hours=0.5),
+    Stage("gwnctl", "Controllers driven by the Graph WaveNet forecast", [py("gwn_control.py")],
+          [REP + "gwn_control.json"], hours=0.5),
     Stage("extra", "IQM, bootstrap intervals, effect sizes, Holm correction, inference time", [py("stats_extra.py")],
           [REP + "stats_extra.json"], hours=0.2),
     Stage("numbers", "Paper tables, macros and figures from the JSON reports", [py("paper_numbers.py")],

@@ -1,0 +1,73 @@
+"""Tests for the extension experiments: Graph WaveNet, the chunked city-scale MPC, and the conformal MPC."""
+import sys
+from pathlib import Path
+
+import numpy as np
+import pytest
+import torch
+
+sys.path.insert(0, str(Path(__file__).parents[1] / "src"))
+
+from unified.data import block_cells, grid_neighbours
+from unified.env import ModelConfig, UnifiedSlicingEnv
+
+
+def _env(n_side=3, T=40, seed=0):
+    rng = np.random.default_rng(seed)
+    cells = block_cells(n_side)
+    demand = rng.uniform([10, 1, 0.5], [70, 12, 6], size=(T, n_side * n_side, 3))
+    forecast = demand * rng.uniform(0.8, 1.2, size=demand.shape)
+    return UnifiedSlicingEnv(demand, grid_neighbours(cells), ModelConfig(), episode_len=10, start_range=(0, 5), forecast=forecast)
+
+
+def test_gwn_predicts_six_steps_for_every_node():
+    from unified import forecast_seeds as fs
+    torch.manual_seed(0)
+    model = fs.GWN()
+    cells = fs.idx(10, 20)
+    x = torch.rand(2, len(cells), fs.GW, fs.F_IN)
+    out = model(x, cells, fs.grid_adjacency())
+    assert out.shape == (2, len(cells), 6, 3)
+    assert torch.all(out >= 0)                       # demand forecasts are clipped at zero
+
+
+def test_gwn_tiles_cover_every_cell_once():
+    from unified import forecast_seeds as fs
+    near = lambda k: int(np.argmin([abs(k - (o + fs.PATCH / 2 - 0.5)) for o in fs.TILES]))
+    for k in range(100):
+        o = fs.TILES[near(k)]
+        assert o <= k < o + fs.PATCH                # the owning tile contains the cell
+
+
+def test_chunked_city_mpc_matches_the_unchunked_mpc():
+    from unified.city_control import mpc_city
+    from unified.mpc_baseline import mpc_policy
+    p = {"m_e": 0.1, "m_u": 0.25, "m_m": 0.25, "lam": 0.05}
+    env = _env()
+    env.reset(start=3)
+    np.testing.assert_allclose(mpc_city(p, chunk=4)(env, None), mpc_policy("forecast", p)(env, None))
+
+
+def test_conformal_mpc_returns_valid_shares_and_quantiles_are_monotone():
+    from unified import uq_mpc
+    env = _env()
+    N = env.N
+    Q = {a: np.full((N, 3, uq_mpc.BLOCKS), 5.0 * a) for a in uq_mpc.ALPHAS}
+    pol = uq_mpc.uq_policy(Q, {"a": [0.5, 0.9, 0.9], "lam": 0.0}, base=0)
+    env.reset(start=2)
+    act = pol(env, None)
+    assert act.shape == (N, 4)
+    np.testing.assert_allclose(act.sum(axis=1), 1.0)
+    assert np.all(act >= 0)
+
+
+def test_residual_quantiles_increase_with_alpha():
+    from unified import uq_mpc
+    rng = np.random.default_rng(1)
+    T = uq_mpc.VAL[1] * uq_mpc.DAY + 2
+    D = rng.uniform(0, 50, size=(T, 4, 3))
+    F = D + rng.normal(0, 3, size=D.shape)
+    Q = uq_mpc.residual_quantiles(D, F)
+    a = sorted(Q)
+    for lo, hi in zip(a, a[1:]):
+        assert np.all(Q[hi] >= Q[lo] - 1e-9)

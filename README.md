@@ -109,6 +109,16 @@ every number is in `reports/unified/` (`paper_stats.json` for the 25-cell compar
 - **Forecaster seeds and Graph WaveNet** (`forecast_seeds.json`, 3 seeds each): the seed spread is under one point on the week.
   Graph WaveNet trained under the same budget beats our TGNN at every horizon (week 29.6 vs 27.4% at 10 min, 56.7 vs 51.8% at 60 min;
   holiday 23.7 vs 19.7% and 27.6 vs 17.0%). The TGNN stays ahead of ridge, LightGBM and STID at 10 and 30 min.
+- **Graph WaveNet in the control loop** (`gwn_control.json`): the better forecast helps the controllers that use it directly
+  (default rule +0.006 on the week, 7/7 days; +0.010 on the holiday window, 9/9), the tuned rule a little (+0.003/+0.007),
+  and the MPC and the learners not at all.
+- **Uncertainty-aware MPC** (`uq_mpc.json`): margins set from per-cell conformal quantiles keep demand coverage near its target
+  (91-94% on the week, 95-97% on the holiday window) where fixed margins give 78-92% and the point forecast 52-63%, at equal reward
+  (0.901 vs 0.902 on the week, 0.982 vs 0.982 on the holiday window).
+- **City-scale zero-shot control** (`city_control.json`, 16 test days, all 10,000 cells): the IPPO and MAPPO actors trained on 25 cells,
+  run unchanged on the whole city, beat every rule on every seed and in every region (MAPPO +0.011 over the best rule city-wide on the week,
+  +0.036 in the loaded centre) and come within 0.001 of the MPC (0.9939 vs 0.9944), in about 12 s per seed against 6,324 s for the MPC.
+  On the 25 training cells, now with loaded neighbours, they beat the MPC (0.907 vs 0.897 on the week).
 - **Statistics** (`stats_extra.json`): Holm-corrected Wilcoxon p = 0.006 for the PPO-family gains on both windows, Cohen's d_z about 20;
   the off-policy learner's bootstrap interval on the week includes zero. The shared actor takes 0.18 ms per decision for 25 cells and
   28 ms for 10,000 cells on one CPU thread.

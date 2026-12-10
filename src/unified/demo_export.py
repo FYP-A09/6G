@@ -164,6 +164,15 @@ def city_view():
                             "hours": [f"{(6 * h + 3) // 6:02d}:{((6 * h + 3) % 6) * 10:02d}" for h in range(24)]}
         print("city", key, flush=True)
     out["p99"] = [round(float(x), 3) for x in p99]
+    npz = CK / "city_control_demo.npz"
+    if npz.exists():                                   # zero-shot city control (city_control.py): hourly SLA misses per cell
+        z = np.load(npz)
+        names = {"equal": "Equal split", "rule_now": "Expert rule (current)", "rule_fc": "Expert rule + forecast",
+                 "mpc": "MPC + forecast", "best_mappo": "MAPPO (zero-shot)"}
+        out["control"] = {"controllers": [{"id": k, "name": v} for k, v in names.items()], "days": {}}
+        for key, (_, day) in DEMO_DAYS.items():
+            out["control"]["days"][key] = {k: {"miss": blob(z[f"{k}_{day}_miss"]), "reward": blob(z[f"{k}_{day}_reward"])}
+                                           for k in names if f"{k}_{day}_miss" in z}
     for wname, (d0, d1) in WINDOWS.items():
         t0 = d0 * DAY - DAY - 20
         D = v2.load_range(grid, scale, t0, d1 * DAY + 1)
@@ -193,7 +202,13 @@ def results_summary():
         rows[w]["Perfect foresight (MPC bound)"] = mean(mpc["windows"][w]["mpc_oracle"]["per_day"])
     fc = {w: {h: {k: round(100 * float(np.mean(fb[w][h][k]["city_10000"]["better_than_persistence"])), 1)
                   for k in ("linear", "lightgbm", "stid", "tgnn_v2")} for h in ("h1", "h3", "h6")} for w in fb}
-    return {"controllers": rows, "forecasting": fc}
+    city = None
+    if (REP / "city_control.json").exists():
+        cs = json.loads((REP / "city_control.json").read_text(encoding="utf-8"))["summary"]
+        lab = {"equal": "Equal split", "rule_now": "Expert rule (current)", "rule_fc": "Expert rule + forecast", "rule_tuned": "Tuned rule + forecast",
+               "mpc": "MPC + forecast", "ippo": "IPPO (10 seeds)", "mappo": "MAPPO (10 seeds)"}
+        city = {w: {lab[k]: (v["mean"] if isinstance(v, dict) else v) for k, v in cs[w]["city_10000"].items() if k in lab} for w in cs}
+    return {"controllers": rows, "forecasting": fc, "city": city}
 
 
 def main():

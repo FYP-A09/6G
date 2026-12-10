@@ -288,6 +288,62 @@ def main():
                 bk = max((k for k in fkey if k in fb[wn][h]), key=lambda k: avg(fb[wn][h][k]["city_10000"]["better_than_persistence"]))
                 mac += macro(f"fbBest{H_}{W}", flabel[bk].split(" \\cite")[0])
 
+    # ---------------- uncertainty-aware MPC (uq_mpc.json) ----------------
+    pct3 = lambda v: "/".join(f"{100 * x:.0f}" for x in v)
+    if (REP / "uq_mpc.json").exists():
+        uq = J("uq_mpc.json")
+        mac += macro("uqAlpha", "/".join(f"{a:.2f}" for a in uq["tuning"]["uq"]["params"]["a"]))
+        mvp = uq["tuning"]["mpc_val"]["params"]
+        mac += macro("mvMargins", f"{mvp['m_e']:.2f}/{mvp['m_u']:.2f}/{mvp['m_m']:.2f}")
+        for wn in ("week", "holiday"):
+            W, r = wkey[wn], uq["windows"][wn]
+            mac += macro(f"uqMpc{W}", F3(np.mean(r["uq_mpc"]["per_day"]))) + macro(f"mpcVal{W}", F3(np.mean(r["mpc_val"]["per_day"])))
+            mac += macro(f"uqDiff{W}", f"{r['uq_minus_mpc_val']['mean']:+.4f}") + macro(f"uqDays{W}", f"{r['uq_minus_mpc_val']['days_positive']}/{r['uq_minus_mpc_val']['days']}")
+            mac += macro(f"uqCov{W}", pct3(r["coverage"]["uq_mpc"])) + macro(f"mvCov{W}", pct3(r["coverage"]["mpc_val"]))
+            mac += macro(f"pfCov{W}", pct3(r["coverage"]["point_forecast"]))
+
+    # ---------------- Graph WaveNet forecast in the loop (gwn_control.json) ----------------
+    if (REP / "gwn_control.json").exists():
+        gc = J("gwn_control.json")
+        for wn in ("week", "holiday"):
+            W, s = wkey[wn], gc["windows"][wn]["summary"]
+            acc = gc["windows"][wn]["forecast_mse_reduction_vs_persistence_25cells"]
+            mac += macro(f"gcAccTgnn{W}", pct3(acc["tgnn"])) + macro(f"gcAccGwn{W}", pct3(acc["gwn"]))
+            for k, K in (("rule_fc", "Rule"), ("rule_tuned", "Tuned"), ("mpc", "Mpc"), ("ippo", "Ippo"), ("mappo", "Mappo")):
+                mac += macro(f"gc{K}Gain{W}", f"{s[k]['gain']:+.4f}".replace("-0.0000", "+0.0000"))
+                pos = (s[k]["days_positive"], s[k]["days"]) if "days" in s[k] else (s[k]["seeds_positive"], s[k]["seeds"])
+                mac += macro(f"gc{K}Pos{W}", f"{pos[0]}/{pos[1]}")
+
+    # ---------------- zero-shot city-scale control (city_control.json) ----------------
+    if (REP / "city_control.json").exists():
+        cc = J("city_control.json")
+        regs_c = ("city_10000", "centre_900", "outer_9100", "block_25")
+        clab = {"equal": "Equal split", "rule_now": "Expert rule, current demand", "rule_fc": "Expert rule, TGNN forecast",
+                "rule_tuned": "Tuned rule, TGNN forecast", "mpc": "MPC, TGNN forecast", "ippo": "IPPO (10 seeds, zero-shot)",
+                "mappo": "MAPPO (10 seeds, zero-shot)"}
+        crows = []
+        for k, lab in clab.items():
+            cells = []
+            for wn in ("week", "holiday"):
+                S = cc["summary"][wn]
+                for r in regs_c:
+                    val = lambda kk: S[r][kk]["mean"] if isinstance(S[r][kk], dict) else S[r][kk]
+                    v, best = val(k), max(val(kk) for kk in clab)
+                    txt = f"{v:.3f}" + (f"{{\\tiny$\\pm${S[r][k]['sd']:.3f}}}" if isinstance(S[r][k], dict) else "")
+                    cells.append(f"\\textbf{{{v:.3f}}}" + txt[5:] if abs(v - best) < 5e-5 else txt)
+            crows.append(f"{lab} & " + " & ".join(cells) + " \\\\")
+        (OUT / "tab_city.tex").write_text("\n".join(crows) + "\n", encoding="utf-8")
+        for wn in ("week", "holiday"):
+            W, S = wkey[wn], cc["summary"][wn]
+            for r, R in (("city_10000", "City"), ("centre_900", "Centre"), ("outer_9100", "Outer"), ("block_25", "Block")):
+                for k, K in (("equal", "Equal"), ("rule_tuned", "Tuned"), ("mpc", "Mpc")):
+                    mac += macro(f"cc{K}{R}{W}", F3(S[r][k]))
+                for fam, K in (("ippo", "Ippo"), ("mappo", "Mappo")):
+                    mac += macro(f"cc{K}{R}{W}", F3(S[r][fam]["mean"]))
+                    g = S[r][f"{fam}_gain_over_best_rule"]
+                    mac += macro(f"cc{K}Gain{R}{W}", f"{g['mean']:+.4f}") + macro(f"cc{K}Pos{R}{W}", f"{g['seeds_positive']}/{g['seeds']}")
+                    mac += macro(f"cc{K}Rule{R}{W}", clab[g["best_rule"]].lower())
+
     # ---------------- fixed results quoted in the text ----------------
     fc2 = J("forecast_city_v2.json")["regions"]
     mac += macro("cityGain", "/".join(f"{100 * v:.0f}" for v in fc2["city_10000"]["tgnn_v2"]["better_than_persistence"]))
