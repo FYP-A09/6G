@@ -237,10 +237,30 @@ def whatif_view():
     return out
 
 
+def energy_view():
+    """Energy-service trade-off (energy.json) and the city-wide estimate (energy_city.json)."""
+    if not (REP / "energy.json").exists():
+        return None
+    en = json.loads((REP / "energy.json").read_text(encoding="utf-8"))
+    pt = lambda r, lab: [round(100 * r["saving"], 2), round(r["reward"], 4), round(r["urllc_sla"], 4), lab]
+    knob = {"rule_e": "u = ", "mpc_e": "beta = ", "mappo_e": "beta = "}
+    out = {"curves": {c: sorted([pt(r, knob[c] + k) for k, r in v.items()]) for c, v in en["curves"].items() if v},
+           "points": {k: pt(r, k) for k, r in en["points"].items()}, "city": None}
+    if (REP / "energy_city.json").exists():
+        ec = json.loads((REP / "energy_city.json").read_text(encoding="utf-8"))
+        rows = {}
+        for name, r in ec["controllers"].items():
+            fam = name.rsplit("_s", 1)[0] if name.startswith("mappo") else name
+            rows.setdefault(fam, []).append(r["city_10000"])
+        out["city"] = {"beta": ec["beta"], "always_on_MWh_week": round(ec["always_on_MWh_week"], 1),
+                       "rows": {f: {k: round(float(np.mean([x[k] for x in v])), 4) for k in v[0]} for f, v in rows.items()}}
+    return out
+
+
 def main():
     t = time.time()
     data = {"generated": time.strftime("%Y-%m-%d"), "grid": GRID, "control": control_view(), "city": city_view(),
-            "results": results_summary(), "whatif": whatif_view()}
+            "results": results_summary(), "whatif": whatif_view(), "energy": energy_view()}
     OUT.mkdir(exist_ok=True)
     js = "window.TWIN = " + json.dumps(data, separators=(",", ":")) + ";\n"
     (OUT / "twin_data.js").write_text(js, encoding="utf-8")

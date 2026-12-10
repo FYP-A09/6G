@@ -389,6 +389,32 @@ def main():
         best_orig = max(r["events"] for r in runs["original"].values())
         mac += macro("evAllAbove", "every" if worst_cap > best_orig else "most")
 
+    # ---------------- energy-aware slicing (energy.json, energy_city.json) ----------------
+    if (REP / "energy.json").exists():
+        en = J("energy.json")
+        P = lambda r, K: macro(f"{K}Save", f"{100 * r['saving']:.1f}") + macro(f"{K}Rew", F3(r["reward"])) + macro(f"{K}Ur", f"{100 * r['urllc_sla']:.1f}")
+        mac += P(en["points"]["mappo"], "enMappo") + P(en["points"]["mpc"], "enMpc") + P(en["points"]["rule_tuned"], "enTuned")
+        for b, B in (("0.05", "B"), ("0.1", "C"), ("0.2", "D"), ("0.4", "E")):
+            mac += P(en["curves"]["mappo_e"][b], f"enMe{B}") + P(en["curves"]["mpc_e"][b], f"enPe{B}")
+        for u, U in (("0.65", "A"), ("0.5", "B"), ("0.4", "C")):
+            mac += P(en["curves"]["rule_e"][u], f"enRe{U}")
+        mac += macro("enPon", f"{en['power_model']['P_on_W']:.0f}") + macro("enPfloor", f"{en['power_model']['P_floor_W']:.0f}")
+    if (REP / "energy_city.json").exists():
+        ec = J("energy_city.json")
+        rows = {}
+        for name, r in ec["controllers"].items():
+            fam = name.rsplit("_s", 1)[0] if name.startswith("mappo") else name
+            rows.setdefault(fam, []).append(r["city_10000"])
+        avg = {f: {k: float(np.mean([x[k] for x in v])) for k in v[0]} for f, v in rows.items()}
+        me = avg[f"mappo_e{ec['beta']}"]
+        mac += macro("ecBeta", str(ec["beta"])) + macro("ecAlwaysOn", f"{ec['always_on_MWh_week']:,.0f}".replace(",", "{,}"))
+        mac += macro("ecSave", f"{100 * me['saving']:.1f}") + macro("ecSaveMWh", f"{ec['always_on_MWh_week'] - me['energy_MWh_week']:.0f}")
+        mac += macro("ecRew", F3(me["reward"])) + macro("ecUr", f"{100 * me['urllc_sla']:.1f}")
+        mac += macro("ecMappoRew", F3(avg["mappo"]["reward"])) + macro("ecMappoUr", f"{100 * avg['mappo']['urllc_sla']:.1f}")
+        mac += macro("ecRuleSave", f"{100 * avg['rule_e_0.5']['saving']:.1f}") + macro("ecRuleRew", F3(avg["rule_e_0.5"]["reward"]))
+        mac += macro("ecRuleUr", f"{100 * avg['rule_e_0.5']['urllc_sla']:.1f}")
+        mac += macro("ecYearGWh", f"{52 * (ec['always_on_MWh_week'] - me['energy_MWh_week']) / 1000:.1f}")
+
     # ---------------- what the policy looks at (policy_explain.json) ----------------
     if (REP / "policy_explain.json").exists():
         pe = J("policy_explain.json")
@@ -485,6 +511,25 @@ def main():
                 ax.text(j, i, f"{S[i, j]:.2f}", ha="center", va="center", fontsize=5.5, color="white" if S[i, j] > S.max() * 0.6 else "black")
         ax.set_title("(b) MAPPO share sensitivity", fontsize=8)
         fig.tight_layout(); fig.savefig(FIG / "policy_explain.pdf"); plt.close(fig)
+    if (REP / "energy.json").exists():
+        en = J("energy.json")
+        fig, axes = plt.subplots(1, 2, figsize=(7.0, 2.5))
+        style = {"rule_e": ("Energy rule (eMBB target $u$)", "#55A868", "s"), "mpc_e": ("Energy MPC ($\\beta$)", "#4C72B0", "^"),
+                 "mappo_e": ("Energy MAPPO ($\\beta$, 3 seeds)", "#DD8452", "o")}
+        for ax, key, lab in ((axes[0], "reward", "Service reward"), (axes[1], "urllc_sla", "URLLC SLA met")):
+            for c, (name, col, mk) in style.items():
+                pts = sorted(en["curves"][c].values(), key=lambda r: r["saving"])
+                if not pts:
+                    continue
+                ax.plot([100 * r["saving"] for r in pts], [r[key] for r in pts], marker=mk, color=col, ms=3.5, lw=1, label=name)
+            for k, (lab2, mk) in {"equal": ("Equal split", "x"), "rule_tuned": ("Tuned rule", "D"), "mpc": ("MPC", "v"), "mappo": ("MAPPO (10 seeds)", "*")}.items():
+                r = en["points"][k]
+                ax.plot(100 * r["saving"], r[key], mk, color="k", ms=5 if mk != "*" else 7, label=lab2, ls="none")
+            ax.set_xlabel("Energy saving vs always-on (%)"); ax.set_ylabel(lab); ax.grid(lw=0.3, alpha=0.5)
+        axes[1].legend(fontsize=5.5, ncol=2, loc="lower right", bbox_to_anchor=(1.0, 0.09))
+        axes[0].set_title("(a) Service reward against energy saving", fontsize=8)
+        axes[1].set_title("(b) URLLC SLA against energy saving", fontsize=8)
+        fig.tight_layout(); fig.savefig(FIG / "energy_pareto.pdf"); plt.close(fig)
     print("wrote", OUT, FIG)
 
 

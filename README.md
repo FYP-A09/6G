@@ -135,6 +135,12 @@ every number is in `reports/unified/` (`paper_stats.json` for the 25-cell compar
   capacity loss 0.656 vs 0.547 (URLLC SLA 87% vs 58%), interference 0.819 (within 0.002 of the tuned rule), flash crowd
   0.582 vs 0.563, outage 0.345 vs 0.298. Under overload (outage, flash crowd) the twin gate is still better. Training on events
   without the capacity input gives most of the gain except under capacity loss (0.600).
+- **Energy-aware slicing** (`energy.py`, `energy.json`, `energy_city.json`): the idle share is switched-off capacity, and cell
+  power follows the EARTH macro base-station model (1344 W on, 450 W asleep). MAPPO trained on reward minus beta x active
+  fraction dominates the trade-off on the held-out week. At beta 0.1 it saves 9.8% of power at service reward 0.907 (always-on
+  MAPPO 0.908); at beta 0.2 it saves 12.4% at 0.905. A muting MPC gives 14.5% at 0.881, and a muting rule 13.7% at 0.876.
+  Run zero-shot on all 10,000 cells for a week, the beta 0.2 actors save 39% (885 of 2,258 MWh, about 46 GWh a year) at
+  reward 0.993 vs 0.994 and an unchanged URLLC SLA (99.8%). The demo has an energy panel.
 - **Statistics** (`stats_extra.json`): Holm-corrected Wilcoxon p = 0.006 for the PPO-family gains on both windows, Cohen's d_z about 20;
   the off-policy learner's bootstrap interval on the week includes zero. The shared actor takes 0.18 ms per decision for 25 cells and
   28 ms for 10,000 cells on one CPU thread.

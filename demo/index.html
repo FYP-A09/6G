@@ -167,6 +167,21 @@ code{font-size:14px;overflow-wrap:anywhere;color:var(--mute)}
   </div>
 </div></section>
 
+<section class="band" style="padding-top:0" id="ensec" hidden><div class="wrap grid2">
+  <div class="card">
+    <h2>Energy against service</h2>
+    <p class="small">The idle share of each action is capacity the cell switches off (muted carriers or antenna chains). Cell power follows the EARTH macro base-station model: 1344 W always on, 450 W with everything asleep. Each curve sweeps one controller's energy setting on the held-out week (25 cells).</p>
+    <div class="seg" id="enaxis" style="margin:8px 0"></div>
+    <div class="fig" id="enchart"><svg></svg></div>
+    <div class="keys" id="enkeys"></div>
+  </div>
+  <div class="card">
+    <h2 id="encitytitle">All 10,000 cells for a week</h2>
+    <p class="small" id="encitytext"></p>
+    <div id="encity"></div>
+  </div>
+</div></section>
+
 <footer class="band" style="padding-top:0"><div class="wrap">
   <p class="small">Data: Telecom Italia Big Data Challenge, Milan grid, Nov–Dec 2013 (Open Database License). Rewards and SLA outcomes come from the project's calibrated QoS model; the learned controllers were trained on days 1–40 and are tested here on days they never saw. Rebuild with <code>python src/unified/demo_export.py</code>.</p>
 </div></footer>
@@ -386,6 +401,44 @@ function drawWiSide() {
   $("witext").textContent = `Axis from ${lo.toFixed(1)} to ${hi.toFixed(1)}. The white tick marks each controller on the normal day. Best under this event: ${best[0]} (${best[1][0].toFixed(3)}). MAPPO loses ${(mp[1] - mp[0]).toFixed(3)} against its normal day and keeps the URLLC SLA in ${Math.round(100 * mp[2])}% of decisions.`;
 }
 
+const EN = T && T.energy;
+const ENC = {rule_e: ["Energy rule", "--mmtc"], mpc_e: ["Energy MPC", "--embb"], mappo_e: ["Energy MAPPO", "--rose"]};
+
+function drawEnergy() {
+  const s = $("enchart").firstElementChild, W = s.clientWidth, H = s.clientHeight, yi = st.enaxis === "urllc" ? 2 : 1;
+  const all = Object.values(EN.curves).flat().concat(Object.values(EN.points));
+  const xs = all.map(p => p[0]), ys = all.map(p => p[yi]);
+  const xhi = Math.ceil(Math.max(...xs) / 5) * 5 || 5, ylo = Math.floor(Math.min(...ys) * 20) / 20, yhi = Math.min(1, Math.ceil(Math.max(...ys) * 20) / 20);
+  const m = {l: 48, r: 14, t: 12, b: 34};
+  const x = v => m.l + (W - m.l - m.r) * v / xhi, y = v => m.t + (H - m.t - m.b) * (yhi - v) / (yhi - ylo);
+  let g = "";
+  for (let v = ylo; v <= yhi + 1e-9; v += 0.05) g += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${m.l - 8}" y="${y(v) + 4}" text-anchor="end">${v.toFixed(2)}</text>`;
+  for (let v = 0; v <= xhi; v += xhi > 20 ? 10 : 5) g += `<text x="${x(v)}" y="${H - 16}" text-anchor="middle">${v}%</text>`;
+  g += `<text x="${(m.l + W - m.r) / 2}" y="${H - 2}" text-anchor="middle">energy saved against always-on</text>`;
+  for (const [c, pts] of Object.entries(EN.curves)) {
+    const col = `var(${ENC[c][1]})`, p = pts.map((q, i) => `${i ? "L" : "M"}${x(q[0]).toFixed(1)},${y(q[yi]).toFixed(1)}`).join("");
+    g += `<path d="${p}" fill="none" stroke="${col}" stroke-width="2"/>` + pts.map(q => `<circle cx="${x(q[0])}" cy="${y(q[yi])}" r="3.5" fill="${col}"><title>${esc(ENC[c][0])}, ${esc(q[3])}: ${q[0].toFixed(1)}% saved, ${q[yi].toFixed(3)}</title></circle>`).join("");
+  }
+  const lab = {equal: "Equal", rule_tuned: "Tuned rule", mpc: "MPC", mappo: "MAPPO"};
+  for (const [k, q] of Object.entries(EN.points)) g += `<rect x="${x(q[0]) - 4}" y="${y(q[yi]) - 4}" width="8" height="8" fill="var(--ink)"><title>${esc(lab[k] || k)}: ${q[0].toFixed(1)}% saved, ${q[yi].toFixed(3)}</title></rect><text x="${x(q[0]) + 8}" y="${y(q[yi]) + (k === "mpc" ? 14 : k === "mappo" ? -4 : 4)}" text-anchor="start">${esc(lab[k] || k)}</text>`;
+  g += `<text x="${m.l + 6}" y="${m.t + 14}" text-anchor="start">${yi === 2 ? "URLLC SLA met" : "Service reward"}</text>`;
+  s.innerHTML = g;
+}
+
+function drawEnergyCity() {
+  const C = EN.city;
+  if (!C) { $("encitytext").textContent = "City-wide run not exported."; return; }
+  const name = {rule_tuned: "Tuned rule (always on)", "rule_e_0.5": "Energy rule, u = 0.5", mappo: "MAPPO (always on)"};
+  const label = k => name[k] || (k.startsWith("mappo_e") ? `Energy MAPPO, beta = ${k.slice(7)}` : k);
+  const rows = Object.entries(C.rows);
+  const best = rows.filter(([k]) => k.startsWith("mappo_e"))[0];
+  $("encitytext").textContent = `The 25-cell controllers run zero-shot on the whole city for the held-out week (16–22 Dec). Always on, the grid would draw ${C.always_on_MWh_week.toLocaleString()} MWh.` +
+    (best ? ` Energy-aware MAPPO saves ${(100 * best[1].saving).toFixed(1)}% (${(C.always_on_MWh_week - best[1].energy_MWh_week).toFixed(0)} MWh) and keeps the URLLC SLA in ${(100 * best[1].urllc_sla).toFixed(1)}% of decisions.` : "") +
+    (C.rows["rule_e_0.5"] ? ` The energy rule switches off more (${(100 * C.rows["rule_e_0.5"].saving).toFixed(0)}%), but its service stays at the always-on rule's lower level.` : "");
+  $("encity").innerHTML = `<div class="scroll"><table class="res"><thead><tr><th>Controller</th><th>Reward</th><th>URLLC SLA</th><th>Saved</th><th>MWh/week</th></tr></thead><tbody>` +
+    rows.map(([k, r]) => `<tr class="${k.startsWith("mappo_e") ? "sel" : ""}"><td>${esc(label(k))}</td><td>${r.reward.toFixed(3)}</td><td>${(100 * r.urllc_sla).toFixed(1)}%</td><td>${(100 * r.saving).toFixed(1)}%</td><td>${r.energy_MWh_week.toFixed(0)}</td></tr>`).join("") + "</tbody></table></div>";
+}
+
 function headline() {
   const d = D[st.day], u = id => Math.round(100 * d.runs[id].sla[1]);
   $("title").innerHTML = `On ${dayLabel(st.day)}, MAPPO meets the URLLC SLA in <b>${u("mappo")}%</b> of decisions; the default rule, ${u("rule_now")}%`;
@@ -406,6 +459,15 @@ function start() {
   const setWn = () => seg("wins", [["week", "Held-out week"], ["holiday", "Holiday window"]], st.win, v => { st.win = v; setWn(); drawSeries(); });
   const setRw = () => seg("rwins", [["week", "Held-out week"], ["holiday", "Holiday window"]], st.rwin, v => { st.rwin = v; setRw(); drawResults(); });
   setDays(); setSl(); setMd(); setCc(); setCt(); setWn(); setRw();
+  if (EN) {
+    $("ensec").hidden = false;
+    st.enaxis = "reward";
+    const setEa = () => seg("enaxis", [["reward", "Service reward"], ["urllc", "URLLC SLA"]], st.enaxis, v => { st.enaxis = v; setEa(); drawEnergy(); });
+    setEa();
+    $("enkeys").innerHTML = Object.entries(ENC).map(([, v]) => `<span><i style="background:var(${v[1]})"></i>${esc(v[0])}</span>`).join("") + `<span><i style="background:var(--ink)"></i>always-on controllers</span>`;
+    drawEnergy(); drawEnergyCity();
+    new ResizeObserver(drawEnergy).observe($("enchart"));
+  }
   if (WI) {
     $("wisec").hidden = false;
     Object.assign(st, {wis: "flash", wiv: "reactive", wil: "mappo_s0"});

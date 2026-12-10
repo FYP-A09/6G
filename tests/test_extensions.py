@@ -105,3 +105,20 @@ def test_event_env_adds_capacity_input_and_restores_after_each_episode():
         outside = np.ones(env.T, bool); outside[a:b] = False
         assert np.allclose(env.demand[outside], env.base_demand[outside])
         assert np.all(env.capacity_factor[outside] == 1.0) and np.all(env.coupling_factor[outside] == 1.0)
+
+
+def test_energy_power_model_and_penalised_reward():
+    from unified.energy import P_FLOOR, P_ON, EnergyEnv, mpc_e, power
+    assert power(np.array([1.0]))[0] == P_ON and power(np.array([0.0]))[0] == P_FLOOR
+    rng = np.random.default_rng(2)
+    cells = block_cells(3)
+    demand = rng.uniform([10, 1, 0.5], [70, 12, 6], size=(40, 9, 3))
+    env = EnergyEnv(demand, grid_neighbours(cells), ModelConfig(), episode_len=10, start_range=(0, 5), forecast=demand.copy(), beta=0.2)
+    env.reset(start=0)
+    act = np.tile([0.4, 0.2, 0.1, 0.3], (9, 1))
+    _, r, _, _, info = env.step(act)
+    assert np.allclose(info["active"], 0.7) and np.allclose(r, info["service_reward"] - 0.2 * 0.7)
+    p = {"m_e": 0.1, "m_u": 0.25, "m_m": 0.25, "lam": 0.0}
+    env.reset(start=0)
+    a0, a1 = mpc_e(p, 0.0)(env, None), mpc_e(p, 5.0)(env, None)
+    assert np.allclose(a0.sum(axis=1), 1) and a1[:, 3].mean() >= a0[:, 3].mean()
