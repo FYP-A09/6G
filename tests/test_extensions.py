@@ -135,3 +135,28 @@ def test_transformer_forecasters_predict_six_steps_as_a_nonnegative_residual(kin
     if kind == "patchtst":   # channel independence: a change in one cell does not move another cell's forecast
         x2 = x.clone(); x2[:, 3] += 1.0
         assert torch.allclose(model(x2, None, None)[:, 5], y[:, 5], atol=1e-6)
+
+
+def test_residual_actor_starts_at_the_rule_and_lagrangian_penalises_urllc_violation():
+    from unified.marl_v2_safe import SafeEnv, base_split, combine, wrap
+    rng = np.random.default_rng(4)
+    cells = block_cells(5)
+    demand = rng.uniform([10, 1, 0.5], [70, 12, 6], size=(80, 25, 3))
+    kw = dict(episode_len=10, start_range=(0, 50), forecast=demand.copy(), events=False, cap_obs=False)
+    env = SafeEnv(demand, grid_neighbours(cells), ModelConfig(), residual=True, **kw)
+    obs = env.reset(start=0)
+    assert env.obs_dim == 21 and obs.shape == (25, 21) and np.allclose(obs[:, -4:], base_split(env))
+    uniform = np.full((25, 4), 0.25, np.float32)                 # softmax(0): the zero-initialised residual
+    assert np.allclose(combine(base_split(env), uniform), base_split(env), atol=1e-6)
+    pol = wrap(lambda e, o: np.full((o.shape[0], 4), 0.25, np.float32), residual=True, cap_obs=False)
+    assert np.allclose(pol(env, obs[:, :17]), base_split(env), atol=1e-6)
+    lag = SafeEnv(demand, grid_neighbours(cells), ModelConfig(), lagrange=True, **kw)
+    lag.lam = 2.0
+    lag.reset(start=0)
+    starve = np.tile([0.97, 0.01, 0.01, 0.01], (25, 1))       # URLLC starved: violations everywhere
+    _, r, team, _, info = lag.step(starve)
+    c = info["urllc_violation"]
+    assert c.mean() > 0.5
+    plain = 0.5 * r + 0.5 * (lag.nbr_matrix @ r)
+    assert np.allclose(team, plain - 2.0 * (0.5 * c + 0.5 * (lag.nbr_matrix @ c)))
+    assert np.isclose(lag.pop_cost(), c.mean()) and lag.cost_n == 0

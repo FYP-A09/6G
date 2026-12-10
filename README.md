@@ -139,6 +139,14 @@ every number is in `reports/unified/` (`paper_stats.json` for the 25-cell compar
   capacity loss 0.656 vs 0.547 (URLLC SLA 87% vs 58%), interference 0.819 (within 0.002 of the tuned rule), flash crowd
   0.582 vs 0.563, outage 0.345 vs 0.298. Under overload (outage, flash crowd) the twin gate is still better. Training on events
   without the capacity input gives most of the gain except under capacity loss (0.600).
+- **Residual and URLLC-constrained actors** (`marl_v2_safe.py`, `marl_v2_safe.json`, 4 variants x 10 seeds):
+  a *residual* actor multiplies the tuned rule's split by softmax(z) (zero-initialised, so it starts at the rule);
+  a *constrained* actor is Lagrangian MAPPO with a 99.5% URLLC target (dual ascent on the multiplier). The residual actor,
+  trained on ordinary traffic only, matches MAPPO on the held-out week (0.908, URLLC 99.1% vs 92.3% for the tuned rule),
+  is the best controller under random events (0.8994 vs 0.8983 capacity-aware, 0.8932 MAPPO; worst-episode URLLC 98% vs 65%),
+  and in the unseen what-if tests matches or beats the tuned rule everywhere (outage 0.414 vs 0.415 with URLLC 90%;
+  capacity loss and interference better on 10/10 seeds). The constrained actor reaches 99.6% URLLC under random events
+  but only 68% around the unseen outage: a constraint on average compliance does not protect the tail.
 - **Energy-aware slicing** (`energy.py`, `energy.json`, `energy_city.json`): the idle share is switched-off capacity, and cell
   power follows the EARTH macro base-station model (1344 W on, 450 W asleep). MAPPO trained on reward minus beta x active
   fraction dominates the trade-off on the held-out week. At beta 0.1 it saves 9.8% of power at service reward 0.907 (always-on

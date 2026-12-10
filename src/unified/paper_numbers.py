@@ -357,7 +357,8 @@ def main():
         wlab = {"equal": "Equal split", "rule_fc": "Expert rule, TGNN forecast", "rule_tuned": "Tuned rule, TGNN forecast",
                 "mpc": "MPC, TGNN forecast", "ippo": "IPPO (10 seeds)", "mappo": "MAPPO (10 seeds)",
                 "mappogate": "MAPPO + twin gate (10 seeds)", "capmappo": "Capacity-aware MAPPO (10 seeds)",
-                "evmappo": "Event-trained MAPPO (10 seeds)"}
+                "evmappo": "Event-trained MAPPO (10 seeds)", "resmappo": "Residual on the tuned rule (10 seeds)",
+                "lagmappo": "URLLC-constrained MAPPO (10 seeds)"}
         wlab = {k: v for k, v in wlab.items() if all(k in wi[sc][var]["summary"] for sc, var, _, _ in cols)}
         get = lambda S, k, f: S[k][f]["mean"] if isinstance(S[k][f], dict) else S[k][f]
         wrows = []
@@ -373,12 +374,12 @@ def main():
         (OUT / "tab_whatif.tex").write_text("\n".join(wrows) + "\n", encoding="utf-8")
         for sc, var, S2, V2 in cols:
             S = wi[sc][var]["summary"]
-            for k, K in (("equal", "Equal"), ("rule_fc", "Rule"), ("rule_tuned", "Tuned"), ("mpc", "Mpc"), ("ippo", "Ippo"), ("mappo", "Mappo"), ("mappogate", "Gate"), ("capmappo", "Cap"), ("evmappo", "Ev")):
+            for k, K in (("equal", "Equal"), ("rule_fc", "Rule"), ("rule_tuned", "Tuned"), ("mpc", "Mpc"), ("ippo", "Ippo"), ("mappo", "Mappo"), ("mappogate", "Gate"), ("capmappo", "Cap"), ("evmappo", "Ev"), ("resmappo", "Res"), ("resevmappo", "ResEv"), ("lagmappo", "Lag"), ("reslagmappo", "ResLag")):
                 if k not in S:
                     continue
                 mac += macro(f"wi{S2}{V2}{K}", F3(get(S, k, "reward"))) + macro(f"wi{S2}{V2}{K}Drop", F3(get(S, k, "drop")))
                 mac += macro(f"wi{S2}{V2}{K}Urllc", f"{100 * get(S, k, 'urllc_sla'):.0f}")
-            for fam, K in (("ippo", "Ippo"), ("mappo", "Mappo"), ("mappogate", "Gate"), ("capmappo", "Cap"), ("evmappo", "Ev")):
+            for fam, K in (("ippo", "Ippo"), ("mappo", "Mappo"), ("mappogate", "Gate"), ("capmappo", "Cap"), ("evmappo", "Ev"), ("resmappo", "Res"), ("resevmappo", "ResEv"), ("lagmappo", "Lag"), ("reslagmappo", "ResLag")):
                 if f"{fam}_vs_best" not in S:
                     continue
                 g = S[f"{fam}_vs_best"]
@@ -393,6 +394,44 @@ def main():
         worst_cap = min(r["events"] for r in runs["cap_events"].values())
         best_orig = max(r["events"] for r in runs["original"].values())
         mac += macro("evAllAbove", "every" if worst_cap > best_orig else "most")
+
+    # ---------------- residual and URLLC-constrained actors (marl_v2_safe.json) ----------------
+    if (REP / "marl_v2_safe.json").exists():
+        sj = J("marl_v2_safe.json")
+        sf, sr = sj["summary"], sj["runs"]
+        slab = {"rule_tuned": "Tuned rule, TGNN forecast", "mappo": "MAPPO", "cap_events": "Capacity-aware, event-trained MAPPO",
+                "res": "Residual on the tuned rule", "res_ev": "Residual, event-trained", "lag_ev": "URLLC-constrained, event-trained",
+                "res_lag_ev": "Residual and constrained, event-trained"}
+        skey = {"rule_tuned": "Tuned", "mappo": "Mappo", "cap_events": "Cap", "res": "Res", "res_ev": "ResEv", "lag_ev": "Lag", "res_lag_ev": "ResLag"}
+        cols_s = ("week", "week_urllc", "events", "events_urllc")
+        best_s = {c: max(sf[k][c]["mean"] for k in slab if k in sf) for c in cols_s}
+        srows = []
+        for k, lab in slab.items():
+            if k not in sf:
+                continue
+            cells = []
+            for c in cols_s:
+                v, sd = sf[k][c]["mean"], sf[k][c]["sd"]
+                txt = f"{100 * v:.1f}" if "urllc" in c else f"{v:.4f}"
+                rounded_best = f"{100 * best_s[c]:.1f}" if "urllc" in c else f"{best_s[c]:.4f}"
+                txt = f"\\textbf{{{txt}}}" if txt == rounded_best else txt
+                if sf[k]["seeds"] > 1:
+                    txt += f"{{\\tiny$\\pm${100 * sd:.1f}}}" if "urllc" in c else f"{{\\tiny$\\pm${sd:.4f}}}"
+                cells.append(txt)
+            # worst random-event episode (URLLC) and seeds above the best MAPPO seed under events
+            worst = np.mean([min(r["events_urllc_per_ep"]) for r in sr[k].values()])
+            cells.append(f"{100 * worst:.0f}")
+            srows.append(f"{lab}{' (' + str(sf[k]['seeds']) + ' seeds)' if sf[k]['seeds'] > 1 else ''} & " + " & ".join(cells) + " \\\\")
+            K = skey[k]
+            mac += macro(f"sf{K}Week", f"{sf[k]['week']['mean']:.4f}") + macro(f"sf{K}Events", f"{sf[k]['events']['mean']:.4f}")
+            mac += macro(f"sf{K}WeekUr", f"{100 * sf[k]['week_urllc']['mean']:.1f}") + macro(f"sf{K}EventsUr", f"{100 * sf[k]['events_urllc']['mean']:.1f}")
+            mac += macro(f"sf{K}Worst", f"{100 * worst:.0f}")
+        (OUT / "tab_safe.tex").write_text("\n".join(srows) + "\n", encoding="utf-8")
+        mac += macro("sfTarget", f"{100 * (1 - sj['d_urllc']):.1f}")
+        for k, K in (("res_ev", "ResEv"), ("lag_ev", "Lag"), ("res_lag_ev", "ResLag"), ("res", "Res")):
+            if k in sr and "mappo" in sr:
+                above = sum(r["events"] > max(x["events"] for x in sr["mappo"].values()) for r in sr[k].values())
+                mac += macro(f"sf{K}AboveMappo", f"{above}/{len(sr[k])}")
 
     # ---------------- energy-aware slicing (energy.json, energy_city.json) ----------------
     if (REP / "energy.json").exists():

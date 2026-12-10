@@ -35,11 +35,13 @@ from unified.city_control import DEFAULT_UTIL, learners, mpc_city, rule, run_day
 from unified.data import GRID, grid_neighbours  # noqa: E402
 from unified.env import ModelConfig, UnifiedSlicingEnv, equal_split  # noqa: E402
 from unified.marl_v2_events import load as ev_load  # noqa: E402
+from unified.marl_v2_safe import load as safe_load  # noqa: E402
 from unified.marl_v2_gate import MARGIN, TUNED, predicted_reward  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 CK = ROOT / "data" / "processed" / "unified"
 REP = ROOT / "reports" / "unified"
+SAFE_FAM = {"res": "resmappo", "res_ev": "resevmappo", "lag_ev": "lagmappo", "res_lag_ev": "reslagmappo"}
 DAY, DAYX = 144, 47
 R0, SIDE = 35, 30
 CELLS = np.array([r * GRID + c for r in range(R0, R0 + SIDE) for c in range(R0, R0 + SIDE)])
@@ -219,6 +221,9 @@ def main():
             for f in sorted(CK.glob("marl_v2_events_*.pt")):           # capacity-aware / event-trained actors
                 var, sd = f.stem.replace("marl_v2_events_", "").rsplit("_", 1)
                 learned.append(({"cap_events": "capmappo", "events_only": "evmappo"}[var] + f"_s{sd}", ev_load(f, env.nbr_matrix)[0]))
+            for f in sorted(CK.glob("marl_v2_safe_*.pt")):             # residual / constrained actors (marl_v2_safe.py)
+                var, sd = f.stem.replace("marl_v2_safe_", "").rsplit("_", 1)
+                learned.append((SAFE_FAM[var] + f"_s{sd}", safe_load(f, env.nbr_matrix)[0]))
             for name, pol in base_ctrls + learned:
                 a = time.time()
                 R, OK = run_day(env, pol, 1)
@@ -230,12 +235,12 @@ def main():
                        "block_day_reward": float(R[:, up].mean())}
                 row["drop"] = row["nominal_reward"] - row["reward"]
                 res[name] = row
-                if name in ("equal", "rule_fc", "rule_tuned", "mpc", "mappo_s0", "mappogate_s0", "capmappo_s0"):
+                if name in ("equal", "rule_fc", "rule_tuned", "mpc", "mappo_s0", "mappogate_s0", "capmappo_s0", "resmappo_s0", "lagmappo_s0"):
                     demo[f"{which}_{variant}_{name}"] = R[:, A].mean(axis=1).astype(np.float32)
                     demo[f"{which}_{variant}_{name}_nominal"] = Rn[:, A].mean(axis=1).astype(np.float32)
                 print(which, variant, name, {k: round(v, 4) for k, v in row.items()}, f"({time.time() - a:.0f}s)", flush=True)
             summ = {n: res[n] for n, _ in base_ctrls}
-            for fam in ("ippo", "mappo", "mappogate", "capmappo", "evmappo"):
+            for fam in ("ippo", "mappo", "mappogate", "capmappo", "evmappo") + tuple(SAFE_FAM.values()):
                 rs = [res[n] for n in res if n.startswith(fam + "_")]
                 if len(rs) < 2:
                     continue
