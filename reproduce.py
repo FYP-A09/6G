@@ -71,11 +71,13 @@ STAGES = [
     Stage("fquality", "Forecast-error sweep for rule, MPC, IPPO and MAPPO", [py("forecast_quality.py")], [REP + "forecast_quality.json"], hours=1.5),
     Stage("gateeval", "Gate false-approval and false-rejection rates, conformal variant", [py("gate_eval.py")], [REP + "gate_eval.json"], hours=1.0),
     Stage("fbase", "Forecasting baselines at 10, 30 and 60 minutes", [py("forecast_baselines.py")], [REP + "forecast_baselines.json"], hours=1.5),
-    Stage("fseeds", "Seeds 1-2 of every forecaster and Graph WaveNet (seeds 0-2)",
+    Stage("fseeds", "Seeds 1-2 of every forecaster; Graph WaveNet, PatchTST and iTransformer (seeds 0-2)",
           [py("forecast_seeds.py", "train", k, s) for k, s in (("tgnn", 1), ("tgnn", 2), ("gwn", 0), ("gwn", 1), ("gwn", 2), ("stid", 1), ("stid", 2))]
+          + [py("forecast_seeds.py", "train", k, s) for k in ("patchtst", "itrans") for s in (0, 1, 2)]
           + [py("forecast_seeds.py", "eval", k, s) for k, s in (("tabular", 1), ("tabular", 2), ("stid", 1), ("stid", 2), ("gwn", 0), ("gwn", 1), ("gwn", 2), ("tgnn", 1), ("tgnn", 2))]
+          + [py("forecast_seeds.py", "eval", k, s) for k in ("patchtst", "itrans") for s in (0, 1, 2)]
           + [py("forecast_seeds.py", "summary")],
-          [REP + "forecast_seeds.json"], train=True, hours=8.0),
+          [REP + "forecast_seeds.json"], train=True, hours=12.0),
     Stage("city", "Zero-shot control of all 10,000 cells on the 16 test days", [py("city_control.py")],
           [REP + "city_control.json", CK + "city_control_demo.npz"], hours=2.0),
     Stage("uqmpc", "Uncertainty-aware MPC with conformal quantiles of the forecast error", [py("uq_mpc.py")],

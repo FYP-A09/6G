@@ -122,3 +122,16 @@ def test_energy_power_model_and_penalised_reward():
     env.reset(start=0)
     a0, a1 = mpc_e(p, 0.0)(env, None), mpc_e(p, 5.0)(env, None)
     assert np.allclose(a0.sum(axis=1), 1) and a1[:, 3].mean() >= a0[:, 3].mean()
+
+
+@pytest.mark.parametrize("kind", ["patchtst", "itrans"])
+def test_transformer_forecasters_predict_six_steps_as_a_nonnegative_residual(kind):
+    from unified.forecast_transformers import MODELS
+    torch.manual_seed(0)
+    model = MODELS[kind]().eval()
+    x = torch.rand(2, 16, 12, 9)
+    y = model(x, None, None)
+    assert y.shape == (2, 16, 6, 3) and bool((y >= 0).all())
+    if kind == "patchtst":   # channel independence: a change in one cell does not move another cell's forecast
+        x2 = x.clone(); x2[:, 3] += 1.0
+        assert torch.allclose(model(x2, None, None)[:, 5], y[:, 5], atol=1e-6)

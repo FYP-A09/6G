@@ -109,6 +109,10 @@ every number is in `reports/unified/` (`paper_stats.json` for the 25-cell compar
 - **Forecaster seeds and Graph WaveNet** (`forecast_seeds.json`, 3 seeds each): the seed spread is under one point on the week.
   Graph WaveNet trained under the same budget beats our TGNN at every horizon (week 29.6 vs 27.4% at 10 min, 56.7 vs 51.8% at 60 min;
   holiday 23.7 vs 19.7% and 27.6 vs 17.0%). The TGNN stays ahead of ridge, LightGBM and STID at 10 and 30 min.
+- **Transformer forecasters** (`forecast_transformers.py`, PatchTST and iTransformer, ~75k parameters, same budget, 3 seeds):
+  on the week both beat the TGNN at every horizon (iTransformer 29.6/41.2/54.4%, PatchTST 28.3/39.8/53.9% vs TGNN 27.4/37.8/51.8%)
+  but not Graph WaveNet. On the holiday window the channel-independent PatchTST is no better than the TGNN (18.8 vs 19.7% at 10 min),
+  while iTransformer, which attends across cells, stays near Graph WaveNet at 10 min (23.1 vs 23.7%) and is unstable at 60 min.
 - **Graph WaveNet in the control loop** (`gwn_control.json`): the better forecast helps the controllers that use it directly
   (default rule +0.006 on the week, 7/7 days; +0.010 on the holiday window, 9/9), the tuned rule a little (+0.003/+0.007),
   and the MPC and the learners not at all.

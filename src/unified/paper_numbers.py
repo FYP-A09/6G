@@ -241,6 +241,11 @@ def main():
         if fs and "gwn" in fs["seeds"]:
             flabel = {k: v for k, v in flabel.items() if k != "tgnn_v2"} | {"gwn": "Graph WaveNet \\cite{wu2019gwnet}", "tgnn_v2": flabel["tgnn_v2"]}
             fkey["gwn"] = "Gwn"
+        # PatchTST and iTransformer (forecast_transformers.py), when evaluated over seeds
+        for k, lab, K in (("patchtst", "PatchTST \\cite{nie2023patchtst}", "Patch"), ("itrans", "iTransformer \\cite{liu2024itransformer}", "Itr")):
+            if fs and fs["seeds"].get(k, 0) > 1:
+                flabel = {o: v for o, v in flabel.items() if o != "tgnn_v2"} | {k: lab, "tgnn_v2": flabel["tgnn_v2"]}
+                fkey[k], seedkey[k] = K, k
 
         def fval(k, wn, h, reg):
             """(mean reduction %, sd over seeds % or None) averaged over the three slices."""
@@ -258,7 +263,7 @@ def main():
                     v, sd = fval(k, wn, h, reg)
                     best = max(fval(o, wn, h, reg)[0] for o in flabel)
                     txt = "$<{-}100$" if v < -100 else f"{v:.1f}"
-                    txt = f"\\textbf{{{txt}}}" if v == best else txt
+                    txt = f"\\textbf{{{txt}}}" if round(v, 1) == round(best, 1) else txt
                     cells.append(txt + (f"{{\\tiny$\\pm${sd:.1f}}}" if sd is not None else ""))
             frows.append(f"{lab} & " + " & ".join(cells) + " \\\\")
         (OUT / "tab_fcbase.tex").write_text("\n".join(frows) + "\n", encoding="utf-8")

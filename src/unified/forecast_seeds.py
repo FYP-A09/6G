@@ -36,6 +36,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from unified import forecast_ablation as fa  # noqa: E402
 from unified import forecast_baselines as fb  # noqa: E402
 from unified import forecast_city_v2 as v2  # noqa: E402
+from unified.forecast_transformers import MODELS as TF_MODELS  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 CK = ROOT / "data" / "processed" / "unified"
@@ -102,13 +103,18 @@ def gwn_windows(D, ts, cells, cs, t0):
         v2.WINDOW = old
 
 
-def train_gwn(seed, epochs=20, steps=1500):
+def ckpt_name(kind, seed):
+    return f"gwn_city_seed{seed}.pt" if kind == "gwn" else f"{kind}_city_seed{seed}.pt"
+
+
+def train_gwn(seed, epochs=20, steps=1500, kind="gwn"):
+    """Graph WaveNet, or a transformer of forecast_transformers.py, under the same budget and protocol."""
     grid, scale = fa.setup()
     cs, _ = fa.stats(grid, scale)
     torch.manual_seed(seed); rng = np.random.default_rng(seed)
     D = v2.load_range(grid, scale, 0, v2.VAL_DAYS[1] * DAY)
     A = grid_adjacency()
-    model = GWN()
+    model = GWN() if kind == "gwn" else TF_MODELS[kind]()
     opt = torch.optim.Adam(model.parameters(), lr=1e-3)
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=epochs * steps)
     bad = set(v2.EXCLUDE_DAYS)
@@ -135,9 +141,9 @@ def train_gwn(seed, epochs=20, steps=1500):
         hist.append(round(v, 5))
         if v < best:
             best, state = v, {k: p.clone() for k, p in model.state_dict().items()}
-        print(f"gwn s{seed} epoch {ep + 1}/{epochs}: val {v:.5f} ({time.time() - a:.0f}s)", flush=True)
-    torch.save({"state": state, "cell_scale": cs, "val_history": hist, "seconds": round(time.time() - t_start)},
-               CK / f"gwn_city_seed{seed}.pt")
+        print(f"{kind} s{seed} epoch {ep + 1}/{epochs}: val {v:.5f} ({time.time() - a:.0f}s)", flush=True)
+    torch.save({"state": state, "cell_scale": cs, "val_history": hist, "seconds": round(time.time() - t_start),
+                "params": sum(p.numel() for p in model.parameters())}, CK / ckpt_name(kind, seed))
 
 
 def gwn_predict(model, D, t0, ts, cs, h, chunk=8):
@@ -160,8 +166,8 @@ def gwn_predict(model, D, t0, ts, cs, h, chunk=8):
 def train(kind, seed):
     torch.set_num_threads(int(sys.argv[4]) if len(sys.argv) > 4 else 3)
     torch.set_flush_denormal(True)
-    if kind == "gwn":
-        return train_gwn(seed)
+    if kind == "gwn" or kind in TF_MODELS:
+        return train_gwn(seed, kind=kind)
     grid, scale = fa.setup()
     cs, _ = fa.stats(grid, scale)
     if kind == "tgnn":
@@ -190,9 +196,9 @@ def evaluate(kind, seed):
         tab = fb.fit_tabular(Xtr, np.random.default_rng(seed)); del Xtr
         names = ("linear", "lightgbm")
     else:
-        path = {"tgnn": f"tgnn_city_v2_seed{seed}.pt", "stid": f"stid_city_seed{seed}.pt", "gwn": f"gwn_city_seed{seed}.pt"}[kind]
+        path = {"tgnn": f"tgnn_city_v2_seed{seed}.pt", "stid": f"stid_city_seed{seed}.pt"}.get(kind) or ckpt_name(kind, seed)
         ck = torch.load(CK / path, weights_only=False)
-        model = {"tgnn": v2.CityTGNN, "stid": lambda: fb.STID(GRID * GRID), "gwn": GWN}[kind]()
+        model = ({"tgnn": v2.CityTGNN, "stid": lambda: fb.STID(GRID * GRID), "gwn": GWN} | TF_MODELS)[kind]()
         model.load_state_dict(ck["state"]); model.eval()
         mcs = ck.get("cell_scale", cs)
         names = (kind,)
@@ -236,7 +242,7 @@ def evaluate(kind, seed):
                 p = v2.predict(model, D, t0, ts, mcs) if h == 1 else fb.tgnn_recursive(model, D, t0, ts, mcs, h)
                 accs["tgnn"] = fb.Acc(regs); accs["tgnn"].add(p, truth)
             else:
-                accs["gwn"] = fb.Acc(regs); accs["gwn"].add(gwn_predict(model, D, t0, ts, mcs, h), truth)
+                accs[kind] = fb.Acc(regs); accs[kind].add(gwn_predict(model, D, t0, ts, mcs, h), truth)
             hres = {k: v.result() for k, v in accs.items()}
             for k in hres:
                 for r in regs:
