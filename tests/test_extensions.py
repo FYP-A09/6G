@@ -88,3 +88,20 @@ def test_capacity_factor_lowers_capacity_only_where_applied():
     env.capacity_factor = np.ones((env.T, env.N)); env.capacity_factor[1, 0] = 0.6
     cap = env.capacity_at(1)
     assert cap[0] == pytest.approx(0.6 * full[0]) and np.allclose(cap[1:], full[1:])
+
+
+def test_event_env_adds_capacity_input_and_restores_after_each_episode():
+    from unified.marl_v2_events import EventEnv
+    rng = np.random.default_rng(1)
+    cells = block_cells(5)
+    demand = rng.uniform([10, 1, 0.5], [70, 12, 6], size=(200, 25, 3))
+    env = EventEnv(demand, grid_neighbours(cells), ModelConfig(), episode_len=36, start_range=(0, 150),
+                   forecast=demand.copy(), cap_obs=True, events=True, p_event=1.0, event_seed=3)
+    assert env.obs_dim == 18 and env.reset().shape == (25, 18)
+    for _ in range(20):
+        env.reset()
+        assert env.last_event is not None
+        a, b = env._dirty
+        outside = np.ones(env.T, bool); outside[a:b] = False
+        assert np.allclose(env.demand[outside], env.base_demand[outside])
+        assert np.all(env.capacity_factor[outside] == 1.0) and np.all(env.coupling_factor[outside] == 1.0)

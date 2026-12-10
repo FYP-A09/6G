@@ -34,6 +34,7 @@ from unified import forecast_city_v2 as v2  # noqa: E402
 from unified.city_control import DEFAULT_UTIL, learners, mpc_city, rule, run_day  # noqa: E402
 from unified.data import GRID, grid_neighbours  # noqa: E402
 from unified.env import ModelConfig, UnifiedSlicingEnv, equal_split  # noqa: E402
+from unified.marl_v2_events import load as ev_load  # noqa: E402
 from unified.marl_v2_gate import MARGIN, TUNED, predicted_reward  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -215,6 +216,9 @@ def main():
             res = {}
             learned = [(n, p) for n, p, _ in learners(env)]
             learned += [(n.replace("mappo_", "mappogate_"), gated(p)) for n, p in learned if n.startswith("mappo_")]
+            for f in sorted(CK.glob("marl_v2_events_*.pt")):           # capacity-aware / event-trained actors
+                var, sd = f.stem.replace("marl_v2_events_", "").rsplit("_", 1)
+                learned.append(({"cap_events": "capmappo", "events_only": "evmappo"}[var] + f"_s{sd}", ev_load(f, env.nbr_matrix)[0]))
             for name, pol in base_ctrls + learned:
                 a = time.time()
                 R, OK = run_day(env, pol, 1)
@@ -226,13 +230,15 @@ def main():
                        "block_day_reward": float(R[:, up].mean())}
                 row["drop"] = row["nominal_reward"] - row["reward"]
                 res[name] = row
-                if name in ("equal", "rule_fc", "rule_tuned", "mpc", "mappo_s0", "mappogate_s0"):
+                if name in ("equal", "rule_fc", "rule_tuned", "mpc", "mappo_s0", "mappogate_s0", "capmappo_s0"):
                     demo[f"{which}_{variant}_{name}"] = R[:, A].mean(axis=1).astype(np.float32)
                     demo[f"{which}_{variant}_{name}_nominal"] = Rn[:, A].mean(axis=1).astype(np.float32)
                 print(which, variant, name, {k: round(v, 4) for k, v in row.items()}, f"({time.time() - a:.0f}s)", flush=True)
             summ = {n: res[n] for n, _ in base_ctrls}
-            for fam in ("ippo", "mappo", "mappogate"):
+            for fam in ("ippo", "mappo", "mappogate", "capmappo", "evmappo"):
                 rs = [res[n] for n in res if n.startswith(fam + "_")]
+                if len(rs) < 2:
+                    continue
                 summ[fam] = {k: {"mean": float(np.mean([r[k] for r in rs])), "sd": float(np.std([r[k] for r in rs], ddof=1)),
                                  "min": float(np.min([r[k] for r in rs])), "max": float(np.max([r[k] for r in rs]))}
                              for k in rs[0]}

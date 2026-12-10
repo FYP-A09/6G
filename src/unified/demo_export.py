@@ -218,7 +218,8 @@ def whatif_view():
         return None
     W, Z = json.loads(p.read_text(encoding="utf-8")), np.load(z)
     lines = {"equal": "Equal split", "rule_fc": "Expert rule + forecast", "rule_tuned": "Tuned rule + forecast",
-             "mpc": "MPC + forecast", "mappo_s0": "MAPPO", "mappogate_s0": "MAPPO + twin gate"}
+             "mpc": "MPC + forecast", "mappo_s0": "MAPPO", "mappogate_s0": "MAPPO + twin gate",
+             "capmappo_s0": "Capacity-aware MAPPO"}
     r3 = lambda a: [round(float(x), 3) for x in a]
     out = {"block": W["block"], "places": W["places"], "windows": W["windows"], "lines": lines, "scen": {}}
     for which, vs in W["results"].items():
@@ -227,11 +228,12 @@ def whatif_view():
             get = lambda k, f: s[k][f]["mean"] if isinstance(s[k][f], dict) else s[k][f]
             rows = [("Equal split", "equal"), ("Expert rule + forecast", "rule_fc"), ("Tuned rule + forecast", "rule_tuned"),
                     ("MPC + forecast", "mpc"), ("IPPO (10 seeds)", "ippo"), ("MAPPO (10 seeds)", "mappo"),
-                    ("MAPPO + twin gate (10 seeds)", "mappogate")]
+                    ("MAPPO + twin gate (10 seeds)", "mappogate"), ("Capacity-aware MAPPO (10 seeds)", "capmappo")]
+            rows = [(lab, k) for lab, k in rows if k in s]
             out["scen"].setdefault(which, {})[v] = {
                 "bars": {lab: [round(get(k, "reward"), 4), round(get(k, "nominal_reward"), 4), round(get(k, "urllc_sla"), 4)] for lab, k in rows},
-                "series": {k: r3(Z[f"{which}_{v}_{k}"]) for k in lines},
-                "nominal": {k: r3(Z[f"{which}_{v}_{k}_nominal"]) for k in lines}}
+                "series": {k: r3(Z[f"{which}_{v}_{k}"]) for k in lines if f"{which}_{v}_{k}" in Z},
+                "nominal": {k: r3(Z[f"{which}_{v}_{k}_nominal"]) for k in lines if f"{which}_{v}_{k}" in Z}}
     return out
 
 

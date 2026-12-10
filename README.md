@@ -128,6 +128,13 @@ every number is in `reports/unified/` (`paper_stats.json` for the 25-cell compar
   seed (by 0.03, 0.12, 0.14 and 0.02). Around the outage their URLLC SLA drops to 32% against 90% for the tuned rule, because the
   actor cannot see capacity. Running MAPPO behind the twin gate recovers most of the loss (within 0.001-0.02 of the best controller;
   it beats the MPC on 7/10 seeds when the flash crowd is planned). The demo has a What-if lab for all four events.
+- **Capacity-aware actor** (`marl_v2_events.py`, `marl_v2_events.json`, 2 variants x 10 seeds): MAPPO with one extra input
+  (the cell's effective capacity), trained with a random event in 60% of episodes (events differ from the test events).
+  On the held-out week it matches the original on ordinary traffic (0.908) and beats it under random events (0.898 vs 0.893,
+  every seed above every original seed). In the what-if tests it closes 40-90% of the gap to the best controller with no gate:
+  capacity loss 0.656 vs 0.547 (URLLC SLA 87% vs 58%), interference 0.819 (within 0.002 of the tuned rule), flash crowd
+  0.582 vs 0.563, outage 0.345 vs 0.298. Under overload (outage, flash crowd) the twin gate is still better. Training on events
+  without the capacity input gives most of the gain except under capacity loss (0.600).
 - **Statistics** (`stats_extra.json`): Holm-corrected Wilcoxon p = 0.006 for the PPO-family gains on both windows, Cohen's d_z about 20;
   the off-policy learner's bootstrap interval on the week includes zero. The shared actor takes 0.18 ms per decision for 25 cells and
   28 ms for 10,000 cells on one CPU thread.

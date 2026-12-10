@@ -351,7 +351,9 @@ def main():
                 ("outage", "informed", "Ou", "In"), ("degrade", "reactive", "De", "Re"), ("interfere", "reactive", "If", "Re")]
         wlab = {"equal": "Equal split", "rule_fc": "Expert rule, TGNN forecast", "rule_tuned": "Tuned rule, TGNN forecast",
                 "mpc": "MPC, TGNN forecast", "ippo": "IPPO (10 seeds)", "mappo": "MAPPO (10 seeds)",
-                "mappogate": "MAPPO + twin gate (10 seeds)"}
+                "mappogate": "MAPPO + twin gate (10 seeds)", "capmappo": "Capacity-aware MAPPO (10 seeds)",
+                "evmappo": "Event-trained MAPPO (10 seeds)"}
+        wlab = {k: v for k, v in wlab.items() if all(k in wi[sc][var]["summary"] for sc, var, _, _ in cols)}
         get = lambda S, k, f: S[k][f]["mean"] if isinstance(S[k][f], dict) else S[k][f]
         wrows = []
         for k, lab in wlab.items():
@@ -366,12 +368,26 @@ def main():
         (OUT / "tab_whatif.tex").write_text("\n".join(wrows) + "\n", encoding="utf-8")
         for sc, var, S2, V2 in cols:
             S = wi[sc][var]["summary"]
-            for k, K in (("equal", "Equal"), ("rule_fc", "Rule"), ("rule_tuned", "Tuned"), ("mpc", "Mpc"), ("ippo", "Ippo"), ("mappo", "Mappo"), ("mappogate", "Gate")):
+            for k, K in (("equal", "Equal"), ("rule_fc", "Rule"), ("rule_tuned", "Tuned"), ("mpc", "Mpc"), ("ippo", "Ippo"), ("mappo", "Mappo"), ("mappogate", "Gate"), ("capmappo", "Cap"), ("evmappo", "Ev")):
+                if k not in S:
+                    continue
                 mac += macro(f"wi{S2}{V2}{K}", F3(get(S, k, "reward"))) + macro(f"wi{S2}{V2}{K}Drop", F3(get(S, k, "drop")))
                 mac += macro(f"wi{S2}{V2}{K}Urllc", f"{100 * get(S, k, 'urllc_sla'):.0f}")
-            for fam, K in (("ippo", "Ippo"), ("mappo", "Mappo"), ("mappogate", "Gate")):
+            for fam, K in (("ippo", "Ippo"), ("mappo", "Mappo"), ("mappogate", "Gate"), ("capmappo", "Cap"), ("evmappo", "Ev")):
+                if f"{fam}_vs_best" not in S:
+                    continue
                 g = S[f"{fam}_vs_best"]
                 mac += macro(f"wi{S2}{V2}{K}Gain", f"{g['gain']:+.3f}") + macro(f"wi{S2}{V2}{K}Pos", f"{g['seeds_positive']}/{g['seeds']}")
+
+    # ---------------- capacity-aware, event-trained actors (marl_v2_events.json) ----------------
+    if (REP / "marl_v2_events.json").exists():
+        ev = J("marl_v2_events.json")["summary"]
+        for v, K in (("original", "Orig"), ("cap_events", "Cap"), ("events_only", "Ev")):
+            mac += macro(f"ev{K}Week", F3(ev[v]["week"]["mean"])) + macro(f"ev{K}Events", F3(ev[v]["events"]["mean"]))
+        runs = J("marl_v2_events.json")["runs"]
+        worst_cap = min(r["events"] for r in runs["cap_events"].values())
+        best_orig = max(r["events"] for r in runs["original"].values())
+        mac += macro("evAllAbove", "every" if worst_cap > best_orig else "most")
 
     # ---------------- what the policy looks at (policy_explain.json) ----------------
     if (REP / "policy_explain.json").exists():
