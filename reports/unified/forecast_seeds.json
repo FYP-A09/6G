@@ -1,0 +1,1227 @@
+{
+  "seeds": {
+    "linear": 3,
+    "lightgbm": 3,
+    "stid": 3,
+    "tgnn": 3,
+    "gwn": 3
+  },
+  "results": {
+    "week": {
+      "h1": {
+        "linear": {
+          "city_10000": {
+            "per_slice_mean": [
+              0.0887,
+              0.2615,
+              0.252
+            ],
+            "per_slice_sd": [
+              0.0086,
+              0.0034,
+              0.0018
+            ],
+            "slice_mean": 0.2007,
+            "slice_mean_sd": 0.0022,
+            "per_seed_slice_mean": [
+              0.2033,
+              0.1995,
+              0.1994
+            ]
+          },
+          "center_900": {
+            "per_slice_mean": [
+              0.0553,
+              0.2444,
+              0.2483
+            ],
+            "per_slice_sd": [
+              0.0131,
+              0.0057,
+              0.0021
+            ],
+            "slice_mean": 0.1827,
+            "slice_mean_sd": 0.0032,
+            "per_seed_slice_mean": [
+              0.1864,
+              0.1813,
+              0.1803
+            ]
+          }
+        },
+        "lightgbm": {
+          "city_10000": {
+            "per_slice_mean": [
+              0.0909,
+              0.2911,
+              0.2779
+            ],
+            "per_slice_sd": [
+              0.0234,
+              0.0032,
+              0.0018
+            ],
+            "slice_mean": 0.22,
+            "slice_mean_sd": 0.0066,
+            "per_seed_slice_mean": [
+              0.2236,
+              0.224,
+              0.2123
+            ]
+          },
+          "center_900": {
+            "per_slice_mean": [
+              0.0461,
+              0.267,
+              0.2777
+            ],
+            "per_slice_sd": [
+              0.0295,
+              0.0045,
+              0.002
+            ],
+            "slice_mean": 0.1969,
+            "slice_mean_sd": 0.0079,
+            "per_seed_slice_mean": [
+              0.2023,
+              0.2007,
+              0.1878
+            ]
+          }
+        },
+        "stid": {
+          "city_10000": {
+            "per_slice_mean": [
+              0.0926,
+              0.2853,
+              0.2865
+            ],
+            "per_slice_sd": [
+              0.0094,
+              0.0005,
+              0.0009
+            ],
+            "slice_mean": 0.2215,
+            "slice_mean_sd": 0.0031,
+            "per_seed_slice_mean": [
+              0.2227,
+              0.2238,
+              0.2179
+            ]
+          },
+          "center_900": {
+            "per_slice_mean": [
+              0.054,
+              0.2507,
+              0.2785
+            ],
+            "per_slice_sd": [
+              0.0148,
+              0.0007,
+              0.001
+            ],
+            "slice_mean": 0.1944,
+            "slice_mean_sd": 0.0049,
+            "per_seed_slice_mean": [
+              0.1963,
+              0.1981,
+              0.1888
+            ]
+          }
+        },
+        "tgnn": {
+          "city_10000": {
+            "per_slice_mean": [
+              0.1816,
+              0.3275,
+              0.3113
+            ],
+            "per_slice_sd": [
+              0.0034,
+              0.008,
+              0.0019
+            ],
+            "slice_mean": 0.2735,
+            "slice_mean_sd": 0.0015,
+            "per_seed_slice_mean": [
+              0.2741,
+              0.2745,
+              0.2717
+            ]
+          },
+          "center_900": {
+            "per_slice_mean": [
+              0.1505,
+              0.301,
+              0.3086
+            ],
+            "per_slice_sd": [
+              0.0053,
+              0.0112,
+              0.0041
+            ],
+            "slice_mean": 0.2534,
+            "slice_mean_sd": 0.003,
+            "per_seed_slice_mean": [
+              0.2533,
+              0.2564,
+              0.2505
+            ]
+          }
+        },
+        "gwn": {
+          "city_10000": {
+            "per_slice_mean": [
+              0.2132,
+              0.3592,
+              0.3148
+            ],
+            "per_slice_sd": [
+              0.0009,
+              0.0048,
+              0.003
+            ],
+            "slice_mean": 0.2958,
+            "slice_mean_sd": 0.0015,
+            "per_seed_slice_mean": [
+              0.296,
+              0.2971,
+              0.2942
+            ]
+          },
+          "center_900": {
+            "per_slice_mean": [
+              0.2043,
+              0.3424,
+              0.3113
+            ],
+            "per_slice_sd": [
+              0.0011,
+              0.0073,
+              0.0038
+            ],
+            "slice_mean": 0.286,
+            "slice_mean_sd": 0.0017,
+            "per_seed_slice_mean": [
+              0.2868,
+              0.2871,
+              0.2841
+            ]
+          }
+        }
+      },
+      "h3": {
+        "linear": {
+          "city_10000": {
+            "per_slice_mean": [
+              0.1293,
+              0.3872,
+              0.3335
+            ],
+            "per_slice_sd": [
+              0.0062,
+              0.009,
+              0.0038
+            ],
+            "slice_mean": 0.2833,
+            "slice_mean_sd": 0.0041,
+            "per_seed_slice_mean": [
+              0.2858,
+              0.2786,
+              0.2855
+            ]
+          },
+          "center_900": {
+            "per_slice_mean": [
+              0.1027,
+              0.3859,
+              0.3315
+            ],
+            "per_slice_sd": [
+              0.0083,
+              0.0103,
+              0.0053
+            ],
+            "slice_mean": 0.2734,
+            "slice_mean_sd": 0.0049,
+            "per_seed_slice_mean": [
+              0.2767,
+              0.2678,
+              0.2756
+            ]
+          }
+        },
+        "lightgbm": {
+          "city_10000": {
+            "per_slice_mean": [
+              0.1787,
+              0.4509,
+              0.3632
+            ],
+            "per_slice_sd": [
+              0.0274,
+              0.002,
+              0.0051
+            ],
+            "slice_mean": 0.3309,
+            "slice_mean_sd": 0.0088,
+            "per_seed_slice_mean": [
+              0.3213,
+              0.3384,
+              0.3331
+            ]
+          },
+          "center_900": {
+            "per_slice_mean": [
+              0.1521,
+              0.4417,
+              0.3497
+            ],
+            "per_slice_sd": [
+              0.0291,
+              0.0026,
+              0.0099
+            ],
+            "slice_mean": 0.3145,
+            "slice_mean_sd": 0.0098,
+            "per_seed_slice_mean": [
+              0.3047,
+              0.3242,
+              0.3147
+            ]
+          }
+        },
+        "stid": {
+          "city_10000": {
+            "per_slice_mean": [
+              0.1465,
+              0.4401,
+              0.3945
+            ],
+            "per_slice_sd": [
+              0.0183,
+              0.0016,
+              0.0026
+            ],
+            "slice_mean": 0.327,
+            "slice_mean_sd": 0.007,
+            "per_seed_slice_mean": [
+              0.3289,
+              0.3329,
+              0.3193
+            ]
+          },
+          "center_900": {
+            "per_slice_mean": [
+              0.1145,
+              0.4231,
+              0.3873
+            ],
+            "per_slice_sd": [
+              0.0278,
+              0.0023,
+              0.0036
+            ],
+            "slice_mean": 0.3083,
+            "slice_mean_sd": 0.0106,
+            "per_seed_slice_mean": [
+              0.3114,
+              0.317,
+              0.2965
+            ]
+          }
+        },
+        "tgnn": {
+          "city_10000": {
+            "per_slice_mean": [
+              0.2521,
+              0.4765,
+              0.4055
+            ],
+            "per_slice_sd": [
+              0.0085,
+              0.0111,
+              0.0031
+            ],
+            "slice_mean": 0.3781,
+            "slice_mean_sd": 0.0033,
+            "per_seed_slice_mean": [
+              0.377,
+              0.3817,
+              0.3754
+            ]
+          },
+          "center_900": {
+            "per_slice_mean": [
+              0.2371,
+              0.469,
+              0.4065
+            ],
+            "per_slice_sd": [
+              0.0117,
+              0.015,
+              0.006
+            ],
+            "slice_mean": 0.3709,
+            "slice_mean_sd": 0.0057,
+            "per_seed_slice_mean": [
+              0.3688,
+              0.3773,
+              0.3665
+            ]
+          }
+        },
+        "gwn": {
+          "city_10000": {
+            "per_slice_mean": [
+              0.3437,
+              0.5066,
+              0.4161
+            ],
+            "per_slice_sd": [
+              0.0049,
+              0.0044,
+              0.0023
+            ],
+            "slice_mean": 0.4221,
+            "slice_mean_sd": 0.0023,
+            "per_seed_slice_mean": [
+              0.422,
+              0.4245,
+              0.4199
+            ]
+          },
+          "center_900": {
+            "per_slice_mean": [
+              0.3701,
+              0.5067,
+              0.4174
+            ],
+            "per_slice_sd": [
+              0.007,
+              0.0061,
+              0.0036
+            ],
+            "slice_mean": 0.4314,
+            "slice_mean_sd": 0.0033,
+            "per_seed_slice_mean": [
+              0.4313,
+              0.4348,
+              0.4282
+            ]
+          }
+        }
+      },
+      "h6": {
+        "linear": {
+          "city_10000": {
+            "per_slice_mean": [
+              0.3484,
+              0.5709,
+              0.4219
+            ],
+            "per_slice_sd": [
+              0.0166,
+              0.0102,
+              0.004
+            ],
+            "slice_mean": 0.4471,
+            "slice_mean_sd": 0.01,
+            "per_seed_slice_mean": [
+              0.453,
+              0.4355,
+              0.4527
+            ]
+          },
+          "center_900": {
+            "per_slice_mean": [
+              0.3659,
+              0.5779,
+              0.431
+            ],
+            "per_slice_sd": [
+              0.0194,
+              0.0125,
+              0.0046
+            ],
+            "slice_mean": 0.4583,
+            "slice_mean_sd": 0.0117,
+            "per_seed_slice_mean": [
+              0.4658,
+              0.4448,
+              0.4643
+            ]
+          }
+        },
+        "lightgbm": {
+          "city_10000": {
+            "per_slice_mean": [
+              0.4386,
+              0.6369,
+              0.4686
+            ],
+            "per_slice_sd": [
+              0.007,
+              0.0052,
+              0.0084
+            ],
+            "slice_mean": 0.5147,
+            "slice_mean_sd": 0.0059,
+            "per_seed_slice_mean": [
+              0.5216,
+              0.511,
+              0.5116
+            ]
+          },
+          "center_900": {
+            "per_slice_mean": [
+              0.4565,
+              0.6349,
+              0.464
+            ],
+            "per_slice_sd": [
+              0.0088,
+              0.0055,
+              0.01
+            ],
+            "slice_mean": 0.5185,
+            "slice_mean_sd": 0.0069,
+            "per_seed_slice_mean": [
+              0.5264,
+              0.5148,
+              0.5142
+            ]
+          }
+        },
+        "stid": {
+          "city_10000": {
+            "per_slice_mean": [
+              0.3032,
+              0.6096,
+              0.4806
+            ],
+            "per_slice_sd": [
+              0.0213,
+              0.0025,
+              0.004
+            ],
+            "slice_mean": 0.4645,
+            "slice_mean_sd": 0.0089,
+            "per_seed_slice_mean": [
+              0.4663,
+              0.4723,
+              0.4548
+            ]
+          },
+          "center_900": {
+            "per_slice_mean": [
+              0.2985,
+              0.5973,
+              0.478
+            ],
+            "per_slice_sd": [
+              0.0281,
+              0.0032,
+              0.0051
+            ],
+            "slice_mean": 0.4579,
+            "slice_mean_sd": 0.0117,
+            "per_seed_slice_mean": [
+              0.4606,
+              0.468,
+              0.4451
+            ]
+          }
+        },
+        "tgnn": {
+          "city_10000": {
+            "per_slice_mean": [
+              0.4008,
+              0.6519,
+              0.5019
+            ],
+            "per_slice_sd": [
+              0.0088,
+              0.0123,
+              0.0073
+            ],
+            "slice_mean": 0.5182,
+            "slice_mean_sd": 0.006,
+            "per_seed_slice_mean": [
+              0.5159,
+              0.525,
+              0.5137
+            ]
+          },
+          "center_900": {
+            "per_slice_mean": [
+              0.4064,
+              0.6496,
+              0.5118
+            ],
+            "per_slice_sd": [
+              0.0113,
+              0.016,
+              0.0109
+            ],
+            "slice_mean": 0.5226,
+            "slice_mean_sd": 0.0086,
+            "per_seed_slice_mean": [
+              0.5192,
+              0.5324,
+              0.5163
+            ]
+          }
+        },
+        "gwn": {
+          "city_10000": {
+            "per_slice_mean": [
+              0.5062,
+              0.6724,
+              0.5223
+            ],
+            "per_slice_sd": [
+              0.0013,
+              0.0074,
+              0.0041
+            ],
+            "slice_mean": 0.567,
+            "slice_mean_sd": 0.0038,
+            "per_seed_slice_mean": [
+              0.568,
+              0.5701,
+              0.5628
+            ]
+          },
+          "center_900": {
+            "per_slice_mean": [
+              0.5465,
+              0.678,
+              0.5372
+            ],
+            "per_slice_sd": [
+              0.0023,
+              0.0094,
+              0.0068
+            ],
+            "slice_mean": 0.5872,
+            "slice_mean_sd": 0.0051,
+            "per_seed_slice_mean": [
+              0.5887,
+              0.5915,
+              0.5815
+            ]
+          }
+        }
+      }
+    },
+    "holiday": {
+      "h1": {
+        "linear": {
+          "city_10000": {
+            "per_slice_mean": [
+              -0.0186,
+              0.0066,
+              0.1627
+            ],
+            "per_slice_sd": [
+              0.0268,
+              0.0391,
+              0.0095
+            ],
+            "slice_mean": 0.0502,
+            "slice_mean_sd": 0.0043,
+            "per_seed_slice_mean": [
+              0.0506,
+              0.0543,
+              0.0457
+            ]
+          },
+          "center_900": {
+            "per_slice_mean": [
+              -0.1384,
+              -0.1328,
+              0.187
+            ],
+            "per_slice_sd": [
+              0.047,
+              0.0616,
+              0.0166
+            ],
+            "slice_mean": -0.0281,
+            "slice_mean_sd": 0.0051,
+            "per_seed_slice_mean": [
+              -0.0256,
+              -0.0247,
+              -0.0339
+            ]
+          }
+        },
+        "lightgbm": {
+          "city_10000": {
+            "per_slice_mean": [
+              -0.0445,
+              0.0589,
+              0.1606
+            ],
+            "per_slice_sd": [
+              0.0373,
+              0.0115,
+              0.003
+            ],
+            "slice_mean": 0.0584,
+            "slice_mean_sd": 0.0147,
+            "per_seed_slice_mean": [
+              0.0552,
+              0.0744,
+              0.0455
+            ]
+          },
+          "center_900": {
+            "per_slice_mean": [
+              -0.1458,
+              -0.0402,
+              0.1704
+            ],
+            "per_slice_sd": [
+              0.0482,
+              0.0201,
+              0.0083
+            ],
+            "slice_mean": -0.0052,
+            "slice_mean_sd": 0.0208,
+            "per_seed_slice_mean": [
+              -0.0102,
+              0.0176,
+              -0.0231
+            ]
+          }
+        },
+        "stid": {
+          "city_10000": {
+            "per_slice_mean": [
+              -0.0194,
+              0.1693,
+              0.2085
+            ],
+            "per_slice_sd": [
+              0.0038,
+              0.0036,
+              0.0006
+            ],
+            "slice_mean": 0.1195,
+            "slice_mean_sd": 0.0016,
+            "per_seed_slice_mean": [
+              0.1195,
+              0.1211,
+              0.1179
+            ]
+          },
+          "center_900": {
+            "per_slice_mean": [
+              -0.1092,
+              0.1098,
+              0.225
+            ],
+            "per_slice_sd": [
+              0.0069,
+              0.007,
+              0.0017
+            ],
+            "slice_mean": 0.0752,
+            "slice_mean_sd": 0.0038,
+            "per_seed_slice_mean": [
+              0.0756,
+              0.0788,
+              0.0712
+            ]
+          }
+        },
+        "tgnn": {
+          "city_10000": {
+            "per_slice_mean": [
+              0.1408,
+              0.2274,
+              0.2233
+            ],
+            "per_slice_sd": [
+              0.004,
+              0.011,
+              0.0072
+            ],
+            "slice_mean": 0.1972,
+            "slice_mean_sd": 0.0034,
+            "per_seed_slice_mean": [
+              0.195,
+              0.1955,
+              0.201
+            ]
+          },
+          "center_900": {
+            "per_slice_mean": [
+              0.0999,
+              0.18,
+              0.2414
+            ],
+            "per_slice_sd": [
+              0.0061,
+              0.0154,
+              0.0061
+            ],
+            "slice_mean": 0.1738,
+            "slice_mean_sd": 0.002,
+            "per_seed_slice_mean": [
+              0.1716,
+              0.1742,
+              0.1755
+            ]
+          }
+        },
+        "gwn": {
+          "city_10000": {
+            "per_slice_mean": [
+              0.1599,
+              0.3016,
+              0.2504
+            ],
+            "per_slice_sd": [
+              0.0095,
+              0.0211,
+              0.0088
+            ],
+            "slice_mean": 0.2373,
+            "slice_mean_sd": 0.0093,
+            "per_seed_slice_mean": [
+              0.2475,
+              0.2292,
+              0.2352
+            ]
+          },
+          "center_900": {
+            "per_slice_mean": [
+              0.1325,
+              0.2547,
+              0.2729
+            ],
+            "per_slice_sd": [
+              0.0201,
+              0.0313,
+              0.0077
+            ],
+            "slice_mean": 0.22,
+            "slice_mean_sd": 0.0166,
+            "per_seed_slice_mean": [
+              0.2379,
+              0.205,
+              0.2173
+            ]
+          }
+        }
+      },
+      "h3": {
+        "linear": {
+          "city_10000": {
+            "per_slice_mean": [
+              -0.168,
+              -0.1454,
+              0.1764
+            ],
+            "per_slice_sd": [
+              0.0336,
+              0.0857,
+              0.0121
+            ],
+            "slice_mean": -0.0457,
+            "slice_mean_sd": 0.0148,
+            "per_seed_slice_mean": [
+              -0.034,
+              -0.0406,
+              -0.0624
+            ]
+          },
+          "center_900": {
+            "per_slice_mean": [
+              -0.4035,
+              -0.3918,
+              0.1623
+            ],
+            "per_slice_sd": [
+              0.0529,
+              0.1314,
+              0.0178
+            ],
+            "slice_mean": -0.211,
+            "slice_mean_sd": 0.0238,
+            "per_seed_slice_mean": [
+              -0.1927,
+              -0.2023,
+              -0.238
+            ]
+          }
+        },
+        "lightgbm": {
+          "city_10000": {
+            "per_slice_mean": [
+              -0.2462,
+              0.0399,
+              0.1505
+            ],
+            "per_slice_sd": [
+              0.0455,
+              0.0489,
+              0.0158
+            ],
+            "slice_mean": -0.0186,
+            "slice_mean_sd": 0.0251,
+            "per_seed_slice_mean": [
+              -0.0451,
+              0.005,
+              -0.0157
+            ]
+          },
+          "center_900": {
+            "per_slice_mean": [
+              -0.4532,
+              -0.095,
+              0.1247
+            ],
+            "per_slice_sd": [
+              0.0638,
+              0.0738,
+              0.015
+            ],
+            "slice_mean": -0.1412,
+            "slice_mean_sd": 0.0369,
+            "per_seed_slice_mean": [
+              -0.1795,
+              -0.106,
+              -0.138
+            ]
+          }
+        },
+        "stid": {
+          "city_10000": {
+            "per_slice_mean": [
+              -0.255,
+              0.1741,
+              0.2363
+            ],
+            "per_slice_sd": [
+              0.0228,
+              0.0056,
+              0.0007
+            ],
+            "slice_mean": 0.0518,
+            "slice_mean_sd": 0.0088,
+            "per_seed_slice_mean": [
+              0.0453,
+              0.0619,
+              0.0482
+            ]
+          },
+          "center_900": {
+            "per_slice_mean": [
+              -0.4867,
+              0.0889,
+              0.2244
+            ],
+            "per_slice_sd": [
+              0.0377,
+              0.0106,
+              0.0025
+            ],
+            "slice_mean": -0.0578,
+            "slice_mean_sd": 0.0155,
+            "per_seed_slice_mean": [
+              -0.0662,
+              -0.0399,
+              -0.0674
+            ]
+          }
+        },
+        "tgnn": {
+          "city_10000": {
+            "per_slice_mean": [
+              0.0568,
+              0.2283,
+              0.2455
+            ],
+            "per_slice_sd": [
+              0.0153,
+              0.0255,
+              0.0085
+            ],
+            "slice_mean": 0.1769,
+            "slice_mean_sd": 0.0091,
+            "per_seed_slice_mean": [
+              0.1714,
+              0.1719,
+              0.1873
+            ]
+          },
+          "center_900": {
+            "per_slice_mean": [
+              -0.0262,
+              0.1698,
+              0.2562
+            ],
+            "per_slice_sd": [
+              0.0193,
+              0.0335,
+              0.0093
+            ],
+            "slice_mean": 0.1333,
+            "slice_mean_sd": 0.0071,
+            "per_seed_slice_mean": [
+              0.1285,
+              0.1298,
+              0.1414
+            ]
+          }
+        },
+        "gwn": {
+          "city_10000": {
+            "per_slice_mean": [
+              0.1266,
+              0.3529,
+              0.293
+            ],
+            "per_slice_sd": [
+              0.022,
+              0.0135,
+              0.0093
+            ],
+            "slice_mean": 0.2575,
+            "slice_mean_sd": 0.0093,
+            "per_seed_slice_mean": [
+              0.2623,
+              0.2468,
+              0.2635
+            ]
+          },
+          "center_900": {
+            "per_slice_mean": [
+              0.0796,
+              0.3118,
+              0.3059
+            ],
+            "per_slice_sd": [
+              0.0363,
+              0.0189,
+              0.0096
+            ],
+            "slice_mean": 0.2324,
+            "slice_mean_sd": 0.0154,
+            "per_seed_slice_mean": [
+              0.2381,
+              0.215,
+              0.2442
+            ]
+          }
+        }
+      },
+      "h6": {
+        "linear": {
+          "city_10000": {
+            "per_slice_mean": [
+              -0.0793,
+              -0.2229,
+              0.1598
+            ],
+            "per_slice_sd": [
+              0.0962,
+              0.0297,
+              0.0203
+            ],
+            "slice_mean": -0.0475,
+            "slice_mean_sd": 0.0477,
+            "per_seed_slice_mean": [
+              -0.0044,
+              -0.0393,
+              -0.0987
+            ]
+          },
+          "center_900": {
+            "per_slice_mean": [
+              -0.2552,
+              -0.5559,
+              0.1144
+            ],
+            "per_slice_sd": [
+              0.1426,
+              0.0442,
+              0.0343
+            ],
+            "slice_mean": -0.2322,
+            "slice_mean_sd": 0.072,
+            "per_seed_slice_mean": [
+              -0.1687,
+              -0.2175,
+              -0.3105
+            ]
+          }
+        },
+        "lightgbm": {
+          "city_10000": {
+            "per_slice_mean": [
+              -0.1886,
+              0.1294,
+              0.1673
+            ],
+            "per_slice_sd": [
+              0.036,
+              0.0495,
+              0.0213
+            ],
+            "slice_mean": 0.0361,
+            "slice_mean_sd": 0.0287,
+            "per_seed_slice_mean": [
+              0.058,
+              0.0466,
+              0.0035
+            ]
+          },
+          "center_900": {
+            "per_slice_mean": [
+              -0.3333,
+              -0.0291,
+              0.1241
+            ],
+            "per_slice_sd": [
+              0.0493,
+              0.0671,
+              0.029
+            ],
+            "slice_mean": -0.0795,
+            "slice_mean_sd": 0.0397,
+            "per_seed_slice_mean": [
+              -0.0505,
+              -0.0632,
+              -0.1247
+            ]
+          }
+        },
+        "stid": {
+          "city_10000": {
+            "per_slice_mean": [
+              -0.4239,
+              0.225,
+              0.2224
+            ],
+            "per_slice_sd": [
+              0.0534,
+              0.0118,
+              0.0024
+            ],
+            "slice_mean": 0.0078,
+            "slice_mean_sd": 0.0223,
+            "per_seed_slice_mean": [
+              -0.0131,
+              0.0313,
+              0.0053
+            ]
+          },
+          "center_900": {
+            "per_slice_mean": [
+              -0.6882,
+              0.1092,
+              0.1837
+            ],
+            "per_slice_sd": [
+              0.0775,
+              0.0165,
+              0.0044
+            ],
+            "slice_mean": -0.1318,
+            "slice_mean_sd": 0.0324,
+            "per_seed_slice_mean": [
+              -0.1601,
+              -0.0964,
+              -0.1389
+            ]
+          }
+        },
+        "tgnn": {
+          "city_10000": {
+            "per_slice_mean": [
+              -0.014,
+              0.2764,
+              0.246
+            ],
+            "per_slice_sd": [
+              0.0394,
+              0.0403,
+              0.008
+            ],
+            "slice_mean": 0.1695,
+            "slice_mean_sd": 0.0166,
+            "per_seed_slice_mean": [
+              0.1637,
+              0.1565,
+              0.1882
+            ]
+          },
+          "center_900": {
+            "per_slice_mean": [
+              -0.1009,
+              0.1938,
+              0.2473
+            ],
+            "per_slice_sd": [
+              0.049,
+              0.0526,
+              0.0087
+            ],
+            "slice_mean": 0.1134,
+            "slice_mean_sd": 0.0175,
+            "per_seed_slice_mean": [
+              0.108,
+              0.0992,
+              0.133
+            ]
+          }
+        },
+        "gwn": {
+          "city_10000": {
+            "per_slice_mean": [
+              0.0894,
+              0.435,
+              0.3025
+            ],
+            "per_slice_sd": [
+              0.0484,
+              0.0177,
+              0.0033
+            ],
+            "slice_mean": 0.2757,
+            "slice_mean_sd": 0.0215,
+            "per_seed_slice_mean": [
+              0.2737,
+              0.2552,
+              0.298
+            ]
+          },
+          "center_900": {
+            "per_slice_mean": [
+              0.0377,
+              0.3878,
+              0.3052
+            ],
+            "per_slice_sd": [
+              0.0753,
+              0.0294,
+              0.0058
+            ],
+            "slice_mean": 0.2436,
+            "slice_mean_sd": 0.0364,
+            "per_seed_slice_mean": [
+              0.2399,
+              0.2092,
+              0.2817
+            ]
+          }
+        }
+      }
+    }
+  }
+}

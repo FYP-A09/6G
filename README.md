@@ -106,6 +106,9 @@ every number is in `reports/unified/` (`paper_stats.json` for the 25-cell compar
   leads at 10 min (18/33/31% for eMBB/URLLC/mMTC vs LightGBM 11/29/28%, STID 10/28/29%) and 30 min; LightGBM draws level at 60 min.
   On the holiday window ridge, LightGBM and STID fall to about persistence on eMBB while the TGNN keeps 15/21/23% at 10 min.
   Seasonal-naive and time-of-day predictors are far worse than persistence at every horizon.
+- **Forecaster seeds and Graph WaveNet** (`forecast_seeds.json`, 3 seeds each): the seed spread is under one point on the week.
+  Graph WaveNet trained under the same budget beats our TGNN at every horizon (week 29.6 vs 27.4% at 10 min, 56.7 vs 51.8% at 60 min;
+  holiday 23.7 vs 19.7% and 27.6 vs 17.0%). The TGNN stays ahead of ridge, LightGBM and STID at 10 and 30 min.
 - **Statistics** (`stats_extra.json`): Holm-corrected Wilcoxon p = 0.006 for the PPO-family gains on both windows, Cohen's d_z about 20;
   the off-policy learner's bootstrap interval on the week includes zero. The shared actor takes 0.18 ms per decision for 25 cells and
   28 ms for 10,000 cells on one CPU thread.
