@@ -199,6 +199,8 @@ def results_summary():
                    "MPC + forecast": mean(mpc["windows"][w]["mpc_forecast"]["per_day"])}
         for fam, lab in (("maddpg_shared", "Shared MADDPG"), ("ippo", "IPPO"), ("mappo", "MAPPO")):
             rows[w][f"{lab} (10 seeds)"] = ps["controllers"][w]["summary"][fam]["reward"]["mean"]
+        if (REP / "smpc.json").exists():                       # the stochastic (scenario) MPC of smpc.py
+            rows[w]["Stochastic MPC + forecast"] = round(json.loads((REP / "smpc.json").read_text(encoding="utf-8"))["results"]["smpc_h1"][w]["reward"], 4)
         rows[w]["Perfect foresight (MPC bound)"] = mean(mpc["windows"][w]["mpc_oracle"]["per_day"])
     fc = {w: {h: {k: round(100 * float(np.mean(fb[w][h][k]["city_10000"]["better_than_persistence"])), 1)
                   for k in ("linear", "lightgbm", "stid", "tgnn_v2")} for h in ("h1", "h3", "h6")} for w in fb}
@@ -208,6 +210,10 @@ def results_summary():
         lab = {"equal": "Equal split", "rule_now": "Expert rule (current)", "rule_fc": "Expert rule + forecast", "rule_tuned": "Tuned rule + forecast",
                "mpc": "MPC + forecast", "ippo": "IPPO (10 seeds)", "mappo": "MAPPO (10 seeds)"}
         city = {w: {lab[k]: (v["mean"] if isinstance(v, dict) else v) for k, v in cs[w]["city_10000"].items() if k in lab} for w in cs}
+        if (REP / "smpc_city.json").exists():
+            sc = json.loads((REP / "smpc_city.json").read_text(encoding="utf-8"))["summary"]
+            for w in city:
+                city[w]["Stochastic MPC + forecast"] = sc[w]["city_10000"]["smpc"]
     return {"controllers": rows, "forecasting": fc, "city": city}
 
 

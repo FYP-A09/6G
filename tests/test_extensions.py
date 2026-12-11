@@ -190,3 +190,31 @@ def test_residual_on_mpc_and_energy_rule_starts_at_the_base_and_prices_active_ca
         plain = 0.5 * svc + 0.5 * (env.nbr_matrix @ svc)
         act = 0.5 * info["active"] + 0.5 * (env.nbr_matrix @ info["active"])
         assert np.allclose(team, plain - beta * act, atol=1e-6)
+
+
+def test_stochastic_multistep_mpc_reduces_to_the_mpc_and_its_dp_is_exact():
+    from unified import smpc
+    from unified.mpc_baseline import mpc_policy
+    rng = np.random.default_rng(7)
+    T, N = 6 * smpc.DAY, 9
+    D = rng.uniform([10, 1, 0.5], [70, 12, 6], size=(T, N, 3))
+    F = D * rng.uniform(0.8, 1.2, size=D.shape)
+    P = rng.uniform(5, 20, size=(smpc.DAY, N, 3))
+    R = {h: np.sort(rng.normal(0, 0.1, size=(smpc.S, N, 3, smpc.BLOCKS)), axis=0) for h in range(1, smpc.HMAX + 1)}
+    pl = smpc.Planner(D, F, P, P.mean(axis=0), R=R)
+    env = UnifiedSlicingEnv(D, grid_neighbours(block_cells(3)), ModelConfig(), episode_len=10, forecast=F)
+    env.reset(start=200)
+    p = {"H": 1, "kappa": 0.0, "lam": 0.05}
+    a = smpc.smpc_policy(pl, p, 0)(env, None)
+    assert np.allclose(a, mpc_policy("forecast", {"m_e": 0, "m_u": 0, "m_m": 0, "lam": 0.05})(env, None))
+    # scenarios are the forecast shifted by the residual quantiles, scaled by the trailing mean, and non-negative
+    sc = pl.scenarios(200, 2, 1.0)
+    assert sc.shape == (smpc.S, N, 3) and (sc >= 0).all()
+    # the DP over two stages equals brute force over all pairs for one cell
+    K = len(smpc.CANDS)
+    r1, r2 = rng.normal(size=(K, 1)), rng.normal(size=(K, 1))
+    prev = np.array([[0.2, 0.3, 0.5, 0.0]])
+    first = smpc.plan([r1, r2], prev, 0.1)
+    c0 = 0.5 * np.abs(smpc.CANDS - prev[0, :3]).sum(axis=1)
+    tot = r1[:, 0][:, None] - 0.1 * c0[:, None] + r2[:, 0][None, :] - 0.1 * smpc.CHURN
+    assert np.allclose(first[0, :3], smpc.CANDS[np.unravel_index(tot.argmax(), tot.shape)[0]])

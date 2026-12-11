@@ -167,6 +167,13 @@ every number is in `reports/unified/` (`paper_stats.json` for the 25-cell compar
     week (energy MAPPO at the same price: 9.8% at 0.907) and 26.3% on the holiday window (15.9%); keeps the rule's robustness
     (events 0.897 vs 0.890, 6G growth 0.785 vs 0.730, massive IoT 0.749 vs 0.697). City-wide, zero-shot: 53.6% of the
     always-on energy saved at reward 0.9932 and 99.9% URLLC, against 25.5% at 0.9930 for energy MAPPO (always-on MAPPO 0.9939).
+- **Stochastic multi-step MPC** (`smpc.py`, `smpc.json`, `smpc_city.json`): plans H steps ahead (exact DP over the 861
+  candidates) for the expected reward over 8 conformal residual scenarios, normalised by the recent traffic level; H, the
+  scenario scale and the interference price tuned on validation days. One step: 0.9069 on the week (MAPPO 0.9080, 9/10
+  seeds above; the margin MPC 0.8979), 0.9840 on the holiday window (MAPPO 0.9823, 0/10 above), level with MAPPO under
+  events, and the best controller under both new traffic mixes (6G growth 0.797, massive IoT 0.794). Three steps add
+  nothing (0.9064), and even with perfect information a 4-step plan gains 0.0001 over one step: the horizon does not
+  matter for this reward, the uncertainty treatment does.
 - **Energy-aware slicing** (`energy.py`, `energy.json`, `energy_city.json`): the idle share is switched-off capacity, and cell
   power follows the EARTH macro base-station model (1344 W on, 450 W asleep). MAPPO trained on reward minus beta x active
   fraction dominates the trade-off on the held-out week. At beta 0.1 it saves 9.8% of power at service reward 0.907 (always-on

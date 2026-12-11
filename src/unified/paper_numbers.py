@@ -537,6 +537,83 @@ def main():
                     mac += macro(f"rpc{R}{K}Save", f"{100 * row[f]['saving']['mean']:.1f}")
                     mac += macro(f"rpc{R}{K}MWh", f"{pc['always_on_MWh_week'] - row[f]['energy_MWh_week']['mean']:.0f}" if reg == "city_10000" else "")
 
+    # ---------------- stochastic multi-step MPC (smpc.json, smpc_city.json) ----------------
+    if (REP / "smpc.json").exists() and (REP / "residual_plus.json").exists():
+        sm, rp = J("smpc.json"), J("residual_plus.json")
+        R, rs = sm["results"], rp["summary"]
+        ch = sm["chosen"]
+        mac += macro("smKappa", f"{ch['smpc_h1']['kappa']:g}") + macro("smLam", f"{ch['smpc_h1']['lam']:g}")
+        mac += macro("smHMulti", str(ch["smpc"]["H"])) + macro("smKappaMulti", f"{ch['smpc']['kappa']:g}") + macro("smS", str(sm["scenarios"]))
+        for h, H in (("1", "One"), ("2", "Two"), ("3", "Three")):
+            mac += macro(f"smVal{H}", f"{sm['val_by_h'][h]:.4f}")
+        mac += macro("smValCe", f"{max(v['reward'] for v in sm['validation'] if v['params']['kappa'] == 0):.4f}")
+        mac += macro("smValCeOne", f"{max(v['reward'] for v in sm['validation'] if v['params']['kappa'] == 0 and v['params']['H'] == 1):.4f}")
+        if "decision_ms" in sm:
+            mac += macro("smMs", f"{sm['decision_ms']['smpc_h1']:.0f}") + macro("smMsMulti", f"{sm['decision_ms']['smpc']:.0f}")
+        smk = {"mpc": "Mpc", "mpc_val": "MpcVal", "ce_mpc": "Ce", "smpc_h1": "SOne", "smpc": "SMulti", "oracle_h1": "OrcOne", "oracle_h4": "OrcFour"}
+        WT = (("week", "Week"), ("holiday", "Hol"), ("events", "Events"), ("growth_6g", "Gr"), ("massive_iot", "Iot"))
+        for k, K in smk.items():
+            for w, W in WT:
+                if w in R[k]:
+                    mac += macro(f"sm{K}{W}", f"{R[k][w]['reward']:.4f}") + macro(f"sm{K}{W}Ur", f"{100 * R[k][w]['urllc']:.1f}")
+            if "events" in R[k]:
+                mac += macro(f"sm{K}Cvar", f"{100 * R[k]['events']['cvar90']:.1f}")
+        mac += macro("smOrcGainWeek", f"{R['oracle_h4']['week']['reward'] - R['oracle_h1']['week']['reward']:.4f}")
+        # paired comparisons of the one-step stochastic MPC with the learners (seed mean per day / episode) and the MPC
+        s1 = R["smpc_h1"]
+        for fam, F_ in (("mappo", "Mappo"), ("res", "Res"), ("res_mpc", "ResMpc")):
+            for w, W in WT[:3]:
+                key = "per_ep" if w == "events" else "per_day"
+                seeds = [np.array(v[w][key]) for v in rp["runs"][fam].values()]
+                d = np.array(s1[w]["per"]) - np.mean(seeds, axis=0)
+                pv = stats.wilcoxon(d).pvalue if np.any(d != 0) else 1.0
+                mac += macro(f"smVs{F_}{W}", f"{d.mean():+.4f}") + macro(f"smVs{F_}{W}Pos", f"{int((d > 0).sum())}/{len(d)}")
+                mac += macro(f"smVs{F_}{W}P", f"{pv:.3f}" if pv >= 0.001 else "<0.001")
+                mac += macro(f"sm{F_}Above{W}", f"{sum(x.mean() > np.mean(s1[w]['per']) for x in seeds)}/{len(seeds)}")
+        for w, W in WT[:3]:
+            d = np.array(s1[w]["per"]) - np.array(R["mpc_val"][w]["per"])
+            mac += macro(f"smVsMpcVal{W}", f"{d.mean():+.4f}") + macro(f"smVsMpcVal{W}Pos", f"{int((d > 0).sum())}/{len(d)}")
+        rows = []
+        lab = [("mpc", "MPC, margins tuned on training"), ("mpc_val", "MPC, margins tuned on validation"),
+               ("ce_mpc", f"MPC, {ch['ce_mpc']['H']}-step, no margins"), ("smpc_h1", "Stochastic MPC, 1-step"),
+               ("smpc", f"Stochastic MPC, {ch['smpc']['H']}-step"), None, ("rp:mappo", "MAPPO (10)"), ("rp:res", "Residual on tuned rule (10)"),
+               None, ("oracle_h1", "Perfect information, 1-step"), ("oracle_h4", "Perfect information, 4-step")]
+        cols = [("week", "reward"), ("holiday", "reward"), ("events", "reward"), ("events", "urllc"), ("events", "cvar90"),
+                ("growth_6g", "reward"), ("massive_iot", "reward"), ("week", "urllc")]
+
+        def val(k, w, m):
+            if k.startswith("rp:"):
+                f = k[3:]
+                return rs[f][w][m]["mean"] if w in rs[f] and m in rs[f][w] else None
+            return R[k][w].get(m) if w in R[k] else None
+        cand = [x[0] for x in lab if x and not x[0].startswith("oracle")]
+        best = {}
+        for w, m in cols:
+            vs = [v for v in (val(k, w, m) for k in cand) if v is not None]
+            best[(w, m)] = min(vs) if m == "cvar90" else max(vs)
+        for item in lab:
+            if item is None:
+                rows.append("\\midrule"); continue
+            k, name = item
+            cells = []
+            for w, m in cols:
+                v = val(k, w, m)
+                if v is None:
+                    cells.append("--"); continue
+                txt = f"{100 * v:.1f}" if m in ("urllc", "cvar90") else f"{v:.4f}" if w in ("week", "holiday", "events") else f"{v:.3f}"
+                bt = f"{100 * best[(w, m)]:.1f}" if m in ("urllc", "cvar90") else f"{best[(w, m)]:.4f}" if w in ("week", "holiday", "events") else f"{best[(w, m)]:.3f}"
+                cells.append(f"\\textbf{{{txt}}}" if not k.startswith("oracle") and txt == bt else txt)
+            rows.append(f"{name} & " + " & ".join(cells) + " \\\\")
+        (OUT / "tab_smpc.tex").write_text("\n".join(rows) + "\n", encoding="utf-8")
+    if (REP / "smpc_city.json").exists():
+        sc = J("smpc_city.json")["summary"]
+        for wn, W in (("week", "Week"), ("holiday", "Hol")):
+            for reg, G in (("city_10000", "City"), ("centre_900", "Centre"), ("block_25", "Block")):
+                r = sc[wn][reg]
+                mac += macro(f"smc{G}{W}", f"{r['smpc']:.4f}") + macro(f"smc{G}{W}Mpc", f"{r['mpc']:.4f}") + macro(f"smc{G}{W}Mappo", f"{r['mappo']:.4f}")
+                mac += macro(f"smc{G}{W}Ur", f"{100 * r['smpc_urllc']:.2f}") + macro(f"smc{G}{W}MappoBelow", r["mappo_seeds_below_smpc"])
+                mac += macro(f"smc{G}{W}DaysVsMpc", f"{r['smpc_minus_mpc_days_positive']}/{7 if wn == 'week' else 9}")
+
     # ---------------- energy-aware slicing (energy.json, energy_city.json) ----------------
     if (REP / "energy.json").exists():
         en = J("energy.json")
