@@ -146,7 +146,16 @@ every number is in `reports/unified/` (`paper_stats.json` for the 25-cell compar
   is the best controller under random events (0.8994 vs 0.8983 capacity-aware, 0.8932 MAPPO; worst-episode URLLC 98% vs 65%),
   and in the unseen what-if tests matches or beats the tuned rule everywhere (outage 0.414 vs 0.415 with URLLC 90%;
   capacity loss and interference better on 10/10 seeds). The constrained actor reaches 99.6% URLLC under random events
-  but only 68% around the unseen outage: a constraint on average compliance does not protect the tail.
+  but only 68% around the unseen outage. The constraint does protect the tail of its training distribution (worst 10% of
+  cell-episodes miss URLLC 3.4% of the time vs 22.9% for MAPPO); the rehearsed outage loads its receiving cells to 2.9x
+  capacity, against at most 1.6x in 705 sampled training outages (`event_severity.json`): it does not extrapolate.
+- **Residual actor under traffic-mix shift** (`marl_v2_safe_shift.json`, no retraining): MAPPO loses to the rule
+  (6G growth 0.734 vs 0.762), but the residual actor scores 0.787 on 6G growth and 0.750 on massive IoT, above the
+  re-tuned rule (0.762, 0.735) and the actor trained on randomised mixes; placed on the rule re-tuned for massive IoT it
+  scores 0.755 with 99.8% URLLC compliance.
+- **Residual actor city-wide, zero-shot** (`city_safe.py`, `city_safe.json`): level with the MPC over all 10,000 cells on the
+  week (0.9944) and better in the loaded centre (0.9561 vs 0.9526; MAPPO 0.9523), every seed above the MAPPO mean, at
+  ~15 s per seed against 6,324 s for the MPC.
 - **Energy-aware slicing** (`energy.py`, `energy.json`, `energy_city.json`): the idle share is switched-off capacity, and cell
   power follows the EARTH macro base-station model (1344 W on, 450 W asleep). MAPPO trained on reward minus beta x active
   fraction dominates the trade-off on the held-out week. At beta 0.1 it saves 9.8% of power at service reward 0.907 (always-on

@@ -160,3 +160,10 @@ def test_residual_actor_starts_at_the_rule_and_lagrangian_penalises_urllc_violat
     plain = 0.5 * r + 0.5 * (lag.nbr_matrix @ r)
     assert np.allclose(team, plain - 2.0 * (0.5 * c + 0.5 * (lag.nbr_matrix @ c)))
     assert np.isclose(lag.pop_cost(), c.mean()) and lag.cost_n == 0
+
+
+def test_cvar_is_the_mean_of_the_worst_tail():
+    from unified.marl_v2_safe import cvar
+    v = np.arange(100) / 100.0
+    assert np.isclose(cvar(v, 0.9), np.mean(v[90:])) and np.isclose(cvar(v, 0.0), v.mean())
+    assert cvar(np.zeros(50)) == 0.0

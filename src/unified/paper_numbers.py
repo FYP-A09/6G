@@ -326,6 +326,13 @@ def main():
         clab = {"equal": "Equal split", "rule_now": "Expert rule, current demand", "rule_fc": "Expert rule, TGNN forecast",
                 "rule_tuned": "Tuned rule, TGNN forecast", "mpc": "MPC, TGNN forecast", "ippo": "IPPO (10 seeds, zero-shot)",
                 "mappo": "MAPPO (10 seeds, zero-shot)"}
+        if (REP / "city_safe.json").exists():               # residual and constrained actors (city_safe.py), same days and cells
+            csj = J("city_safe.json")["summary"]
+            for fam, lab in (("resmappo", "Residual on tuned rule (10 seeds)"), ("lagmappo", "URLLC-constrained MAPPO (10 seeds)")):
+                clab[fam] = lab
+                for wn in ("week", "holiday"):
+                    for r in regs_c:
+                        cc["summary"][wn][r][fam] = {"mean": csj[wn][r][fam]["reward"], "sd": csj[wn][r][fam]["reward_sd"]}
         crows = []
         for k, lab in clab.items():
             cells = []
@@ -421,17 +428,48 @@ def main():
             # worst random-event episode (URLLC) and seeds above the best MAPPO seed under events
             worst = np.mean([min(r["events_urllc_per_ep"]) for r in sr[k].values()])
             cells.append(f"{100 * worst:.0f}")
+            if "events_cvar90" in sf[k]:
+                cv = {kk: sf[kk]["events_cvar90"]["mean"] for kk in slab if kk in sf}
+                txt = f"{100 * sf[k]['events_cvar90']['mean']:.1f}"
+                cells.append(f"\\textbf{{{txt}}}" if txt == f"{100 * min(cv.values()):.1f}" else txt)
             srows.append(f"{lab}{' (' + str(sf[k]['seeds']) + ' seeds)' if sf[k]['seeds'] > 1 else ''} & " + " & ".join(cells) + " \\\\")
             K = skey[k]
             mac += macro(f"sf{K}Week", f"{sf[k]['week']['mean']:.4f}") + macro(f"sf{K}Events", f"{sf[k]['events']['mean']:.4f}")
             mac += macro(f"sf{K}WeekUr", f"{100 * sf[k]['week_urllc']['mean']:.1f}") + macro(f"sf{K}EventsUr", f"{100 * sf[k]['events_urllc']['mean']:.1f}")
             mac += macro(f"sf{K}Worst", f"{100 * worst:.0f}")
+            if "events_cvar90" in sf[k]:
+                mac += macro(f"sf{K}Cvar", f"{100 * sf[k]['events_cvar90']['mean']:.1f}")
         (OUT / "tab_safe.tex").write_text("\n".join(srows) + "\n", encoding="utf-8")
         mac += macro("sfTarget", f"{100 * (1 - sj['d_urllc']):.1f}")
         for k, K in (("res_ev", "ResEv"), ("lag_ev", "Lag"), ("res_lag_ev", "ResLag"), ("res", "Res")):
             if k in sr and "mappo" in sr:
                 above = sum(r["events"] > max(x["events"] for x in sr["mappo"].values()) for r in sr[k].values())
                 mac += macro(f"sf{K}AboveMappo", f"{above}/{len(sr[k])}")
+
+    # ---------------- residual actors under traffic-mix shift; event severity; city-scale safe actors ----------------
+    if (REP / "marl_v2_safe_shift.json").exists():
+        sh = J("marl_v2_safe_shift.json")
+        for sc, S in (("growth_6g", "Gr"), ("massive_iot", "Iot")):
+            for k, K in (("rule_tuned", "Tuned"), ("rule_retuned", "Retuned"), ("mappo", "Mappo"), ("cap_events", "Cap"), ("lag_ev", "Lag"),
+                         ("res", "Res"), ("res_retuned_base", "ResRe"), ("res_lag_ev", "ResLag")):
+                r = sh[sc]["summary"][k]
+                mac += macro(f"sh{S}{K}", F3(r["reward"])) + macro(f"sh{S}{K}Ur", f"{100 * r['urllc']:.1f}")
+    if (REP / "event_severity.json").exists():
+        es = J("event_severity.json")
+        mac += macro("sevRehearsal", f"{es['rehearsal_offered_load']:.1f}") + macro("sevTrainMean", f"{es['training_offered_load_mean']:.1f}")
+        mac += macro("sevTrainMax", f"{es['training_offered_load_max']:.1f}") + macro("sevTrainN", str(es["training_outages"]))
+    if (REP / "city_safe.json").exists():
+        cs = J("city_safe.json")["summary"]
+        for wn, W in (("week", "Week"), ("holiday", "Hol")):
+            for reg, R in (("city_10000", "City"), ("centre_900", "Centre")):
+                row = cs[wn][reg]
+                mac += macro(f"cs{R}{W}Mpc", f"{row['mpc_ref']['reward']:.4f}") + macro(f"cs{R}{W}Tuned", f"{row['rule_tuned']['reward']:.4f}")
+                for fam, K in (("mappo", "Mappo"), ("capmappo", "Cap"), ("resmappo", "Res"), ("lagmappo", "Lag"), ("reslagmappo", "ResLag")):
+                    if fam in row:
+                        mac += macro(f"cs{R}{W}{K}", f"{row[fam]['reward']:.4f}") + macro(f"cs{R}{W}{K}Ur", f"{100 * row[fam]['urllc']:.1f}")
+                        if "gain_over_mpc" in row[fam]:
+                            mac += macro(f"cs{R}{W}{K}VsMpc", f"{row[fam]['gain_over_mpc']:+.4f}")
+                            mac += macro(f"cs{R}{W}{K}Above", f"{row[fam]['seeds_above_mappo']}/{row[fam]['seeds']}")
 
     # ---------------- energy-aware slicing (energy.json, energy_city.json) ----------------
     if (REP / "energy.json").exists():

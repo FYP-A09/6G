@@ -116,9 +116,8 @@ def run_day(env, policy, start):
     return R, OK
 
 
-def main():
-    torch.set_num_threads(8)
-    torch.set_flush_denormal(True)
+def build_env():
+    """The 10,000-cell environment on test days D0..D1 with the city TGNN forecast for every cell and interval."""
     t_start = time.time()
     grid, scale = fa.setup()
     ck = torch.load(v2.MODEL, weights_only=False)
@@ -133,7 +132,14 @@ def main():
     print(f"city forecast for {len(ts)} intervals: {time.time() - t_start:.0f}s", flush=True)
     demand = np.ascontiguousarray(D[base - t0:base - t0 + len(ts)])
     del D
-    env = UnifiedSlicingEnv(demand, grid_neighbours(list(range(1, N + 1))), ModelConfig(), episode_len=DAY, forecast=F)
+    return UnifiedSlicingEnv(demand, grid_neighbours(list(range(1, N + 1))), ModelConfig(), episode_len=DAY, forecast=F)
+
+
+def main():
+    torch.set_num_threads(8)
+    torch.set_flush_denormal(True)
+    t_start = time.time()
+    env = build_env()
     mpc = json.loads((REP / "mpc_baseline.json").read_text(encoding="utf-8"))["tuning"]["forecast"]["params"]
     ctrls = [("equal", lambda e, o: equal_split(e, o), None), ("rule_now", rule("current", DEFAULT_UTIL), None),
              ("rule_fc", rule("forecast", DEFAULT_UTIL), None), ("rule_tuned", rule("forecast", TUNED), None),

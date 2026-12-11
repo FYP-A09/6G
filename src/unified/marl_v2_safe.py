@@ -53,9 +53,12 @@ VARIANTS = {"res": (True, False, False, False), "res_ev": (True, False, False, T
             "lag_ev": (False, True, True, True), "res_lag_ev": (True, True, False, True)}
 
 
+BASE_UTIL = TUNED          # the rule under the residual; shift() swaps in a rule re-tuned for a new traffic mix
+
+
 def base_split(env) -> np.ndarray:
     """The tuned forecast-driven headroom rule's split, floored so that the residual can move every share."""
-    envmod.HEADROOM_UTILISATION = TUNED
+    envmod.HEADROOM_UTILISATION = BASE_UTIL
     try:
         a = headroom(env, None, "forecast")
     finally:
@@ -125,14 +128,21 @@ def make_env(D, F, a, b, variant, seed=0, event_seed=0, events=None):
 
 
 def run(env, pol, start, steps):
-    """Mean reward and URLLC SLA compliance over a window."""
+    """Mean reward, URLLC SLA compliance, and each cell's URLLC violation rate over a window."""
     obs = env.reset(start=start)
     env.t_end = min(start + steps, env.T - 1)
     R, U, done = [], [], False
     while not done:
         obs, r, _, done, info = env.step(pol(env, obs))
-        R.append(r.mean()); U.append(info["sla_ok"][:, 1].mean())
-    return float(np.mean(R)), float(np.mean(U))
+        R.append(r.mean()); U.append(info["sla_ok"][:, 1])
+    U = np.array(U)
+    return float(np.mean(R)), float(U.mean()), 1.0 - U.mean(axis=0)
+
+
+def cvar(v, alpha=0.9):
+    """Mean of the worst (1 - alpha) share of the values."""
+    v = np.sort(np.asarray(v).ravel())
+    return float(v[int(np.floor(alpha * len(v))):].mean())
 
 
 def validate(val_nom, val_ev, pol):
@@ -206,6 +216,7 @@ def report():
         e = [run(ev, pol, 1 + 36 * k, 36) for k in range(28)]
         return {"week": float(np.mean([x[0] for x in w])), "week_urllc": float(np.mean([x[1] for x in w])),
                 "events": float(np.mean([x[0] for x in e])), "events_urllc": float(np.mean([x[1] for x in e])),
+                "events_cvar90": cvar(np.concatenate([x[2] for x in e])),
                 "events_per_ep": [round(x[0], 4) for x in e], "events_urllc_per_ep": [round(x[1], 4) for x in e]}
 
     out = {"rule_tuned": {"0": evaluate(_tuned_rule)}}
@@ -223,7 +234,7 @@ def report():
         out.setdefault(variant, {})[seed] = evaluate(pol)
         r = out[variant][seed]
         print(variant, seed, *(round(r[k], 4) for k in ("week", "week_urllc", "events", "events_urllc")), flush=True)
-    keys = ("week", "week_urllc", "events", "events_urllc")
+    keys = ("week", "week_urllc", "events", "events_urllc", "events_cvar90")
     summ = {}
     for v, rs in out.items():
         summ[v] = {k: {"mean": float(np.mean([r[k] for r in rs.values()])),
@@ -241,5 +252,105 @@ def _tuned_rule(env, obs):
         envmod.HEADROOM_UTILISATION = (0.65, 0.50, 0.65)
 
 
+def shift():
+    """The traffic-mix shifts of marl_v2_shift.py, no retraining: the rule tuned on the ordinary mix, the rule re-tuned on
+    each mix (as an operator would), MAPPO, the capacity-aware actor, and the residual actors on the tuned rule and,
+    swapping only the base, on the re-tuned rule."""
+    global BASE_UTIL
+    from unified.marl_v2_events import load as ev_load
+    from unified.marl_v2_shift import SCENARIOS, scaled
+    ex = json.loads((REP / "marl_v2_shift_experts.json").read_text(encoding="utf-8"))["results"]
+    D, F = m.build_data()
+    base, end = m.TEST_DAYS[0] * m.DAY - 1, m.TEST_DAYS[1] * m.DAY
+    z = np.zeros((25, 25))
+    actors = [("mappo", f.stem.split("_")[-1], f) for f in sorted(CK.glob("marl_v2_ppo_mappo_*.pt")) if "simu5g" not in f.stem]
+    actors += [("cap_events", f.stem.split("_")[-1], f) for f in sorted(CK.glob("marl_v2_events_cap_events_*.pt"))]
+    actors += [(*f.stem.replace("marl_v2_safe_", "").rsplit("_", 1), f) for f in sorted(CK.glob("marl_v2_safe_*.pt"))]
+    out = {}
+    for name, mult in SCENARIOS.items():
+        Ds, Fs = scaled(D, F, mult)
+        env = EventEnv(Ds[base:end], m.nbrs(), ModelConfig(), episode_len=36, forecast=Fs[base:end], cap_obs=False, events=False)
+        week = lambda pol: [run(env, pol, m.DAY * i + 1, m.DAY)[:2] for i in range(7)]
+        retuned = (0.65, *ex[name]["expert_forecast_retuned_util"])
+        res = {}
+
+        def rule_with(util):
+            def pol(e, o):
+                envmod.HEADROOM_UTILISATION = util
+                try:
+                    return headroom(e, o, "forecast")
+                finally:
+                    envmod.HEADROOM_UTILISATION = (0.65, 0.50, 0.65)
+            return pol
+        res["rule_tuned"] = {"0": week(rule_with(TUNED))}
+        res["rule_retuned"] = {"0": week(rule_with(retuned))}
+        for variant, seed, f in actors:
+            if variant == "mappo":
+                ck = torch.load(f, weights_only=False)
+                a = PPO(ck["n"], ck["f"], z, "mappo", 0); a.actor.load_state_dict(ck["actor"]); pol = a.policy
+            elif variant == "cap_events":
+                pol = ev_load(f, z)[0]
+            else:
+                pol = load(f, z)[0]
+            BASE_UTIL = TUNED
+            res.setdefault(variant, {})[seed] = week(pol)
+            if VARIANTS.get(variant, (False,))[0]:                 # residual: the same actor on the re-tuned rule
+                BASE_UTIL = retuned
+                res.setdefault(variant + "_retuned_base", {})[seed] = week(pol)
+                BASE_UTIL = TUNED
+        summ = {}
+        for v, rs in res.items():
+            rew = np.array([np.mean([d[0] for d in r]) for r in rs.values()])
+            ur = np.array([np.mean([d[1] for d in r]) for r in rs.values()])
+            summ[v] = {"reward": float(rew.mean()), "reward_sd": float(rew.std(ddof=1)) if len(rew) > 1 else 0.0,
+                       "urllc": float(ur.mean()), "seeds": len(rew)}
+        out[name] = {"retuned_util": list(retuned), "summary": summ,
+                     "runs": {v: {s: [[round(x, 4) for x in d] for d in r] for s, r in rs.items()} for v, rs in res.items()}}
+        print(name, {v: (round(x["reward"], 4), round(100 * x["urllc"], 1)) for v, x in summ.items()}, flush=True)
+    (REP / "marl_v2_safe_shift.json").write_text(json.dumps(out, indent=1), encoding="utf-8")
+
+
+def severity():
+    """How much harder the rehearsed outage of whatif.py is than the training outages: the offered load (demand over
+    capacity, all slices) of the live neighbours that receive the switched-off site's traffic, during the event."""
+    from unified import forecast_ablation as fa
+    from unified import forecast_city_v2 as v2
+    from unified import whatif as w
+    cap = ModelConfig().capacity_mbps
+    grid, scale = fa.setup()
+    t0 = w.DAYX * w.DAY - w.DAY - 20
+    D = v2.load_range(grid, scale, t0, w.DAYX * w.DAY + w.DAY + 3)
+    Dd = D[w.DAYX * w.DAY - t0:][:w.DAY]
+    flash = w.square(*w.busiest(Dd, 3, w.slot(19), w.slot(22)), 3)
+    down = w.square(*w.busiest(Dd, 2, w.slot(12), w.slot(15), avoid=set(flash)), 2)
+    k0, k1 = w.slot(12), w.slot(16)
+    X, recv = Dd[k0:k1].copy(), set()
+    for g in down:
+        live = [int(w.CELLS[j]) for j in w.NB[w.LOCAL[g]] if int(w.CELLS[j]) not in down]
+        for h in live:
+            X[:, h] += Dd[k0:k1, g] / len(live); recv.add(h)
+        X[:, g] = 0
+    recv = sorted(recv)
+    rehearsal = float((X[:, recv].sum(axis=2) / cap).mean())
+    Dm, Fm = m.build_data()
+    a, b = m.TRAIN_DAYS[0] * m.DAY, m.TRAIN_DAYS[1] * m.DAY
+    env = EventEnv(Dm[a:b], m.nbrs(), ModelConfig(), episode_len=36, start_range=(0, b - a - 41), forecast=Fm[a:b],
+                   cap_obs=False, events=True, p_event=1.0, event_seed=5)
+    L = []
+    for _ in range(3000):
+        env.reset()
+        if env.last_event[0] != "outage":
+            continue
+        _, cells, w0, w1 = env.last_event
+        rc = sorted({j for c in cells for j in env.neighbours[c] if j not in cells})
+        L.append(float((env.demand[w0:w1][:, rc].sum(axis=2) / cap).mean()))
+    L = np.array(L)
+    out = {"rehearsal_receiving_cells": len(recv), "rehearsal_offered_load": rehearsal, "training_outages": len(L),
+           "training_offered_load_mean": float(L.mean()), "training_offered_load_p95": float(np.quantile(L, 0.95)),
+           "training_offered_load_max": float(L.max()), "training_share_at_or_above_rehearsal": float((L >= rehearsal).mean())}
+    (REP / "event_severity.json").write_text(json.dumps(out, indent=1), encoding="utf-8")
+    print(out)
+
+
 if __name__ == "__main__":
-    train(sys.argv[2], int(sys.argv[3])) if sys.argv[1] == "train" else report()
+    {"train": lambda: train(sys.argv[2], int(sys.argv[3])), "report": report, "shift": shift, "severity": severity}[sys.argv[1]]()

@@ -1,0 +1,9 @@
+{
+ "rehearsal_receiving_cells": 8,
+ "rehearsal_offered_load": 2.9301669597625732,
+ "training_outages": 705,
+ "training_offered_load_mean": 0.6137697458055847,
+ "training_offered_load_p95": 1.149221086502075,
+ "training_offered_load_max": 1.6023629903793335,
+ "training_share_at_or_above_rehearsal": 0.0
+}
