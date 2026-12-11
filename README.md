@@ -174,6 +174,8 @@ every number is in `reports/unified/` (`paper_stats.json` for the 25-cell compar
   events, and the best controller under both new traffic mixes (6G growth 0.797, massive IoT 0.794). Three steps add
   nothing (0.9064), and even with perfect information a 4-step plan gains 0.0001 over one step: the horizon does not
   matter for this reward, the uncertainty treatment does.
+  City-wide, zero-shot (quantiles pooled over the 25 training cells): 0.9948 on the week (MPC 0.9944, MAPPO 0.9939, all
+  10 seeds below), 0.9560 in the loaded centre (residual actor 0.9561), at about 8x the MPC's computation (14 CPU-hours).
 - **Energy-aware slicing** (`energy.py`, `energy.json`, `energy_city.json`): the idle share is switched-off capacity, and cell
   power follows the EARTH macro base-station model (1344 W on, 450 W asleep). MAPPO trained on reward minus beta x active
   fraction dominates the trade-off on the held-out week. At beta 0.1 it saves 9.8% of power at service reward 0.907 (always-on
