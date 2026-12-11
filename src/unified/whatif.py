@@ -36,12 +36,16 @@ from unified.data import GRID, grid_neighbours  # noqa: E402
 from unified.env import ModelConfig, UnifiedSlicingEnv, equal_split  # noqa: E402
 from unified.marl_v2_events import load as ev_load  # noqa: E402
 from unified.marl_v2_safe import load as safe_load  # noqa: E402
+from unified.energy import actor as energy_actor  # noqa: E402
+from unified.residual_plus import BETA_E, _RULE_E, floored, tuned_rule  # noqa: E402
+from unified.residual_plus import load as rp_load  # noqa: E402
 from unified.marl_v2_gate import MARGIN, TUNED, predicted_reward  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 CK = ROOT / "data" / "processed" / "unified"
 REP = ROOT / "reports" / "unified"
 SAFE_FAM = {"res": "resmappo", "res_ev": "resevmappo", "lag_ev": "lagmappo", "res_lag_ev": "reslagmappo"}
+RP_FAM = {"res_mpc": "resmpc", "res_e": "rese"}          # residual on the MPC and on the energy rule (residual_plus.py)
 DAY, DAYX = 144, 47
 R0, SIDE = 35, 30
 CELLS = np.array([r * GRID + c for r in range(R0, R0 + SIDE) for c in range(R0, R0 + SIDE)])
@@ -203,6 +207,7 @@ def main():
     mpc_p = json.loads((REP / "mpc_baseline.json").read_text(encoding="utf-8"))["tuning"]["forecast"]["params"]
     base_ctrls = [("equal", lambda e, o: equal_split(e, o)), ("rule_fc", rule("forecast", DEFAULT_UTIL)),
                   ("rule_tuned", rule("forecast", TUNED)), ("mpc", mpc_city(mpc_p, chunk=450))]
+    extra_ctrls = [("rule_tuned_floor", lambda e, o: floored(tuned_rule(e))), ("rule_e", _RULE_E)]   # not candidates for "best"
 
     out = {"day": DAYX, "cells": len(CELLS), "block": [R0, SIDE], "places": places,
            "affected_cells": {k: len(v) for k, v in affected.items()}, "windows": windows, "results": {}}
@@ -224,7 +229,12 @@ def main():
             for f in sorted(CK.glob("marl_v2_safe_*.pt")):             # residual / constrained actors (marl_v2_safe.py)
                 var, sd = f.stem.replace("marl_v2_safe_", "").rsplit("_", 1)
                 learned.append((SAFE_FAM[var] + f"_s{sd}", safe_load(f, env.nbr_matrix)[0]))
-            for name, pol in base_ctrls + learned:
+            for f in sorted(CK.glob("residual_plus_*.pt")):
+                var, sd = f.stem.replace("residual_plus_", "").rsplit("_", 1)
+                learned.append((RP_FAM[var] + f"_s{sd}", rp_load(f, env.nbr_matrix)[0]))
+            for f in sorted(CK.glob(f"energy_mappo_{BETA_E}_*.pt")):      # energy-aware MAPPO (energy.py)
+                learned.append((f"mappoe_s{f.stem.split('_')[-1]}", energy_actor(f, env.nbr_matrix)[0]))
+            for name, pol in base_ctrls + extra_ctrls + learned:
                 a = time.time()
                 R, OK = run_day(env, pol, 1)
                 if name not in nominal:
@@ -235,12 +245,13 @@ def main():
                        "block_day_reward": float(R[:, up].mean())}
                 row["drop"] = row["nominal_reward"] - row["reward"]
                 res[name] = row
-                if name in ("equal", "rule_fc", "rule_tuned", "mpc", "mappo_s0", "mappogate_s0", "capmappo_s0", "resmappo_s0", "lagmappo_s0"):
+                if name in ("equal", "rule_fc", "rule_tuned", "mpc", "mappo_s0", "mappogate_s0", "capmappo_s0", "resmappo_s0", "lagmappo_s0",
+                            "resmpc_s0"):
                     demo[f"{which}_{variant}_{name}"] = R[:, A].mean(axis=1).astype(np.float32)
                     demo[f"{which}_{variant}_{name}_nominal"] = Rn[:, A].mean(axis=1).astype(np.float32)
                 print(which, variant, name, {k: round(v, 4) for k, v in row.items()}, f"({time.time() - a:.0f}s)", flush=True)
-            summ = {n: res[n] for n, _ in base_ctrls}
-            for fam in ("ippo", "mappo", "mappogate", "capmappo", "evmappo") + tuple(SAFE_FAM.values()):
+            summ = {n: res[n] for n, _ in base_ctrls + extra_ctrls}
+            for fam in ("ippo", "mappo", "mappogate", "capmappo", "evmappo") + tuple(SAFE_FAM.values()) + tuple(RP_FAM.values()) + ("mappoe",):
                 rs = [res[n] for n in res if n.startswith(fam + "_")]
                 if len(rs) < 2:
                     continue

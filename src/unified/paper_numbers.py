@@ -365,7 +365,7 @@ def main():
                 "mpc": "MPC, TGNN forecast", "ippo": "IPPO (10 seeds)", "mappo": "MAPPO (10 seeds)",
                 "mappogate": "MAPPO + twin gate (10 seeds)", "capmappo": "Capacity-aware MAPPO (10 seeds)",
                 "evmappo": "Event-trained MAPPO (10 seeds)", "resmappo": "Residual on the tuned rule (10 seeds)",
-                "lagmappo": "URLLC-constrained MAPPO (10 seeds)"}
+                "lagmappo": "URLLC-constrained MAPPO (10 seeds)", "resmpc": "Residual on the MPC (10 seeds)"}
         wlab = {k: v for k, v in wlab.items() if all(k in wi[sc][var]["summary"] for sc, var, _, _ in cols)}
         get = lambda S, k, f: S[k][f]["mean"] if isinstance(S[k][f], dict) else S[k][f]
         wrows = []
@@ -381,12 +381,14 @@ def main():
         (OUT / "tab_whatif.tex").write_text("\n".join(wrows) + "\n", encoding="utf-8")
         for sc, var, S2, V2 in cols:
             S = wi[sc][var]["summary"]
-            for k, K in (("equal", "Equal"), ("rule_fc", "Rule"), ("rule_tuned", "Tuned"), ("mpc", "Mpc"), ("ippo", "Ippo"), ("mappo", "Mappo"), ("mappogate", "Gate"), ("capmappo", "Cap"), ("evmappo", "Ev"), ("resmappo", "Res"), ("resevmappo", "ResEv"), ("lagmappo", "Lag"), ("reslagmappo", "ResLag")):
+            for k, K in (("equal", "Equal"), ("rule_fc", "Rule"), ("rule_tuned", "Tuned"), ("mpc", "Mpc"), ("ippo", "Ippo"), ("mappo", "Mappo"), ("mappogate", "Gate"), ("capmappo", "Cap"), ("evmappo", "Ev"), ("resmappo", "Res"), ("resevmappo", "ResEv"), ("lagmappo", "Lag"), ("reslagmappo", "ResLag"),
+                         ("rule_tuned_floor", "TunedFl"), ("rule_e", "Re"), ("mappoe", "Me"), ("rese", "ResE"), ("resmpc", "ResMpc")):
                 if k not in S:
                     continue
                 mac += macro(f"wi{S2}{V2}{K}", F3(get(S, k, "reward"))) + macro(f"wi{S2}{V2}{K}Drop", F3(get(S, k, "drop")))
                 mac += macro(f"wi{S2}{V2}{K}Urllc", f"{100 * get(S, k, 'urllc_sla'):.0f}")
-            for fam, K in (("ippo", "Ippo"), ("mappo", "Mappo"), ("mappogate", "Gate"), ("capmappo", "Cap"), ("evmappo", "Ev"), ("resmappo", "Res"), ("resevmappo", "ResEv"), ("lagmappo", "Lag"), ("reslagmappo", "ResLag")):
+            for fam, K in (("ippo", "Ippo"), ("mappo", "Mappo"), ("mappogate", "Gate"), ("capmappo", "Cap"), ("evmappo", "Ev"), ("resmappo", "Res"), ("resevmappo", "ResEv"), ("lagmappo", "Lag"), ("reslagmappo", "ResLag"),
+                             ("mappoe", "Me"), ("rese", "ResE"), ("resmpc", "ResMpc")):
                 if f"{fam}_vs_best" not in S:
                     continue
                 g = S[f"{fam}_vs_best"]
@@ -470,6 +472,70 @@ def main():
                         if "gain_over_mpc" in row[fam]:
                             mac += macro(f"cs{R}{W}{K}VsMpc", f"{row[fam]['gain_over_mpc']:+.4f}")
                             mac += macro(f"cs{R}{W}{K}Above", f"{row[fam]['seeds_above_mappo']}/{row[fam]['seeds']}")
+
+    # ---------------- residual on the MPC and on the energy rule (residual_plus.json, residual_plus_city.json) ----------------
+    if (REP / "residual_plus.json").exists():
+        rp = J("residual_plus.json")
+        rs, rc = rp["summary"], rp["comparisons"]
+        rlab = [("rule_tuned", "Tuned rule", "Tuned"), ("rule_tuned_floor", "\\quad with 1\\% floor", "TunedFl"),
+                ("res", "\\quad + residual actor", "Res"), ("mpc", "MPC", "Mpc"), ("mpc_floor", "\\quad with 1\\% floor", "MpcFl"),
+                ("res_mpc", "\\quad + residual actor", "ResMpc"), ("mappo", "MAPPO", "Mappo"),
+                ("rule_e", "Energy rule ($u_e=0.5$)", "Re"), ("rule_e_floor", "\\quad with 1\\% floor", "ReFl"),
+                ("res_e", "\\quad + residual actor", "ResE"), ("mappo_e", "Energy-aware MAPPO", "Me")]
+        rcols = [("week", "reward", 4), ("holiday", "reward", 4), ("events", "reward", 4), ("events", "urllc", 1),
+                 ("growth_6g", "reward", 3), ("massive_iot", "reward", 3), ("week", "saving", 1), ("holiday", "saving", 1)]
+        fmt = lambda v, k, d: f"{100 * v:.{d}f}" if k in ("urllc", "saving") else f"{v:.{d}f}"
+        best_r = {(t, k): max(rs[f][t][k]["mean"] for f, _, _ in rlab if f in rs) for t, k, _ in rcols if k != "saving"}
+        rrows = []
+        for f, lab, K in rlab:
+            if f not in rs:
+                continue
+            cells = []
+            for t, k, d in rcols:
+                v = rs[f][t][k]["mean"]
+                txt = fmt(v, k, d)
+                if k != "saving" and txt == fmt(best_r[(t, k)], k, d):
+                    txt = f"\\textbf{{{txt}}}"
+                cells.append(txt)
+            n = rs[f]["seeds"]
+            rrows.append(f"{lab}{f' ({n})' if n > 1 else ''} & " + " & ".join(cells) + " \\\\")
+            for t, T in (("week", "Week"), ("holiday", "Hol"), ("events", "Events"), ("growth_6g", "Gr"), ("massive_iot", "Iot")):
+                mac += macro(f"rp{K}{T}", f"{rs[f][t]['reward']['mean']:.4f}") + macro(f"rp{K}{T}Ur", f"{100 * rs[f][t]['urllc']['mean']:.1f}")
+                mac += macro(f"rp{K}{T}Save", f"{100 * rs[f][t]['saving']['mean']:.1f}")
+            mac += macro(f"rp{K}Cvar", f"{100 * rs[f]['events']['cvar90']['mean']:.1f}")
+            if f in ("mappo", "res_mpc"):
+                rrows.append("\\midrule")
+        (OUT / "tab_resplus.tex").write_text("\n".join(rrows) + "\n", encoding="utf-8")
+        CK2 = {"res_mpc_vs_mpc": "ResMpcVsMpc", "res_mpc_vs_mpc_floor": "ResMpcVsMpcFl", "res_mpc_vs_mappo": "ResMpcVsMappo",
+               "res_mpc_vs_res": "ResMpcVsRes", "res_vs_rule_tuned_floor": "ResVsTunedFl", "res_e_vs_rule_e_floor": "ResEVsReFl",
+               "res_e_vs_mappo_e": "ResEVsMe", "res_e_vs_rule_e": "ResEVsRe", "res_e_vs_rule_tuned": "ResEVsTuned"}
+        for k, K in CK2.items():
+            if k not in rc:
+                continue
+            for t, T in (("week", "Week"), ("holiday", "Hol"), ("events", "Events"), ("growth_6g", "Gr"), ("massive_iot", "Iot")):
+                g = rc[k][t]
+                mac += macro(f"rp{K}{T}", f"{g['gain']['mean']:+.4f}") + macro(f"rp{K}{T}Ci", f"{g['gain']['ci95']:.4f}")
+                mac += macro(f"rp{K}{T}Above", f"{g['seeds_above']}/{g['gain']['n']}")
+        for w, W in (("week", "Week"), ("holiday", "Hol")):
+            k = f"res_mpc_vs_mpc_days_{w}"
+            if k in rc:
+                mac += macro(f"rpResMpcDays{W}", f"{rc[k]['days_above']}/{rc[k]['days']}")
+                if rc[k]["wilcoxon_p"] is not None:
+                    mac += macro(f"rpResMpcP{W}", f"{rc[k]['wilcoxon_p']:.3f}" if rc[k]["wilcoxon_p"] >= 0.001 else "<0.001")
+        # share of the residual-on-rule gain over the tuned rule that the 1% floor alone provides
+        tg = rs["res"]["week"]["reward"]["mean"] - rs["rule_tuned"]["week"]["reward"]["mean"]
+        fg = rs["rule_tuned_floor"]["week"]["reward"]["mean"] - rs["rule_tuned"]["week"]["reward"]["mean"]
+        mac += macro("rpFloorShare", f"{100 * fg / tg:.0f}")
+        mac += macro("rpBetaE", str(rp["beta_e"])) + macro("rpUE", str(rp["u_e"]))
+    if (REP / "residual_plus_city.json").exists():
+        pc = J("residual_plus_city.json")
+        for reg, R in (("city_10000", "City"), ("centre_900", "Centre")):
+            row = pc["summary"][reg]
+            for f, K in (("rule_tuned", "Tuned"), ("rule_e", "Re"), ("rule_e_floor", "ReFl"), ("mappo", "Mappo"), ("mappo_e", "Me"), ("res_e", "ResE")):
+                if f in row:
+                    mac += macro(f"rpc{R}{K}Rew", f"{row[f]['reward']['mean']:.4f}") + macro(f"rpc{R}{K}Ur", f"{100 * row[f]['urllc']['mean']:.1f}")
+                    mac += macro(f"rpc{R}{K}Save", f"{100 * row[f]['saving']['mean']:.1f}")
+                    mac += macro(f"rpc{R}{K}MWh", f"{pc['always_on_MWh_week'] - row[f]['energy_MWh_week']['mean']:.0f}" if reg == "city_10000" else "")
 
     # ---------------- energy-aware slicing (energy.json, energy_city.json) ----------------
     if (REP / "energy.json").exists():
@@ -607,6 +673,10 @@ def main():
             for k, (lab2, mk) in {"equal": ("Equal split", "x"), "rule_tuned": ("Tuned rule", "D"), "mpc": ("MPC", "v"), "mappo": ("MAPPO (10 seeds)", "*")}.items():
                 r = en["points"][k]
                 ax.plot(100 * r["saving"], r[key], mk, color="k", ms=5 if mk != "*" else 7, label=lab2, ls="none")
+            if (REP / "residual_plus.json").exists():           # residual actor on the energy rule (Section on other bases)
+                re_ = J("residual_plus.json")["summary"]["res_e"]["week"]
+                ax.plot(100 * re_["saving"]["mean"], re_[{"reward": "reward", "urllc_sla": "urllc"}[key]]["mean"], "P", color="#C44E52",
+                        ms=6, ls="none", label="Residual on energy rule (10 seeds)")
             ax.set_xlabel("Energy saving vs always-on (%)"); ax.set_ylabel(lab); ax.grid(lw=0.3, alpha=0.5)
         axes[1].legend(fontsize=5.5, ncol=2, loc="lower right", bbox_to_anchor=(1.0, 0.09))
         axes[0].set_title("(a) Service reward against energy saving", fontsize=8)

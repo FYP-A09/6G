@@ -167,3 +167,26 @@ def test_cvar_is_the_mean_of_the_worst_tail():
     v = np.arange(100) / 100.0
     assert np.isclose(cvar(v, 0.9), np.mean(v[90:])) and np.isclose(cvar(v, 0.0), v.mean())
     assert cvar(np.zeros(50)) == 0.0
+
+
+def test_residual_on_mpc_and_energy_rule_starts_at_the_base_and_prices_active_capacity():
+    from unified.marl_v2_safe import FLOOR
+    from unified.residual_plus import BASES, ResEnv, floored, wrap
+    rng = np.random.default_rng(5)
+    cells = block_cells(5)
+    demand = rng.uniform([10, 1, 0.5], [70, 12, 6], size=(80, 25, 3))
+    kw = dict(episode_len=10, start_range=(0, 50), forecast=demand.copy())
+    for base, beta in (("mpc", 0.0), ("rule_e", 0.1)):
+        env = ResEnv(demand, grid_neighbours(cells), ModelConfig(), base=base, beta=beta, **kw)
+        obs = env.reset(start=0)
+        b = floored(BASES[base](env))
+        assert env.obs_dim == 21 and obs.shape == (25, 21) and np.allclose(obs[:, -4:], b)
+        assert b.min() >= FLOOR / (1 + 4 * FLOOR) - 1e-6 and np.allclose(b.sum(axis=1), 1.0, atol=1e-5)
+        pol = wrap(lambda e, o: np.full((o.shape[0], 4), 0.25, np.float32), base)
+        assert np.allclose(pol(env, obs[:, :17]), b, atol=1e-6)
+        _, r, team, _, info = env.step(np.full((25, 4), 0.25, np.float32))
+        assert np.allclose(info["active"], 1.0 - b[:, 3], atol=1e-6)
+        svc = r + beta * info["active"]
+        plain = 0.5 * svc + 0.5 * (env.nbr_matrix @ svc)
+        act = 0.5 * info["active"] + 0.5 * (env.nbr_matrix @ info["active"])
+        assert np.allclose(team, plain - beta * act, atol=1e-6)

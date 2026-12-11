@@ -156,6 +156,17 @@ every number is in `reports/unified/` (`paper_stats.json` for the 25-cell compar
 - **Residual actor city-wide, zero-shot** (`city_safe.py`, `city_safe.json`): level with the MPC over all 10,000 cells on the
   week (0.9944) and better in the loaded centre (0.9561 vs 0.9526; MAPPO 0.9523), every seed above the MAPPO mean, at
   ~15 s per seed against 6,324 s for the MPC.
+- **Residuals on other bases** (`residual_plus.py`, `residual_plus.json`, `residual_plus_city.json`, 2 variants x 10 seeds,
+  no event or new mix seen in training or selection):
+  - *The floor:* the residual's 1% share floor alone lifts the tuned rule from 0.8775 to 0.8921 (URLLC 92.3% -> 96.5%), about
+    half of the residual's gain; the learned correction adds +0.016 on top in every test, 10/10 seeds.
+  - *Residual on the MPC:* beats the MPC on every seed on the week (0.9036 vs 0.8979, 7/7 days) and under events (0.8939 vs
+    0.8884), but stays below the residual on the rule (0.9080) and loses to the MPC under new mixes (massive IoT 0.752 vs
+    0.776, 0/10 seeds above). A residual base should be systematically wrong in a learnable way, not merely strong.
+  - *Residual on the energy rule* (u = 0.5, reward minus 0.1 x active): saves 13.0% of the power at service 0.906 on the
+    week (energy MAPPO at the same price: 9.8% at 0.907) and 26.3% on the holiday window (15.9%); keeps the rule's robustness
+    (events 0.897 vs 0.890, 6G growth 0.785 vs 0.730, massive IoT 0.749 vs 0.697). City-wide, zero-shot: 53.6% of the
+    always-on energy saved at reward 0.9932 and 99.9% URLLC, against 25.5% at 0.9930 for energy MAPPO (always-on MAPPO 0.9939).
 - **Energy-aware slicing** (`energy.py`, `energy.json`, `energy_city.json`): the idle share is switched-off capacity, and cell
   power follows the EARTH macro base-station model (1344 W on, 450 W asleep). MAPPO trained on reward minus beta x active
   fraction dominates the trade-off on the held-out week. At beta 0.1 it saves 9.8% of power at service reward 0.907 (always-on

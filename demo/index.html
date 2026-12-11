@@ -170,7 +170,7 @@ code{font-size:14px;overflow-wrap:anywhere;color:var(--mute)}
 <section class="band" style="padding-top:0" id="ensec" hidden><div class="wrap grid2">
   <div class="card">
     <h2>Energy against service</h2>
-    <p class="small">The idle share of each action is capacity the cell switches off (muted carriers or antenna chains). Cell power follows the EARTH macro base-station model: 1344 W always on, 450 W with everything asleep. Each curve sweeps one controller's energy setting on the held-out week (25 cells).</p>
+    <p class="small">The idle share of each action is capacity the cell switches off (muted carriers or antenna chains). Cell power follows the EARTH macro base-station model: 1344 W always on, 450 W with everything asleep. Each curve sweeps one controller's energy setting on the held-out week (25 cells). The labelled squares are the always-on controllers and, saving power, a residual actor that corrects the energy rule (10 seeds).</p>
     <div class="seg" id="enaxis" style="margin:8px 0"></div>
     <div class="fig" id="enchart"><svg></svg></div>
     <div class="keys" id="enkeys"></div>
@@ -419,8 +419,8 @@ function drawEnergy() {
     const col = `var(${ENC[c][1]})`, p = pts.map((q, i) => `${i ? "L" : "M"}${x(q[0]).toFixed(1)},${y(q[yi]).toFixed(1)}`).join("");
     g += `<path d="${p}" fill="none" stroke="${col}" stroke-width="2"/>` + pts.map(q => `<circle cx="${x(q[0])}" cy="${y(q[yi])}" r="3.5" fill="${col}"><title>${esc(ENC[c][0])}, ${esc(q[3])}: ${q[0].toFixed(1)}% saved, ${q[yi].toFixed(3)}</title></circle>`).join("");
   }
-  const lab = {equal: "Equal", rule_tuned: "Tuned rule", mpc: "MPC", mappo: "MAPPO"};
-  for (const [k, q] of Object.entries(EN.points)) g += `<rect x="${x(q[0]) - 4}" y="${y(q[yi]) - 4}" width="8" height="8" fill="var(--ink)"><title>${esc(lab[k] || k)}: ${q[0].toFixed(1)}% saved, ${q[yi].toFixed(3)}</title></rect><text x="${x(q[0]) + 8}" y="${y(q[yi]) + (k === "mpc" ? 14 : k === "mappo" ? -4 : 4)}" text-anchor="start">${esc(lab[k] || k)}</text>`;
+  const lab = {equal: "Equal", rule_tuned: "Tuned rule", mpc: "MPC", mappo: "MAPPO", res_e: "Residual on energy rule"};
+  for (const [k, q] of Object.entries(EN.points)) g += `<rect x="${x(q[0]) - 4}" y="${y(q[yi]) - 4}" width="8" height="8" fill="var(--ink)"><title>${esc(lab[k] || k)}: ${q[0].toFixed(1)}% saved, ${q[yi].toFixed(3)}</title></rect><text x="${x(q[0]) + 8}" y="${y(q[yi]) + (k === "mpc" ? 14 : k === "mappo" ? -4 : k === "res_e" ? 16 : 4)}" text-anchor="start">${esc(lab[k] || k)}</text>`;
   g += `<text x="${m.l + 6}" y="${m.t + 14}" text-anchor="start">${yi === 2 ? "URLLC SLA met" : "Service reward"}</text>`;
   s.innerHTML = g;
 }
@@ -428,15 +428,16 @@ function drawEnergy() {
 function drawEnergyCity() {
   const C = EN.city;
   if (!C) { $("encitytext").textContent = "City-wide run not exported."; return; }
-  const name = {rule_tuned: "Tuned rule (always on)", "rule_e_0.5": "Energy rule, u = 0.5", mappo: "MAPPO (always on)"};
+  const name = {rule_tuned: "Tuned rule (always on)", "rule_e_0.5": "Energy rule, u = 0.5", mappo: "MAPPO (always on)", res_e: "Residual on energy rule (10 seeds)"};
   const label = k => name[k] || (k.startsWith("mappo_e") ? `Energy MAPPO, beta = ${k.slice(7)}` : k);
   const rows = Object.entries(C.rows);
   const best = rows.filter(([k]) => k.startsWith("mappo_e"))[0];
   $("encitytext").textContent = `The 25-cell controllers run zero-shot on the whole city for the held-out week (16–22 Dec). Always on, the grid would draw ${C.always_on_MWh_week.toLocaleString()} MWh.` +
     (best ? ` Energy-aware MAPPO saves ${(100 * best[1].saving).toFixed(1)}% (${(C.always_on_MWh_week - best[1].energy_MWh_week).toFixed(0)} MWh) and keeps the URLLC SLA in ${(100 * best[1].urllc_sla).toFixed(1)}% of decisions.` : "") +
-    (C.rows["rule_e_0.5"] ? ` The energy rule switches off more (${(100 * C.rows["rule_e_0.5"].saving).toFixed(0)}%), but its service stays at the always-on rule's lower level.` : "");
+    (C.rows["rule_e_0.5"] ? ` The energy rule switches off more (${(100 * C.rows["rule_e_0.5"].saving).toFixed(0)}%), but its service stays at the always-on rule's lower level.` : "") +
+    (C.rows.res_e ? ` A residual actor on the energy rule gets both: ${(100 * C.rows.res_e.saving).toFixed(1)}% saved at a reward of ${C.rows.res_e.reward.toFixed(3)}, with the URLLC SLA met in ${(100 * C.rows.res_e.urllc_sla).toFixed(1)}% of decisions.` : "");
   $("encity").innerHTML = `<div class="scroll"><table class="res"><thead><tr><th>Controller</th><th>Reward</th><th>URLLC SLA</th><th>Saved</th><th>MWh/week</th></tr></thead><tbody>` +
-    rows.map(([k, r]) => `<tr class="${k.startsWith("mappo_e") ? "sel" : ""}"><td>${esc(label(k))}</td><td>${r.reward.toFixed(3)}</td><td>${(100 * r.urllc_sla).toFixed(1)}%</td><td>${(100 * r.saving).toFixed(1)}%</td><td>${r.energy_MWh_week.toFixed(0)}</td></tr>`).join("") + "</tbody></table></div>";
+    rows.map(([k, r]) => `<tr class="${k.startsWith("mappo_e") || k === "res_e" ? "sel" : ""}"><td>${esc(label(k))}</td><td>${r.reward.toFixed(3)}</td><td>${(100 * r.urllc_sla).toFixed(1)}%</td><td>${(100 * r.saving).toFixed(1)}%</td><td>${r.energy_MWh_week.toFixed(0)}</td></tr>`).join("") + "</tbody></table></div>";
 }
 
 function headline() {

@@ -219,7 +219,8 @@ def whatif_view():
     W, Z = json.loads(p.read_text(encoding="utf-8")), np.load(z)
     lines = {"equal": "Equal split", "rule_fc": "Expert rule + forecast", "rule_tuned": "Tuned rule + forecast",
              "mpc": "MPC + forecast", "mappo_s0": "MAPPO", "mappogate_s0": "MAPPO + twin gate",
-             "capmappo_s0": "Capacity-aware MAPPO", "resmappo_s0": "Residual on tuned rule", "lagmappo_s0": "URLLC-constrained MAPPO"}
+             "capmappo_s0": "Capacity-aware MAPPO", "resmappo_s0": "Residual on tuned rule", "lagmappo_s0": "URLLC-constrained MAPPO",
+             "resmpc_s0": "Residual on MPC"}
     r3 = lambda a: [round(float(x), 3) for x in a]
     out = {"block": W["block"], "places": W["places"], "windows": W["windows"], "lines": lines, "scen": {}}
     for which, vs in W["results"].items():
@@ -229,7 +230,8 @@ def whatif_view():
             rows = [("Equal split", "equal"), ("Expert rule + forecast", "rule_fc"), ("Tuned rule + forecast", "rule_tuned"),
                     ("MPC + forecast", "mpc"), ("IPPO (10 seeds)", "ippo"), ("MAPPO (10 seeds)", "mappo"),
                     ("MAPPO + twin gate (10 seeds)", "mappogate"), ("Capacity-aware MAPPO (10 seeds)", "capmappo"),
-                    ("Residual on tuned rule (10 seeds)", "resmappo"), ("URLLC-constrained MAPPO (10 seeds)", "lagmappo")]
+                    ("Residual on tuned rule (10 seeds)", "resmappo"), ("URLLC-constrained MAPPO (10 seeds)", "lagmappo"),
+                    ("Residual on MPC (10 seeds)", "resmpc")]
             rows = [(lab, k) for lab, k in rows if k in s]
             out["scen"].setdefault(which, {})[v] = {
                 "bars": {lab: [round(get(k, "reward"), 4), round(get(k, "nominal_reward"), 4), round(get(k, "urllc_sla"), 4)] for lab, k in rows},
@@ -255,6 +257,16 @@ def energy_view():
             rows.setdefault(fam, []).append(r["city_10000"])
         out["city"] = {"beta": ec["beta"], "always_on_MWh_week": round(ec["always_on_MWh_week"], 1),
                        "rows": {f: {k: round(float(np.mean([x[k] for x in v])), 4) for k in v[0]} for f, v in rows.items()}}
+    if (REP / "residual_plus.json").exists():                 # the residual actor on the energy rule (residual_plus.py)
+        rs = json.loads((REP / "residual_plus.json").read_text(encoding="utf-8"))["summary"].get("res_e")
+        if rs:
+            w = rs["week"]
+            out["points"]["res_e"] = [round(100 * w["saving"]["mean"], 2), round(w["reward"]["mean"], 4), round(w["urllc"]["mean"], 4), "res_e"]
+    if out["city"] and (REP / "residual_plus_city.json").exists():
+        rc = json.loads((REP / "residual_plus_city.json").read_text(encoding="utf-8"))["summary"]["city_10000"].get("res_e")
+        if rc:
+            out["city"]["rows"]["res_e"] = {"reward": round(rc["reward"]["mean"], 4), "urllc_sla": round(rc["urllc"]["mean"], 4),
+                                            "saving": round(rc["saving"]["mean"], 4), "energy_MWh_week": round(rc["energy_MWh_week"]["mean"], 4)}
     return out
 
 
