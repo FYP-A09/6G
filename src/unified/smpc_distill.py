@@ -12,12 +12,15 @@ model, the calibrated residuals and about 50 ms per decision for 25 cells. Can a
             the MPC's split. Loss: cross-entropy between the MPC's shares and softmax of the actor's logits
   ft        the bc actor fine-tuned by MAPPO on the reward (4000 episodes, exploration log-std -1.5, the checkpoint
             chosen on the ordinary validation days 41-44 among the bc start and every 500 episodes)
+  mu        the control: MAPPO from scratch with the same 20 inputs and its usual 8000 episodes, so that a gain of ft
+            over the plain MAPPO can be attributed to the teacher rather than to the extra input
 
 Ten seeds each (the seed sets the DAgger days, the initialisation and the PPO run). Evaluated like residual_plus.py:
 held-out week, holiday window, 28 random-event episodes (seed 777), the two traffic-mix shifts.
 
-Run: python src/unified/smpc_distill.py train <seed> ; python src/unified/smpc_distill.py report
-Writes data/processed/unified/smpc_distill_{bc,ft}_<seed>.pt, reports/unified/smpc_distill.json
+Run: python src/unified/smpc_distill.py train|scratch <seed> ; python src/unified/smpc_distill.py report ;
+     python src/unified/smpc_distill.py city      (all 10,000 cells, zero-shot, the protocol of city_control.py)
+Writes data/processed/unified/smpc_distill_{bc,ft,mu}_<seed>.pt, reports/unified/smpc_distill.json, reports/unified/smpc_distill_city.json
 """
 from __future__ import annotations
 
@@ -42,6 +45,7 @@ REP = ROOT / "reports" / "unified"
 DAY = m.DAY
 C = ModelConfig().capacity_mbps
 FT_EPISODES = 4000
+SCRATCH_EPISODES = 8000         # the control gets the plain MAPPO's budget
 DAGGER = (20, 10, 10)          # days rolled in each round: the MPC itself, then the actor twice
 
 
@@ -98,6 +102,29 @@ def fit(actor, O, Y, epochs=30, lr=1e-3, seed=0):
     return float(loss.detach())
 
 
+def validator(D, F, pl, agent):
+    """Mean daily reward of the agent's current policy on the ordinary validation days 41-44."""
+    from unified.env import run_policy
+    a = 41 * DAY - 1
+    val = MuEnv(D[a:45 * DAY], m.nbrs(), ModelConfig(), episode_len=36, forecast=F[a:45 * DAY], mu=pl.mu, base=a)
+    return lambda: float(np.mean([run_policy(val, agent.policy, DAY * i + 1, DAY)["mean_reward"] for i in range(4)]))
+
+
+def finetune(agent, env, score, episodes, tag, v0):
+    """MAPPO updates; returns the best checkpoint on the validation days (the starting one included if v0 > 0)."""
+    t0 = time.time()
+    best, best_state, curve = v0, copy.deepcopy(agent.actor.state_dict()), [(0, round(v0, 4))] if v0 > 0 else []
+    for ep in range(0, episodes, EP_PER_UPDATE):
+        agent.update(agent.rollout(env, EP_PER_UPDATE))
+        if (ep + EP_PER_UPDATE) % VAL_EVERY == 0:
+            v = score()
+            curve.append((ep + EP_PER_UPDATE, round(v, 4)))
+            if v > best:
+                best, best_state = v, copy.deepcopy(agent.actor.state_dict())
+            print(f"{tag} ep {ep + EP_PER_UPDATE}: validation {v:.4f} (best {best:.4f}) {time.time() - t0:.0f}s", flush=True)
+    return best, best_state, curve
+
+
 def train(seed):
     torch.set_num_threads(2)
     torch.manual_seed(seed)
@@ -116,26 +143,26 @@ def train(seed):
         Os.append(O); Ys.append(Y)
         loss = fit(agent.actor, np.concatenate(Os), np.concatenate(Ys), seed=seed + r)
         print(f"seed {seed} DAgger round {r}: {sum(len(o) for o in Os)} samples, loss {loss:.4f}, {time.time() - t0:.0f}s", flush=True)
-    val = MuEnv(D[41 * DAY - 1:45 * DAY], m.nbrs(), ModelConfig(), episode_len=36, forecast=F[41 * DAY - 1:45 * DAY], mu=pl.mu, base=41 * DAY - 1)
-    from unified.env import run_policy
-
-    def score():
-        return float(np.mean([run_policy(val, agent.policy, DAY * i + 1, DAY)["mean_reward"] for i in range(4)]))
+    score = validator(D, F, pl, agent)
     v0 = score()
     torch.save({"actor": copy.deepcopy(agent.actor.state_dict()), "val": v0, "n": env.N, "f": env.obs_dim}, CK / f"smpc_distill_bc_{seed}.pt")
     print(f"seed {seed} bc validation {v0:.4f}", flush=True)
     with torch.no_grad():
         agent.actor.log_std.fill_(-1.5)
-    best, best_state, curve = v0, copy.deepcopy(agent.actor.state_dict()), [(0, round(v0, 4))]
-    for ep in range(0, FT_EPISODES, EP_PER_UPDATE):
-        agent.update(agent.rollout(env, EP_PER_UPDATE))
-        if (ep + EP_PER_UPDATE) % VAL_EVERY == 0:
-            v = score()
-            curve.append((ep + EP_PER_UPDATE, round(v, 4)))
-            if v > best:
-                best, best_state = v, copy.deepcopy(agent.actor.state_dict())
-            print(f"seed {seed} ft ep {ep + EP_PER_UPDATE}: validation {v:.4f} (best {best:.4f}) {time.time() - t0:.0f}s", flush=True)
+    best, best_state, curve = finetune(agent, env, score, FT_EPISODES, f"seed {seed} ft", v0)
     torch.save({"actor": best_state, "val": best, "curve": curve, "n": env.N, "f": env.obs_dim, "bc_val": v0}, CK / f"smpc_distill_ft_{seed}.pt")
+    print("saved", seed, flush=True)
+
+
+def scratch(seed):
+    """MAPPO from scratch on the same 20 inputs: marl_v2_ppo.py's protocol with m(t)/C added to the observation."""
+    torch.set_num_threads(2)
+    D, F, pl, _ = setup()
+    a, b = m.TRAIN_DAYS[0] * DAY, m.TRAIN_DAYS[1] * DAY
+    env = MuEnv(D[a:b], m.nbrs(), ModelConfig(), episode_len=36, start_range=(0, b - a - 41), forecast=F[a:b], seed=seed, mu=pl.mu, base=a)
+    agent = PPO(env.N, env.obs_dim, env.nbr_matrix, "mappo", seed)
+    best, best_state, curve = finetune(agent, env, validator(D, F, pl, agent), SCRATCH_EPISODES, f"seed {seed} mu", -1.0)
+    torch.save({"actor": best_state, "val": best, "curve": curve, "n": env.N, "f": env.obs_dim}, CK / f"smpc_distill_mu_{seed}.pt")
     print("saved", seed, flush=True)
 
 
@@ -158,7 +185,7 @@ def report():
         Ds, Fs = scaled(D, F, SCENARIOS[name])
         wins[name] = (plain_env(Ds, Fs, a, 52 * DAY), a, 7, smpc.trailing_mean(Fs))
     runs = {}
-    for kind in ("bc", "ft"):
+    for kind in ("bc", "ft", "mu"):
         for f in sorted(CK.glob(f"smpc_distill_{kind}_*.pt")):
             pol0, ck = actor_policy(f)
             r = {"val": ck["val"]}
@@ -187,11 +214,57 @@ def report():
             mapp = np.mean([s[t]["per_ep" if t == "events" else "per_day"] for s in rp["mappo"].values()], axis=0)
             comp[f"{k}_vs_smpc_{t}"] = {"mean": round(float((mine - np.array(sm[t]["per"])).mean()), 4), "pos": int((mine > np.array(sm[t]["per"])).sum()), "n": len(mine)}
             comp[f"{k}_vs_mappo_{t}"] = {"mean": round(float((mine - mapp).mean()), 4), "pos": int((mine > mapp).sum()), "n": len(mine)}
+            if k == "ft" and "mu" in runs:
+                mu_ = np.mean([s[t]["per"] for s in runs["mu"].values()], axis=0)
+                comp[f"ft_vs_mu_{t}"] = {"mean": round(float((mine - mu_).mean()), 4), "pos": int((mine > mu_).sum()), "n": len(mine)}
     out = {"dagger_days": DAGGER, "ft_episodes": FT_EPISODES, "smpc_params": p, "summary": summary, "comparisons": comp, "runs": runs}
     (REP / "smpc_distill.json").write_text(json.dumps(out, indent=2), encoding="utf-8")
     print(json.dumps({k: {t: round(v[t]["reward"]["mean"], 4) for t in tests} for k, v in summary.items()}, indent=1))
     print(json.dumps(comp, indent=1))
 
 
+def city():
+    """Every distilled, fine-tuned and control actor on the whole grid, zero-shot, over the 16 test days."""
+    from unified import city_control as cc
+    torch.set_num_threads(4)
+    torch.set_flush_denormal(True)
+    t0, regs = time.time(), cc.regions()
+    pols = [(k, f.stem.split("_")[-1], actor_policy(f)[0]) for k in ("bc", "ft", "mu") for f in sorted(CK.glob(f"smpc_distill_{k}_*.pt"))]
+    per = {k: {s: {g: {"reward": [], "urllc": []} for g in regs} for kk, s, _ in pols if kk == k} for k in ("bc", "ft", "mu") if any(x[0] == k for x in pols)}
+    for d0, d1 in ((45, 49), (49, 53), (53, 57), (57, 61)):          # four days at a time keeps the 10,000-cell arrays small
+        cc.D0, cc.D1 = d0 - 1, d1                                    # one day earlier, for the trailing mean
+        env = cc.build_env()
+        mu = smpc.trailing_mean(env.forecast).astype(np.float32)
+        for k, s, pol0 in pols:
+            pol = with_mu(pol0, mu, 0)
+            for d in range(d0, d1):
+                R, OK = cc.run_day(env, pol, (d - cc.D0) * DAY + 1)
+                for g, msk in regs.items():
+                    per[k][s][g]["reward"].append(round(float(R[:, msk].mean()), 5))
+                    per[k][s][g]["urllc"].append(round(float(OK[:, msk, 1].mean()), 5))
+        print("city days", d0, d1 - 1, f"{time.time() - t0:.0f}s", flush=True)
+        del env, mu
+    ref = json.loads((REP / "city_control.json").read_text(encoding="utf-8"))["controllers"]
+    sm = json.loads((REP / "smpc_city.json").read_text(encoding="utf-8"))["per_day"]
+    summary = {}
+    for wn, (a, b) in cc.WIN.items():
+        sl, summary[wn] = slice(a - 45, b - 45), {}
+        for g in regs:
+            mappo = np.array([ref[n]["per_day"][g]["reward"][sl] for n in ref if n.startswith("mappo_s")])
+            teacher = np.array(sm[g]["reward"][sl])
+            row = {"smpc": round(float(teacher.mean()), 4), "mappo": round(float(mappo.mean()), 4)}
+            for k in per:
+                x = np.array([v[g]["reward"][sl] for v in per[k].values()])
+                row[k] = {"reward": round(float(x.mean()), 4), "sd": round(float(x.mean(axis=1).std(ddof=1)), 4) if len(x) > 1 else 0.0,
+                          "urllc": round(float(np.mean([v[g]["urllc"][sl] for v in per[k].values()])), 4), "seeds": len(x),
+                          "seeds_above_mappo_mean": int((x.mean(axis=1) > mappo.mean()).sum()), "seeds_above_smpc": int((x.mean(axis=1) > teacher.mean()).sum()),
+                          "days_above_smpc": int((x.mean(axis=0) > teacher).sum()), "days_above_mappo": int((x.mean(axis=0) > mappo.mean(axis=0)).sum()), "days": b - a}
+            summary[wn][g] = row
+    (REP / "smpc_distill_city.json").write_text(json.dumps({"summary": summary, "per_day": per, "seconds": round(time.time() - t0)}, indent=1), encoding="utf-8")
+    for wn in summary:
+        for g, row in summary[wn].items():
+            print(wn, g, {k: v if isinstance(v, float) else (v["reward"], v["urllc"], v["seeds_above_smpc"], v["days_above_smpc"]) for k, v in row.items()})
+
+
 if __name__ == "__main__":
-    train(int(sys.argv[2])) if sys.argv[1] == "train" else report()
+    {"train": lambda: train(int(sys.argv[2])), "scratch": lambda: scratch(int(sys.argv[2])), "report": report, "city": city}[sys.argv[1]]()

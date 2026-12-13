@@ -218,3 +218,31 @@ def test_stochastic_multistep_mpc_reduces_to_the_mpc_and_its_dp_is_exact():
     c0 = 0.5 * np.abs(smpc.CANDS - prev[0, :3]).sum(axis=1)
     tot = r1[:, 0][:, None] - 0.1 * c0[:, None] + r2[:, 0][None, :] - 0.1 * smpc.CHURN
     assert np.allclose(first[0, :3], smpc.CANDS[np.unravel_index(tot.argmax(), tot.shape)[0]])
+
+
+def test_distillation_input_and_cloning():
+    """The trailing mean appended in training equals the one the evaluation wrapper adds, and cloning fits the teacher's split."""
+    import torch
+    from unified import marl_v2 as m
+    from unified import smpc_distill as sd
+    from unified.env import ModelConfig
+    from unified.marl_v2_ppo import PPO
+    rng = np.random.default_rng(0)
+    T, base = 60, 7
+    D = rng.uniform(1, 20, size=(T, 25, 3)).astype(np.float32)
+    mu = rng.uniform(1, 20, size=(T + base, 25, 3))
+    env = sd.MuEnv(D, m.nbrs(), ModelConfig(), episode_len=36, forecast=D, mu=mu, base=base)
+    plain = sd.UnifiedSlicingEnv(D, m.nbrs(), ModelConfig(), episode_len=36, forecast=D)
+    o, p = env.reset(start=3), plain.reset(start=3)
+    assert o.shape == (25, plain.obs_dim + 3) == (25, env.obs_dim)
+    seen = []
+    sd.with_mu(lambda e, x: seen.append(x), mu, base)(plain, p)
+    assert np.allclose(seen[0], o)
+    torch.manual_seed(0)
+    agent = PPO(env.N, env.obs_dim, env.nbr_matrix, "mappo", 0)
+    O = rng.normal(size=(2048, env.obs_dim)).astype(np.float32)
+    Y = np.tile(np.array([[0.5, 0.3, 0.15, 0.05]], np.float32), (2048, 1))
+    sd.fit(agent.actor, O, Y, epochs=40)
+    with torch.no_grad():
+        out = torch.softmax(agent.actor.mean(torch.from_numpy(O)), -1).numpy()
+    assert np.abs(out - Y).mean() < 0.02

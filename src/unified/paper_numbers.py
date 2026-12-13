@@ -614,6 +614,90 @@ def main():
                 mac += macro(f"smc{G}{W}Ur", f"{100 * r['smpc_urllc']:.2f}") + macro(f"smc{G}{W}MappoBelow", r["mappo_seeds_below_smpc"])
                 mac += macro(f"smc{G}{W}DaysVsMpc", f"{r['smpc_minus_mpc_days_positive']}/{7 if wn == 'week' else 9}")
 
+    # ---------------- stochastic MPC distilled into the shared actor (smpc_distill.json) ----------------
+    WT5 = (("week", "Week"), ("holiday", "Hol"), ("events", "Events"), ("growth_6g", "Gr"), ("massive_iot", "Iot"))
+    if (REP / "smpc_distill.json").exists() and (REP / "smpc.json").exists() and (REP / "residual_plus.json").exists():
+        sd, sm1, rp = J("smpc_distill.json"), J("smpc.json")["results"]["smpc_h1"], J("residual_plus.json")["summary"]
+        S_ = sd["summary"]
+        mac += macro("sdSeeds", S_["ft"]["seeds"])
+        for k, K in (("bc", "Bc"), ("ft", "Ft"), ("mu", "Mu")):
+            if k not in S_:
+                continue
+            vals = [r["val"] for r in sd["runs"][k].values()]
+            mac += macro(f"sd{K}Val", f"{np.mean(vals):.4f}")
+            for w, W in WT5:
+                x = S_[k][w]
+                mac += macro(f"sd{K}{W}", f"{x['reward']['mean']:.4f}") + macro(f"sd{K}{W}Ci", f"{x['reward']['ci95']:.4f}")
+                mac += macro(f"sd{K}{W}Ur", f"{100 * x['urllc']['mean']:.1f}")
+                above = sum(r[w]["reward"] > sm1[w]["reward"] for r in sd["runs"][k].values())
+                mac += macro(f"sd{K}Above{W}", f"{above}/{S_[k]['seeds']}")
+                if f"{k}_vs_smpc_{w}" in sd["comparisons"]:
+                    for o, O_ in (("smpc", "Mpc"), ("mappo", "Mappo")):
+                        c = sd["comparisons"][f"{k}_vs_{o}_{w}"]
+                        mac += macro(f"sd{K}Vs{O_}{W}", f"{c['mean']:+.4f}") + macro(f"sd{K}Vs{O_}{W}Pos", f"{c['pos']}/{c['n']}")
+                if k == "ft" and f"ft_vs_mu_{w}" in sd["comparisons"]:
+                    c = sd["comparisons"][f"ft_vs_mu_{w}"]
+                    mac += macro(f"sdFtVsMu{W}", f"{c['mean']:+.4f}") + macro(f"sdFtVsMu{W}Pos", f"{c['pos']}/{c['n']}")
+            mac += macro(f"sd{K}Cvar", f"{100 * S_[k]['events']['cvar90']['mean']:.1f}")
+        # paired over days / episodes (seed means): the fine-tuned distilled actor against every other learner
+        rr = J("residual_plus.json")["runs"]
+        oth = {"Mappo": rr["mappo"], "Res": rr["res"], "Mu": sd["runs"].get("mu"), "Long": J("budget.json")["runs"]["long"] if (REP / "budget.json").exists() else None}
+        for O_, runs_ in oth.items():
+            for w, W in WT5:
+                kk = "per" if O_ in ("Mu", "Long") else "per_ep" if w == "events" else "per_day"
+                if runs_ is None or kk not in next(iter(runs_.values())).get(w, {}):
+                    continue
+                d = np.mean([v[w]["per"] for v in sd["runs"]["ft"].values()], axis=0) - np.mean([v[w][kk] for v in runs_.values()], axis=0)
+                pv = stats.wilcoxon(d).pvalue
+                mac += macro(f"sdGap{O_}{W}", f"{d.mean():+.4f}") + macro(f"sdGap{O_}{W}Pos", f"{int((d > 0).sum())}/{len(d)}")
+                mac += macro(f"sdGap{O_}{W}P", f"{pv:.3f}")
+        ftw = [v["week"]["reward"] for v in sd["runs"]["ft"].values()]
+        mac += macro("sdFtWeekMin", f"{min(ftw):.4f}") + macro("sdFtWeekMax", f"{max(ftw):.4f}")
+        mac += macro("sdMappoWeekMax", f"{max(v['week']['reward'] for v in rr['mappo'].values()):.4f}")
+        mac += macro("sdResWeekMax", f"{max(v['week']['reward'] for v in rr['res'].values()):.4f}")
+        if (REP / "smpc_distill_city.json").exists():
+            dc = J("smpc_distill_city.json")["summary"]
+            for wn, W in (("week", "Week"), ("holiday", "Hol")):
+                for reg, G in (("city_10000", "City"), ("centre_900", "Centre"), ("block_25", "Block")):
+                    for k, K in (("bc", "Bc"), ("ft", "Ft"), ("mu", "Mu")):
+                        if k in dc[wn][reg]:
+                            x = dc[wn][reg][k]
+                            mac += macro(f"sdc{G}{W}{K}", f"{x['reward']:.4f}") + macro(f"sdc{G}{W}{K}AboveMappo", f"{x['seeds_above_mappo_mean']}/{x['seeds']}")
+                            mac += macro(f"sdc{G}{W}{K}DaysVsMappo", f"{x['days_above_mappo']}/{x['days']}")
+        cols = [("week", "reward"), ("holiday", "reward"), ("events", "reward"), ("events", "urllc"), ("events", "cvar90"),
+                ("growth_6g", "reward"), ("massive_iot", "reward"), ("week", "urllc")]
+        n_ = S_["ft"]["seeds"]
+        bl = None
+        if (REP / "budget.json").exists():
+            br = J("budget.json")["runs"]["long"].values()
+            bl = {w: {q: float(np.mean([v[w][q] for v in br])) for q in ("reward", "urllc", "cvar90") if q in next(iter(br))[w]} for w, _ in WT5}
+        src = [("Stochastic MPC, 1-step (teacher)", lambda w, q: sm1[w][q]), (f"Distilled actor ({n_})", lambda w, q: S_["bc"][w][q]["mean"]),
+               (f"Distilled, then fine-tuned ({n_})", lambda w, q: S_["ft"][w][q]["mean"]), ("MAPPO (10)", lambda w, q: rp["mappo"][w][q]["mean"]),
+               *([(f"MAPPO + recent level ({S_['mu']['seeds']})", lambda w, q: S_["mu"][w][q]["mean"])] if "mu" in S_ else []),
+               *([("MAPPO, $4\\times$ budget (10)", lambda w, q: bl[w][q])] if bl else []),
+               ("Residual on tuned rule (10)", lambda w, q: rp["res"][w][q]["mean"])]
+
+        def show(w, q, v):
+            return f"{100 * v:.1f}" if q in ("urllc", "cvar90") else f"{v:.4f}" if w in ("week", "holiday", "events") else f"{v:.3f}"
+        txt = [[show(w, q, f(w, q)) for w, q in cols] for _, f in src]
+        bestc = [(min if q == "cvar90" else max)((r[j] for r in txt), key=float) for j, (_, q) in enumerate(cols)]
+        (OUT / "tab_distill.tex").write_text("".join(
+            f"{name} & " + " & ".join(f"\\textbf{{{v}}}" if v == bestc[j] else v for j, v in enumerate(r)) + " \\\\\n"
+            for (name, _), r in zip(src, txt)), encoding="utf-8")
+
+    # ---------------- four times the MAPPO training budget (budget.json) ----------------
+    if (REP / "budget.json").exists():
+        bg = J("budget.json")
+        mac += macro("bgSeeds", bg["summary"]["long"]["seeds"])
+        for w, W in WT5 + (("val", "Val"),):
+            g = bg["paired_long_minus_short"][w]
+            mac += macro(f"bgGain{W}", f"{g['gain']['mean']:+.4f}") + macro(f"bgGain{W}Ci", f"{g['gain']['ci95']:.4f}")
+            mac += macro(f"bgPos{W}", f"{g['seeds_positive']}/{g['gain']['n']}")
+            for k, K in (("short", "Short"), ("long", "Long")):
+                x = bg["summary"][k][w]
+                mac += macro(f"bg{K}{W}", f"{(x if w == 'val' else x['reward'])['mean']:.4f}")
+        mac += macro("bgBestEp", f"{np.median(list(bg['best_episode'].values())):,.0f}".replace(",", "{,}"))
+
     # ---------------- energy-aware slicing (energy.json, energy_city.json) ----------------
     if (REP / "energy.json").exists():
         en = J("energy.json")

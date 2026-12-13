@@ -176,6 +176,15 @@ every number is in `reports/unified/` (`paper_stats.json` for the 25-cell compar
   matter for this reward, the uncertainty treatment does.
   City-wide, zero-shot (quantiles pooled over the 25 training cells): 0.9948 on the week (MPC 0.9944, MAPPO 0.9939, all
   10 seeds below), 0.9560 in the loaded centre (residual actor 0.9561), at about 8x the MPC's computation (14 CPU-hours).
+- **Distilling the stochastic MPC into the actor** (`smpc_distill.py`, `smpc_distill.json`, `smpc_distill_city.json`, 10 seeds):
+  DAgger on the MPC's splits, then 4,000 MAPPO episodes on the reward. The best controller of the week: 0.9091 (MAPPO 0.9080,
+  teacher 0.9069; above MAPPO on 7/7 days, worst seed 0.9087 above MAPPO's best 0.9084), at an actor's cost instead of 59 ms
+  per decision. The teacher makes the difference: MAPPO with the same extra input (recent traffic level) but no teacher scores
+  0.9077. Only part of the teacher's robustness is inherited (6G growth 0.764 vs 0.797, massive IoT 0.715 vs 0.794), and the
+  residual actor stays best under events. City-wide, zero-shot: level with MAPPO (0.9940) and 0.9542 in the loaded centre
+  (MAPPO 0.9523, teacher 0.9560).
+- **Four times the training budget** (`budget.py`, `budget.json`, 10 seeds, paired): MAPPO for 32,000 instead of 8,000 episodes
+  gains 0.0006 on the week (8/10 seeds), nothing on the holiday window or under events, and loses 0.008 under the 6G growth mix.
 - **Energy-aware slicing** (`energy.py`, `energy.json`, `energy_city.json`): the idle share is switched-off capacity, and cell
   power follows the EARTH macro base-station model (1344 W on, 450 W asleep). MAPPO trained on reward minus beta x active
   fraction dominates the trade-off on the held-out week. At beta 0.1 it saves 9.8% of power at service reward 0.907 (always-on
