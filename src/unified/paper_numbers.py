@@ -667,14 +667,40 @@ def main():
         cols = [("week", "reward"), ("holiday", "reward"), ("events", "reward"), ("events", "urllc"), ("events", "cvar90"),
                 ("growth_6g", "reward"), ("massive_iot", "reward"), ("week", "urllc")]
         n_ = S_["ft"]["seeds"]
-        bl = None
+        bl = mx = None
+        if (REP / "smpc_mix.json").exists():            # taught on random traffic mixes
+            mj, names = J("smpc_mix.json"), {"mixft": "Ft", "mixbc": "Bc", "mixmu": "Mu", "ft": "Ft", "smpc": "Mpc"}
+            mx = mj["summary"]
+            for k in ("mixbc", "mixft", "mixmu"):
+                for w, W in WT5:
+                    x = mx[k][w]
+                    mac += macro(f"mx{names[k]}{W}", f"{x['reward']['mean']:.4f}") + macro(f"mx{names[k]}{W}Ci", f"{x['reward']['ci95']:.4f}")
+                    mac += macro(f"mx{names[k]}{W}Ur", f"{100 * x['urllc']['mean']:.1f}")
+                mac += macro(f"mx{names[k]}Cvar", f"{100 * mx[k]['events']['cvar90']['mean']:.1f}")
+            for key, c in mj["comparisons"].items():
+                a_, _, b_, w = key.split("_", 3)
+                nm = f"mx{names[a_]}Vs{names[b_]}{dict(WT5)[w]}"
+                mac += macro(nm, f"{c['mean']:+.4f}") + macro(nm + "Pos", f"{c['pos']}/{c['n']}") + macro(nm + "P", f"{c['p']:.3f}")
+            for w, W in (("growth_6g", "Gr"), ("massive_iot", "Iot")):   # share of the teacher's advantage over MAPPO that survives
+                m0 = rp["mappo"][w]["reward"]["mean"]
+                for K, v in (("Plain", S_["ft"][w]["reward"]["mean"]), ("Mix", mx["mixft"][w]["reward"]["mean"])):
+                    mac += macro(f"mxKept{K}{W}", f"{100 * (v - m0) / (sm1[w]['reward'] - m0):.0f}")
+        if (REP / "smpc_mix_city.json").exists():
+            cj = J("smpc_mix_city.json")["summary"]
+            for wn, W in (("week", "Week"), ("holiday", "Hol")):
+                for reg, G in (("city_10000", "City"), ("centre_900", "Centre")):
+                    for k, K in (("mixft", "Ft"), ("mixmu", "Mu")):
+                        mac += macro(f"mxc{G}{W}{K}", f"{cj[wn][reg][k]['reward']:.4f}") + macro(f"mxc{G}{W}{K}Ur", f"{100 * cj[wn][reg][k]['urllc']:.2f}")
         if (REP / "budget.json").exists():
             br = J("budget.json")["runs"]["long"].values()
             bl = {w: {q: float(np.mean([v[w][q] for v in br])) for q in ("reward", "urllc", "cvar90") if q in next(iter(br))[w]} for w, _ in WT5}
         src = [("Stochastic MPC, 1-step (teacher)", lambda w, q: sm1[w][q]), (f"Distilled actor ({n_})", lambda w, q: S_["bc"][w][q]["mean"]),
-               (f"Distilled, then fine-tuned ({n_})", lambda w, q: S_["ft"][w][q]["mean"]), ("MAPPO (10)", lambda w, q: rp["mappo"][w][q]["mean"]),
+               (f"Distilled, then fine-tuned ({n_})", lambda w, q: S_["ft"][w][q]["mean"]),
+               *([("Distilled, random mixes (10)", lambda w, q: mx["mixft"][w][q]["mean"])] if mx else []),
+               ("MAPPO (10)", lambda w, q: rp["mappo"][w][q]["mean"]),
                *([(f"MAPPO + recent level ({S_['mu']['seeds']})", lambda w, q: S_["mu"][w][q]["mean"])] if "mu" in S_ else []),
                *([("MAPPO, $4\\times$ budget (10)", lambda w, q: bl[w][q])] if bl else []),
+               *([("MAPPO + level, random mixes (10)", lambda w, q: mx["mixmu"][w][q]["mean"])] if mx else []),
                ("Residual on tuned rule (10)", lambda w, q: rp["res"][w][q]["mean"])]
 
         def show(w, q, v):

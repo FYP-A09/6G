@@ -173,11 +173,12 @@ def actor_policy(f):
     return a.policy, ck
 
 
-def report():
+def evaluate(kinds):
+    """Every saved actor of the given kinds on the five test windows: {kind: {seed: {window: scores}}}."""
     from unified.marl_v2_safe import cvar
     from unified.marl_v2_shift import SCENARIOS, scaled
-    from unified.residual_plus import plain_env, run, stat
-    D, F, pl, p = setup()
+    from unified.residual_plus import plain_env, run
+    D, F, pl, _ = setup()
     a = 45 * DAY - 1
     wins = {"week": (plain_env(D, F, a, 52 * DAY), a, 7, pl.mu), "holiday": (plain_env(D, F, 52 * DAY - 1, 61 * DAY), 52 * DAY - 1, 9, pl.mu),
             "events": (plain_env(D, F, a, 52 * DAY, events=True), a, 28, pl.mu)}
@@ -185,7 +186,7 @@ def report():
         Ds, Fs = scaled(D, F, SCENARIOS[name])
         wins[name] = (plain_env(Ds, Fs, a, 52 * DAY), a, 7, smpc.trailing_mean(Fs))
     runs = {}
-    for kind in ("bc", "ft", "mu"):
+    for kind in kinds:
         for f in sorted(CK.glob(f"smpc_distill_{kind}_*.pt")):
             pol0, ck = actor_policy(f)
             r = {"val": ck["val"]}
@@ -202,6 +203,13 @@ def report():
                     r[w]["cvar90"] = cvar(np.concatenate([x["viol"] for x in rows]))
             runs.setdefault(kind, {})[f.stem.split("_")[-1]] = r
             print(kind, f.stem.split("_")[-1], {w: round(v["reward"], 4) for w, v in r.items() if isinstance(v, dict)}, flush=True)
+    return runs
+
+
+def report():
+    from unified.residual_plus import stat
+    p = json.loads((REP / "smpc.json").read_text(encoding="utf-8"))["chosen"]["smpc_h1"]
+    runs = evaluate(("bc", "ft", "mu"))
     tests = ("week", "holiday", "events", "growth_6g", "massive_iot")
     summary = {k: {t: {q: stat([s[t][q] for s in rs.values()]) for q in ("reward", "urllc") + (("cvar90",) if t == "events" else ())}
                    for t in tests} | {"seeds": len(rs)} for k, rs in runs.items()}
@@ -223,14 +231,14 @@ def report():
     print(json.dumps(comp, indent=1))
 
 
-def city():
+def city(kinds=("bc", "ft", "mu"), out="smpc_distill_city.json"):
     """Every distilled, fine-tuned and control actor on the whole grid, zero-shot, over the 16 test days."""
     from unified import city_control as cc
     torch.set_num_threads(4)
     torch.set_flush_denormal(True)
     t0, regs = time.time(), cc.regions()
-    pols = [(k, f.stem.split("_")[-1], actor_policy(f)[0]) for k in ("bc", "ft", "mu") for f in sorted(CK.glob(f"smpc_distill_{k}_*.pt"))]
-    per = {k: {s: {g: {"reward": [], "urllc": []} for g in regs} for kk, s, _ in pols if kk == k} for k in ("bc", "ft", "mu") if any(x[0] == k for x in pols)}
+    pols = [(k, f.stem.split("_")[-1], actor_policy(f)[0]) for k in kinds for f in sorted(CK.glob(f"smpc_distill_{k}_*.pt"))]
+    per = {k: {s: {g: {"reward": [], "urllc": []} for g in regs} for kk, s, _ in pols if kk == k} for k in kinds if any(x[0] == k for x in pols)}
     for d0, d1 in ((45, 49), (49, 53), (53, 57), (57, 61)):          # four days at a time keeps the 10,000-cell arrays small
         cc.D0, cc.D1 = d0 - 1, d1                                    # one day earlier, for the trailing mean
         env = cc.build_env()
@@ -260,7 +268,7 @@ def city():
                           "seeds_above_mappo_mean": int((x.mean(axis=1) > mappo.mean()).sum()), "seeds_above_smpc": int((x.mean(axis=1) > teacher.mean()).sum()),
                           "days_above_smpc": int((x.mean(axis=0) > teacher).sum()), "days_above_mappo": int((x.mean(axis=0) > mappo.mean(axis=0)).sum()), "days": b - a}
             summary[wn][g] = row
-    (REP / "smpc_distill_city.json").write_text(json.dumps({"summary": summary, "per_day": per, "seconds": round(time.time() - t0)}, indent=1), encoding="utf-8")
+    (REP / out).write_text(json.dumps({"summary": summary, "per_day": per, "seconds": round(time.time() - t0)}, indent=1), encoding="utf-8")
     for wn in summary:
         for g, row in summary[wn].items():
             print(wn, g, {k: v if isinstance(v, float) else (v["reward"], v["urllc"], v["seeds_above_smpc"], v["days_above_smpc"]) for k, v in row.items()})

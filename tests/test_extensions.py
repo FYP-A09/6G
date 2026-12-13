@@ -246,3 +246,26 @@ def test_distillation_input_and_cloning():
     with torch.no_grad():
         out = torch.softmax(agent.actor.mean(torch.from_numpy(O)), -1).numpy()
     assert np.abs(out - Y).mean() < 0.02
+
+
+def test_random_mix_teacher_equals_a_planner_on_the_rescaled_network():
+    """smpc_mix rescales the scenarios instead of rebuilding the planner; both must give the same split."""
+    from unified import marl_v2 as m
+    from unified import smpc
+    from unified import smpc_mix as mx
+    from unified.env import ModelConfig
+    rng = np.random.default_rng(1)
+    T, N = 3 * smpc.DAY, 25
+    D, F = rng.uniform(2, 15, size=(2, T, N, 3)).astype(np.float32)
+    P = rng.uniform(5, 20, size=(smpc.DAY, N, 3))
+    R = {h: np.sort(rng.normal(0, 0.1, size=(smpc.S, N, 3, smpc.BLOCKS)), axis=0) for h in range(1, smpc.HMAX + 1)}
+    pl, p = smpc.Planner(D, F, P, P.mean(axis=0), R=R), {"H": 1, "kappa": 1.5, "lam": 0.05}
+    env = mx.MixEnv(D, m.nbrs(), ModelConfig(), episode_len=36, forecast=F, mu=pl.mu, base=0, seed=3)
+    env.reset(start=150)
+    k = np.array([1.3, 2.0, 3.0], np.float32)
+    env.set_mix(k)
+    pl2 = smpc.Planner(D * k, F * k, P, P.mean(axis=0), R=R)
+    assert np.allclose(env.demand, D * k) and np.allclose(env.mu, pl2.mu)
+    assert np.allclose(mx.teacher(pl, p, 0)(env, None), smpc.smpc_policy(pl2, p, 0)(env, None))
+    mults = np.array([mx.draw_mix(rng) for _ in range(500)])
+    assert (mults >= 1).all() and (mults <= np.array([1.5, 3.0001, 10.001])).all() and 0.4 < (mults == 1).mean() < 0.6

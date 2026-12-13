@@ -183,6 +183,12 @@ every number is in `reports/unified/` (`paper_stats.json` for the 25-cell compar
   0.9077. Only part of the teacher's robustness is inherited (6G growth 0.764 vs 0.797, massive IoT 0.715 vs 0.794), and the
   residual actor stays best under events. City-wide, zero-shot: level with MAPPO (0.9940) and 0.9542 in the loaded centre
   (MAPPO 0.9523, teacher 0.9560).
+- **Teaching on random traffic mixes** (`smpc_mix.py`, `smpc_mix.json`, `smpc_mix_city.json`, 10 seeds + a no-teacher control):
+  closes most of the robustness gap. 6G growth 0.796 (teacher 0.797, control 0.790, residual actor 0.787), massive IoT 0.781
+  (0.794, 0.756, 0.750), with 0.9089 on the week and 0.9844 on the holiday window. The test mixes are new points inside the
+  training range. The residual actor stays best under random events (0.8994 vs 0.8951).
+  City-wide, the randomisation matters and the teacher does not: in the loaded centre the taught actor scores 0.9559 and the
+  untaught control 0.9560, level with the stochastic MPC (0.9560; plain MAPPO 0.9523).
 - **Four times the training budget** (`budget.py`, `budget.json`, 10 seeds, paired): MAPPO for 32,000 instead of 8,000 episodes
   gains 0.0006 on the week (8/10 seeds), nothing on the holiday window or under events, and loses 0.008 under the 6G growth mix.
 - **Energy-aware slicing** (`energy.py`, `energy.json`, `energy_city.json`): the idle share is switched-off capacity, and cell
