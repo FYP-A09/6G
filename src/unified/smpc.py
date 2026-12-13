@@ -85,9 +85,11 @@ class Planner:
         self.mu = trailing_mean(F)
         self.R = R if R is not None else self.calibrate()
 
-    def fh(self, t, h):
+    def fh(self, t, h, f=None):
+        """h-step forecast made at t; f replaces the stored one-step forecast (e.g. the environment's, changed by an event)."""
+        f = self.F[t] if f is None else f
         d = self.P[(t + h) % DAY] - self.P[(t + 1) % DAY]
-        return np.maximum(self.F[t].astype(np.float64) + d * self.mu[t] / self.Pbar, 0.0)
+        return np.maximum(f.astype(np.float64) + d * self.mu[t] / self.Pbar, 0.0)
 
     def calibrate(self):
         """R[h] -> [S, N, 3, BLOCKS] quantiles of the normalised h-step residual over the validation days."""
@@ -99,8 +101,8 @@ class Planner:
             R[h] = np.stack([np.quantile(res[blk == b], LEVELS, axis=0) for b in range(BLOCKS)], axis=-1)
         return R
 
-    def scenarios(self, t, h, kappa):
-        f = self.fh(t, h)
+    def scenarios(self, t, h, kappa, f=None):
+        f = self.fh(t, h, f)
         if kappa == 0:
             return f[None]
         b = ((t + h) % DAY) * BLOCKS // DAY
@@ -136,7 +138,7 @@ def smpc_policy(pl, p, base, oracle=False):
         for h in range(1, p["H"] + 1):
             if t + h >= len(pl.D):
                 break
-            dS = pl.D[t + h][None].astype(np.float64) if oracle else pl.scenarios(t, h, p["kappa"])
+            dS = pl.D[t + h][None].astype(np.float64) if oracle else pl.scenarios(t, h, p["kappa"], env.forecast[env.t])
             st.append(stage(dS, cap, p["lam"], env.cfg))
         return plan(st, env.prev_action, env.cfg.w_churn)
     return policy
@@ -224,6 +226,17 @@ def main(workers=12):
     out["seconds"] = round(time.time() - t0)
     (REP / "smpc.json").write_text(json.dumps(out, indent=2), encoding="utf-8")
     print("wrote smpc.json", out["seconds"], "s")
+
+
+def events():
+    """Re-run only the random-event window of the scenario controllers and update smpc.json."""
+    _init()
+    sm = json.loads((REP / "smpc.json").read_text(encoding="utf-8"))
+    for k in ("smpc", "smpc_h1", "ce_mpc"):
+        old = sm["results"][k]["events"]["reward"]
+        sm["results"][k]["events"] = _test((k, ("smpc", sm["chosen"][k]), "events"))[2]
+        print(k, "events", round(old, 4), "->", round(sm["results"][k]["events"]["reward"], 4), flush=True)
+    (REP / "smpc.json").write_text(json.dumps(sm, indent=2), encoding="utf-8")
 
 
 def timing(reps=50):
@@ -328,6 +341,8 @@ def city(workers=8):
 if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] == "time":
         timing()
+    elif len(sys.argv) > 1 and sys.argv[1] == "events":
+        events()
     elif len(sys.argv) > 1 and sys.argv[1] == "city":
         city(int(sys.argv[2]) if len(sys.argv) > 2 else 8)
     else:

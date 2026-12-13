@@ -170,8 +170,8 @@ every number is in `reports/unified/` (`paper_stats.json` for the 25-cell compar
 - **Stochastic multi-step MPC** (`smpc.py`, `smpc.json`, `smpc_city.json`): plans H steps ahead (exact DP over the 861
   candidates) for the expected reward over 8 conformal residual scenarios, normalised by the recent traffic level; H, the
   scenario scale and the interference price tuned on validation days. One step: 0.9069 on the week (MAPPO 0.9080, 9/10
-  seeds above; the margin MPC 0.8979), 0.9840 on the holiday window (MAPPO 0.9823, 0/10 above), level with MAPPO under
-  events, and the best controller under both new traffic mixes (6G growth 0.797, massive IoT 0.794). Three steps add
+  seeds above; the margin MPC 0.8979), 0.9840 on the holiday window (MAPPO 0.9823, 0/10 above), 0.8983 under
+  random events (MAPPO 0.8932, residual actor 0.8994; tail miss 6.2%), and the best controller under both new traffic mixes (6G growth 0.797, massive IoT 0.794). Three steps add
   nothing (0.9064), and even with perfect information a 4-step plan gains 0.0001 over one step: the horizon does not
   matter for this reward, the uncertainty treatment does.
   City-wide, zero-shot (quantiles pooled over the 25 training cells): 0.9948 on the week (MPC 0.9944, MAPPO 0.9939, all

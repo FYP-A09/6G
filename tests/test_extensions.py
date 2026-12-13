@@ -269,3 +269,21 @@ def test_random_mix_teacher_equals_a_planner_on_the_rescaled_network():
     assert np.allclose(mx.teacher(pl, p, 0)(env, None), smpc.smpc_policy(pl2, p, 0)(env, None))
     mults = np.array([mx.draw_mix(rng) for _ in range(500)])
     assert (mults >= 1).all() and (mults <= np.array([1.5, 3.0001, 10.001])).all() and 0.4 < (mults == 1).mean() < 0.6
+
+
+def test_stochastic_mpc_sees_the_forecast_of_the_environment():
+    """An event changes env.forecast; the planner must use it rather than its own stored copy."""
+    from unified import marl_v2 as m
+    from unified import smpc
+    from unified.env import ModelConfig, UnifiedSlicingEnv
+    rng = np.random.default_rng(2)
+    D = rng.uniform(2, 15, size=(2 * smpc.DAY, 25, 3)).astype(np.float32)
+    P = np.ones((smpc.DAY, 25, 3)) * 10
+    R = {h: np.sort(rng.normal(0, 0.1, size=(smpc.S, 25, 3, smpc.BLOCKS)), axis=0) for h in range(1, smpc.HMAX + 1)}
+    pl, p = smpc.Planner(D, D, P, P.mean(axis=0), R=R), {"H": 1, "kappa": 1.0, "lam": 0.05}
+    env = UnifiedSlicingEnv(D, m.nbrs(), ModelConfig(), episode_len=36, forecast=D.copy())
+    env.reset(start=150)
+    before = smpc.smpc_policy(pl, p, 0)(env, None)
+    env.forecast[150, 12, 1] *= 4                       # a URLLC flash crowd in one cell
+    after = smpc.smpc_policy(pl, p, 0)(env, None)
+    assert after[12, 1] > before[12, 1] and np.allclose(np.delete(after, 12, 0), np.delete(before, 12, 0))

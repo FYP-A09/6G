@@ -337,8 +337,8 @@
       "n": 9
     },
     "bc_vs_smpc_events": {
-      "mean": -0.0084,
-      "pos": 11,
+      "mean": -0.0128,
+      "pos": 3,
       "n": 28
     },
     "bc_vs_mappo_events": {
@@ -377,8 +377,8 @@
       "n": 9
     },
     "ft_vs_smpc_events": {
-      "mean": 0.0017,
-      "pos": 15,
+      "mean": -0.0027,
+      "pos": 11,
       "n": 28
     },
     "ft_vs_mappo_events": {
@@ -412,8 +412,8 @@
       "n": 9
     },
     "mu_vs_smpc_events": {
-      "mean": -0.0011,
-      "pos": 15,
+      "mean": -0.0055,
+      "pos": 10,
       "n": 28
     },
     "mu_vs_mappo_events": {

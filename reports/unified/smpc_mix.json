@@ -407,10 +407,10 @@
       "p": 0.25
     },
     "mixft_vs_smpc_events": {
-      "mean": 0.0011,
-      "pos": 15,
+      "mean": -0.0032,
+      "pos": 13,
       "n": 28,
-      "p": 0.3001
+      "p": 0.7114
     },
     "mixft_vs_smpc_growth_6g": {
       "mean": -0.0003,
@@ -437,10 +437,10 @@
       "p": 0.1289
     },
     "mixbc_vs_smpc_events": {
-      "mean": -0.0048,
-      "pos": 13,
+      "mean": -0.0091,
+      "pos": 5,
       "n": 28,
-      "p": 0.5076
+      "p": 0.0001
     },
     "mixbc_vs_smpc_growth_6g": {
       "mean": -0.0006,
