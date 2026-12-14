@@ -121,6 +121,10 @@ STAGES = [
     Stage("distillmix", "The same distillation on randomised traffic mixes, with a no-teacher control, ten seeds; city-wide test",
           [py("smpc_mix.py", c, str(s)) for c in ("train", "scratch") for s in range(10)] + [py("smpc_mix.py", "report"), py("smpc_mix.py", "city")],
           [REP + "smpc_mix.json", REP + "smpc_mix_city.json"], train=True, hours=4.0),
+    Stage("combined", "One actor: residual on the tuned rule, taught by the MPC, on random mixes and events; two ablations, ten seeds",
+          [py("combined.py", "train", v, str(s)) for v in ("one", "oneres", "onedir") for s in range(10)]
+          + [py("combined.py", "report"), py("combined.py", "city"), py("whatif.py", "combined")],
+          [REP + "combined.json", REP + "combined_city.json", REP + "whatif_combined.json"], train=True, hours=8.0),
     Stage("budget", "MAPPO with four times the training budget, ten seeds, paired with the standard budget",
           [py("budget.py", "train", str(s)) for s in range(10)] + [py("budget.py", "report")],
           [REP + "budget.json"], train=True, hours=20),

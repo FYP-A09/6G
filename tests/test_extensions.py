@@ -287,3 +287,33 @@ def test_stochastic_mpc_sees_the_forecast_of_the_environment():
     env.forecast[150, 12, 1] *= 4                       # a URLLC flash crowd in one cell
     after = smpc.smpc_policy(pl, p, 0)(env, None)
     assert after[12, 1] > before[12, 1] and np.allclose(np.delete(after, 12, 0), np.delete(before, 12, 0))
+
+
+def test_combined_actor_env_wrapper_and_teacher_agree():
+    """The evaluation wrapper rebuilds exactly what AllEnv shows the actor, and the teacher's split passes through the residual."""
+    from unified import combined as cb
+    from unified import marl_v2 as m
+    from unified import smpc
+    from unified.env import ModelConfig
+    rng = np.random.default_rng(4)
+    D = rng.uniform(2, 15, size=(2 * smpc.DAY, 25, 3)).astype(np.float32)
+    P = np.ones((smpc.DAY, 25, 3)) * 10
+    R = {h: np.sort(rng.normal(0, 0.1, size=(smpc.S, 25, 3, smpc.BLOCKS)), axis=0) for h in range(1, smpc.HMAX + 1)}
+    pl = smpc.Planner(D, D, P, P.mean(axis=0), R=R)
+    lab = cb.teacher(pl, {"H": 1, "kappa": 1.0, "lam": 0.05}, 0)
+    for residual in (True, False):
+        env = cb.AllEnv(D, m.nbrs(), ModelConfig(), episode_len=36, forecast=D, mu=pl.mu.astype(np.float32), mix_seed=5, cap_obs=True,
+                        events=True, event_seed=6, residual=residual)
+        env.p_event = 1.0
+        obs = env.reset(start=150)
+        assert obs.shape == (25, env.obs_dim)
+        seen = []
+
+        def spy(e, o):
+            seen.append(o)
+            return np.full((25, 4), 0.25, np.float32)
+        cb.wrap(spy, residual, env.mu, 0)(env, obs[:, :17])
+        assert np.allclose(seen[0], obs, atol=1e-5)
+        y = lab(env)
+        env.step(y / env._base if residual else y)
+        assert np.allclose(env.prev_action, y, atol=1e-5)

@@ -711,6 +711,63 @@ def main():
             f"{name} & " + " & ".join(f"\\textbf{{{v}}}" if v == bestc[j] else v for j, v in enumerate(r)) + " \\\\\n"
             for (name, _), r in zip(src, txt)), encoding="utf-8")
 
+    # ---------------- the combined actor (combined.json, combined_city.json, whatif_combined.json) ----------------
+    if (REP / "combined.json").exists():
+        cb = J("combined.json")
+        cs_, sm1, rp = cb["summary"], J("smpc.json")["results"]["smpc_h1"], J("residual_plus.json")["summary"]
+        names = {"one": "One", "oneres": "OneRes", "onedir": "OneDir", "onebc": "OneBc", "onegate": "Gate"}
+        for k, K in names.items():
+            for w, W in WT5:
+                x = cs_[k][w]
+                mac += macro(f"cb{K}{W}", f"{x['reward']['mean']:.4f}") + macro(f"cb{K}{W}Ci", f"{x['reward']['ci95']:.4f}")
+                mac += macro(f"cb{K}{W}Ur", f"{100 * x['urllc']['mean']:.1f}")
+            mac += macro(f"cb{K}Cvar", f"{100 * cs_[k]['events']['cvar90']['mean']:.1f}")
+        for key, c in cb["comparisons"].items():
+            _, _, b_, w = key.split("_", 3)
+            nm = "cbVs" + {"smpc": "Mpc", "mappo": "Mappo", "res": "Res", "oneres": "OneRes", "onedir": "OneDir"}[b_] + dict(WT5)[w]
+            mac += macro(nm, f"{c['mean']:+.4f}") + macro(nm + "Pos", f"{c['pos']}/{c['n']}") + macro(nm + "P", "<0.001" if c["p"] < 0.001 else f"{c['p']:.3f}")
+        cols = [("week", "reward"), ("holiday", "reward"), ("events", "reward"), ("events", "urllc"), ("events", "cvar90"),
+                ("growth_6g", "reward"), ("massive_iot", "reward"), ("week", "urllc")]
+        mx = J("smpc_mix.json")["summary"]
+        src = [("\\textbf{Combined actor} (10)", lambda w, q: cs_["one"][w][q]["mean"]), ("\\quad without the teacher (10)", lambda w, q: cs_["oneres"][w][q]["mean"]),
+               ("\\quad without the rule (10)", lambda w, q: cs_["onedir"][w][q]["mean"]), ("\\quad cloned, not fine-tuned (10)", lambda w, q: cs_["onebc"][w][q]["mean"]),
+               ("\\quad behind the twin gate (10)", lambda w, q: cs_["onegate"][w][q]["mean"]),
+               ("Distilled, random mixes (10)", lambda w, q: mx["mixft"][w][q]["mean"]), ("Residual on tuned rule (10)", lambda w, q: rp["res"][w][q]["mean"]),
+               ("MAPPO (10)", lambda w, q: rp["mappo"][w][q]["mean"]), ("Stochastic MPC, 1-step", lambda w, q: sm1[w][q])]
+
+        def show(w, q, v):
+            return f"{100 * v:.1f}" if q in ("urllc", "cvar90") else f"{v:.4f}" if w in ("week", "holiday", "events") else f"{v:.3f}"
+        txt = [[show(w, q, f(w, q)) for w, q in cols] for _, f in src]
+        bestc = [(min if q == "cvar90" else max)((r[j] for r in txt), key=float) for j, (_, q) in enumerate(cols)]
+        (OUT / "tab_combined.tex").write_text("".join(
+            f"{name} & " + " & ".join(f"\\textbf{{{v}}}" if v == bestc[j] else v for j, v in enumerate(r)) + " \\\\\n"
+            for (name, _), r in zip(src, txt)), encoding="utf-8")
+    if (REP / "combined_city.json").exists():
+        cc_ = J("combined_city.json")["summary"]
+        for wn, W in (("week", "Week"), ("holiday", "Hol")):
+            for reg, G in (("city_10000", "City"), ("centre_900", "Centre")):
+                for k, K in (("one", "One"), ("oneres", "OneRes"), ("onedir", "OneDir"), ("onegate", "Gate")):
+                    x = cc_[wn][reg][k]
+                    mac += macro(f"cbc{G}{W}{K}", f"{x['reward']:.4f}") + macro(f"cbc{G}{W}{K}Ur", f"{100 * x['urllc']:.2f}")
+                    mac += macro(f"cbc{G}{W}{K}AboveMpc", f"{x['seeds_above_smpc']}/{x['seeds']}") + macro(f"cbc{G}{W}{K}AboveMappo", f"{x['seeds_above_mappo_mean']}/{x['seeds']}")
+    if (REP / "whatif_combined.json").exists():
+        wc = J("whatif_combined.json")["results"]
+        evs = [("flash", "reactive", "Flash crowd, reactive", "FlRe"), ("flash", "informed", "Flash crowd, informed", "FlIn"), ("outage", "reactive", "Site outage, reactive", "OuRe"),
+               ("outage", "informed", "Site outage, informed", "OuIn"), ("degrade", "reactive", "Capacity loss", "De"), ("interfere", "reactive", "Interference spike", "If")]
+        fams = [("rule_tuned", "Tuned"), ("mpc", "Mpc"), ("smpc", "Smpc"), ("mappo", "Mappo"), ("resmappo", "Res"), ("mixft", "Mix"), ("oneres", "OneRes"), ("onedir", "OneDir"), ("one", "One"), ("onegate", "Gate")]
+        rows = []
+        for ev, va, label, E_ in evs:
+            sw = wc[ev][va]["summary"]
+            g = {k: {q: (sw[k][q]["mean"] if isinstance(sw[k][q], dict) else sw[k][q]) for q in ("reward", "urllc_sla")} for k, _ in fams}
+            br, bu = max(round(v["reward"], 3) for v in g.values()), max(round(100 * v["urllc_sla"], 1) for v in g.values())
+            cells = []
+            for k, K in fams:
+                r_, u_ = round(g[k]["reward"], 3), round(100 * g[k]["urllc_sla"], 1)
+                mac += macro(f"cw{E_}{K}", f"{g[k]['reward']:.3f}") + macro(f"cw{E_}{K}Ur", f"{u_:.1f}")
+                cells.append((f"\\textbf{{{r_:.3f}}}" if r_ == br else f"{r_:.3f}") + " / " + (f"\\textbf{{{u_:.1f}}}" if u_ == bu else f"{u_:.1f}"))
+            rows.append(f"{label} & " + " & ".join(cells) + " \\\\\n")
+        (OUT / "tab_whatif_combined.tex").write_text("".join(rows), encoding="utf-8")
+
     # ---------------- four times the MAPPO training budget (budget.json) ----------------
     if (REP / "budget.json").exists():
         bg = J("budget.json")

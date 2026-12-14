@@ -261,18 +261,9 @@ def timing(reps=50):
 
 
 # ---------- city ----------
-def _city_day(job):
-    """One test day on the 10,000-cell grid; the env covers the previous day too, for the trailing mean."""
-    import torch
-    torch.set_num_threads(1)
-    from unified import city_control as cc
-    d, p, Rp = job
-    cc.D0, cc.D1 = d - 1, d + 1
-    env = cc.build_env()
-    mu = trailing_mean(env.forecast)
-    base = cc.D0 * DAY - 1
-
-    def policy(e, obs, chunk=250):
+def pooled_policy(p, Rp, mu, base, chunk=250):
+    """The one-step stochastic MPC for any cells: residual quantiles Rp [S, 3, BLOCKS] pooled over the 25 training cells."""
+    def policy(e, obs):
         cap_all = e.capacity_at(e.t)
         b = ((base + e.t + 1) % DAY) * BLOCKS // DAY
         dS_all = np.maximum(e.forecast[e.t][None].astype(np.float64) + p["kappa"] * mu[e.t][None] * Rp[:, None, :, b], 0.0)  # [S,N,3]
@@ -283,6 +274,19 @@ def _city_day(job):
             c0 = 0.5 * np.abs(CANDS[:, None, :] - e.prev_action[None, a:z, :3]).sum(axis=2) + 0.5 * e.prev_action[None, a:z, 3]
             out[a:z] = A4[(r - e.cfg.w_churn * c0).argmax(axis=0)]
         return out
+    return policy
+
+
+def _city_day(job):
+    """One test day on the 10,000-cell grid; the env covers the previous day too, for the trailing mean."""
+    import torch
+    torch.set_num_threads(1)
+    from unified import city_control as cc
+    d, p, Rp = job
+    cc.D0, cc.D1 = d - 1, d + 1
+    env = cc.build_env()
+    mu = trailing_mean(env.forecast)
+    policy = pooled_policy(p, Rp, mu, cc.D0 * DAY - 1)
     t0 = time.time()
     R, OK = cc.run_day(env, policy, DAY + 1)
     res = {r: {"reward": round(float(R[:, msk].mean()), 5), "sla": OK[:, msk].mean(axis=(0, 1)).round(5).tolist()}

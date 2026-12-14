@@ -189,6 +189,11 @@ every number is in `reports/unified/` (`paper_stats.json` for the 25-cell compar
   training range. The residual actor stays best under random events (0.8994 vs 0.8951).
   City-wide, the randomisation matters and the teacher does not: in the loaded centre the taught actor scores 0.9559 and the
   untaught control 0.9560, level with the stochastic MPC (0.9560; plain MAPPO 0.9523).
+- **One actor with all three remedies** (`combined.py`, `combined.json`, `combined_city.json`, `whatif_combined.json`, 10 seeds
+  x 3 variants): residual on the tuned rule, taught by the stochastic MPC, on random mixes and events. Best on the 25-cell week
+  (0.9091), holiday (0.9848), random events (0.9008, tail miss 4.3%) and 6G growth; massive IoT 0.779 (MPC 0.794). **It fails
+  around a severe site outage** (URLLC 72% vs the rule's 90%: 2.9x load vs 1.6x in training); the variant without the teacher
+  does not (89%). The unchanged twin gate recovers it to 84% (unplanned) / 90% (planned) at a cost of at most 0.002 elsewhere.
 - **Four times the training budget** (`budget.py`, `budget.json`, 10 seeds, paired): MAPPO for 32,000 instead of 8,000 episodes
   gains 0.0006 on the week (8/10 seeds), nothing on the holiday window or under events, and loses 0.008 under the 6G growth mix.
 - **Energy-aware slicing** (`energy.py`, `energy.json`, `energy_city.json`): the idle share is switched-off capacity, and cell

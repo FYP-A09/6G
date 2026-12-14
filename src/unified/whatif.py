@@ -17,6 +17,8 @@ MAPPO seeds trained on 25 cells of ordinary traffic, all unchanged. Metrics are 
 (event cells that are up, plus their first ring) during the event and the hour after it.
 
 Run: python src/unified/whatif.py  ->  reports/unified/whatif.json, data/processed/unified/whatif_demo.npz
+     python src/unified/whatif.py combined  ->  reports/unified/whatif_combined.json: the same events for the stochastic MPC and
+     the taught actors of smpc_mix.py and combined.py, with MAPPO and the residual actor as references
 """
 from __future__ import annotations
 
@@ -122,7 +124,17 @@ def predict_block(model, D, t0, ts, cs):
     return out
 
 
-def main():
+def taught(mu):
+    """MAPPO, the residual actor, the mix-taught actor and the combined actors, for the trailing mean mu of the environment."""
+    from unified import combined, smpc_distill
+    z = np.zeros((25, 25))
+    out = [(f"resmappo_s{f.stem.split('_')[-1]}", safe_load(f, z)[0]) for f in sorted(CK.glob("marl_v2_safe_res_[0-9]*.pt"))]
+    out += [(f"mixft_s{f.stem.split('_')[-1]}", smpc_distill.with_mu(smpc_distill.actor_policy(f)[0], mu, 0)) for f in sorted(CK.glob("smpc_distill_mixft_*.pt"))]
+    out += [(f"{v}_s{s}", combined.wrap(*combined.load(f)[:2], mu, 0)) for v, s, f in combined.files()]
+    return out + [(n.replace("one_", "onegate_"), gated(p)) for n, p in out if n.startswith("one_")]
+
+
+def main(mode="all"):
     torch.set_num_threads(8)
     torch.set_flush_denormal(True)
     t_start = time.time()
@@ -175,6 +187,14 @@ def main():
     F_nom = predict_block(tg, D, t0, ts, cs)
     print(f"nominal forecast {time.time() - t_nom:.0f}s", flush=True)
 
+    if mode == "combined":                      # the day before, for the trailing mean of the forecast
+        from unified import smpc
+        F_prev = predict_block(tg, D, t0, np.arange(base - DAY + 1, base), cs)
+        sc = json.loads((REP / "smpc_city.json").read_text(encoding="utf-8"))
+
+    def trailing(F):
+        return smpc.trailing_mean(np.concatenate([F_prev, F]))[len(F_prev):].astype(np.float32)
+
     def scenario(which):
         """(demand [L, 900, 3], forecasts {variant: [L, 900, 3]}, capacity factor, coupling factor)."""
         cap = np.ones((L, len(CELLS))); cpl = np.ones((L, len(CELLS)))
@@ -212,6 +232,7 @@ def main():
     out = {"day": DAYX, "cells": len(CELLS), "block": [R0, SIDE], "places": places,
            "affected_cells": {k: len(v) for k, v in affected.items()}, "windows": windows, "results": {}}
     demo, nominal = {}, {}
+    name_out = "whatif.json" if mode == "all" else "whatif_combined.json"
     nom = UnifiedSlicingEnv(np.ascontiguousarray(D[base - t0:base - t0 + L][:, CELLS]), NB, ModelConfig(),
                             episode_len=DAY, forecast=np.ascontiguousarray(F_nom))
     for which in ("flash", "outage", "degrade", "interfere"):
@@ -234,7 +255,14 @@ def main():
                 learned.append((RP_FAM[var] + f"_s{sd}", rp_load(f, env.nbr_matrix)[0]))
             for f in sorted(CK.glob(f"energy_mappo_{BETA_E}_*.pt")):      # energy-aware MAPPO (energy.py)
                 learned.append((f"mappoe_s{f.stem.split('_')[-1]}", energy_actor(f, env.nbr_matrix)[0]))
-            for name, pol in base_ctrls + extra_ctrls + learned:
+            todo = base_ctrls + extra_ctrls + learned
+            if mode == "combined":
+                def make(mu):
+                    return [("smpc", smpc.pooled_policy(sc["params"], np.array(sc["pooled_quantiles"]), mu, base))] + taught(mu)
+                todo = base_ctrls[2:] + [x for x in learned if x[0].startswith("mappo_")] + make(trailing(F))
+                for name, pol in base_ctrls[2:] + make(trailing(F_nom)) if not nominal else []:
+                    nominal[name] = run_day(nom, pol, 1)         # the ordinary day, with its own trailing mean
+            for name, pol in todo:
                 a = time.time()
                 R, OK = run_day(env, pol, 1)
                 if name not in nominal:
@@ -250,24 +278,25 @@ def main():
                     demo[f"{which}_{variant}_{name}"] = R[:, A].mean(axis=1).astype(np.float32)
                     demo[f"{which}_{variant}_{name}_nominal"] = Rn[:, A].mean(axis=1).astype(np.float32)
                 print(which, variant, name, {k: round(v, 4) for k, v in row.items()}, f"({time.time() - a:.0f}s)", flush=True)
-            summ = {n: res[n] for n, _ in base_ctrls + extra_ctrls}
-            for fam in ("ippo", "mappo", "mappogate", "capmappo", "evmappo") + tuple(SAFE_FAM.values()) + tuple(RP_FAM.values()) + ("mappoe",):
+            summ = {n: res[n] for n, _ in todo if "_s" not in n}
+            for fam in ("ippo", "mappo", "mappogate", "capmappo", "evmappo") + tuple(SAFE_FAM.values()) + tuple(RP_FAM.values()) + ("mappoe", "mixft", "one", "oneres", "onedir", "onegate"):
                 rs = [res[n] for n in res if n.startswith(fam + "_")]
                 if len(rs) < 2:
                     continue
                 summ[fam] = {k: {"mean": float(np.mean([r[k] for r in rs])), "sd": float(np.std([r[k] for r in rs], ddof=1)),
                                  "min": float(np.min([r[k] for r in rs])), "max": float(np.max([r[k] for r in rs]))}
                              for k in rs[0]}
-                best_base = max(("equal", "rule_fc", "rule_tuned", "mpc"), key=lambda n: res[n]["reward"])
+                best_base = max((n for n in ("equal", "rule_fc", "rule_tuned", "mpc") if n in res), key=lambda n: res[n]["reward"])
                 summ[fam + "_vs_best"] = {"best": best_base, "gain": float(np.mean([r["reward"] for r in rs]) - res[best_base]["reward"]),
                                           "seeds_positive": int(sum(r["reward"] > res[best_base]["reward"] for r in rs)), "seeds": len(rs)}
             out["results"].setdefault(which, {})[variant] = {"summary": summ, "per_controller": res}
-        np.savez_compressed(CK / "whatif_demo.npz", **demo)
-        (REP / "whatif.json").write_text(json.dumps(out, indent=1), encoding="utf-8")
+        if mode == "all":
+            np.savez_compressed(CK / "whatif_demo.npz", **demo)
+        (REP / name_out).write_text(json.dumps(out, indent=1), encoding="utf-8")
     out["seconds"] = round(time.time() - t_start)
-    (REP / "whatif.json").write_text(json.dumps(out, indent=1), encoding="utf-8")
-    print("wrote whatif.json", out["seconds"], "s", flush=True)
+    (REP / name_out).write_text(json.dumps(out, indent=1), encoding="utf-8")
+    print("wrote", name_out, out["seconds"], "s", flush=True)
 
 
 if __name__ == "__main__":
-    main()
+    main(sys.argv[1] if len(sys.argv) > 1 else "all")

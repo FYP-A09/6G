@@ -231,20 +231,21 @@ def report():
     print(json.dumps(comp, indent=1))
 
 
-def city(kinds=("bc", "ft", "mu"), out="smpc_distill_city.json"):
+def city(kinds=("bc", "ft", "mu"), out="smpc_distill_city.json", pols=None):
     """Every distilled, fine-tuned and control actor on the whole grid, zero-shot, over the 16 test days."""
     from unified import city_control as cc
     torch.set_num_threads(4)
     torch.set_flush_denormal(True)
     t0, regs = time.time(), cc.regions()
-    pols = [(k, f.stem.split("_")[-1], actor_policy(f)[0]) for k in kinds for f in sorted(CK.glob(f"smpc_distill_{k}_*.pt"))]
+    # pols: (family, seed, function of the trailing mean that returns the policy)
+    pols = pols or [(k, f.stem.split("_")[-1], lambda mu, q=actor_policy(f)[0]: with_mu(q, mu, 0)) for k in kinds for f in sorted(CK.glob(f"smpc_distill_{k}_*.pt"))]
     per = {k: {s: {g: {"reward": [], "urllc": []} for g in regs} for kk, s, _ in pols if kk == k} for k in kinds if any(x[0] == k for x in pols)}
     for d0, d1 in ((45, 49), (49, 53), (53, 57), (57, 61)):          # four days at a time keeps the 10,000-cell arrays small
         cc.D0, cc.D1 = d0 - 1, d1                                    # one day earlier, for the trailing mean
         env = cc.build_env()
         mu = smpc.trailing_mean(env.forecast).astype(np.float32)
-        for k, s, pol0 in pols:
-            pol = with_mu(pol0, mu, 0)
+        for k, s, mk in pols:
+            pol = mk(mu)
             for d in range(d0, d1):
                 R, OK = cc.run_day(env, pol, (d - cc.D0) * DAY + 1)
                 for g, msk in regs.items():
