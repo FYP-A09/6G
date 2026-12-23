@@ -13,4 +13,5 @@ the work since then answers several of the limitations stated in Section "Limita
 | City scale | One day, rules only | 16 days, all 10,000 cells: the actor trained on 25 cells beats every rule and is within 0.001 of the MPC |
 | Twin gate | Tested on the model it predicts with | Also audited against packet-level outcomes: false approvals below 1%, but many wrong rejections when proposals are poor |
 | Packet-level validation of the controllers | Not done | Every controller re-scored on 750 Simu5G runs of slice partitions: on the training block MAPPO leads what was designed on the twin (0.9506; stochastic MPC 0.9457), but on 32 other city blocks the stochastic MPC is level or ahead |
+| Dealing with the twin's error | Not done | Training on perturbed twins does not help. Correcting the twin with 24 chosen Simu5G operating points gives the stochastic MPC 94% of the gain of the full packet-level model on the unseen blocks |
 | Simu5G load sweep | Rank correlation 0.93 | 0.90 after correcting a scheduler defect in Simu5G 1.7.0. The finding on the curve's shape is unchanged (knee at 93% against 68% of capacity) |

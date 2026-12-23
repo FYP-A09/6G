@@ -13,7 +13,10 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import sys
 import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from scipy import stats
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -156,7 +159,10 @@ def packet_section():
     ax[0].legend(fontsize=6.5, frameon=False); ax[0].set_title("(a) URLLC delay by partition size", fontsize=8)
     for c, lab, col, mk in (("embb", "eMBB", "#4C72B0", "o"), ("urllc", "URLLC", "#DD8452", "s"), ("mmtc", "mMTC", "#55A868", "^")):
         ax[1].plot([x[0] for x in safe[c]], [100 * x[1] for x in safe[c]], mk + "-", color=col, ms=3.5, lw=1.1, label=f"{lab}, packet level")
-    for y, col, lab in ((65, "#4C72B0", "eMBB, mMTC in the twin"), (50, "#DD8452", "URLLC in the twin")):
+    from unified.robust_twin import load_limits
+    lim = 100 * load_limits()                                 # the surrogate's own limits, not the rule's safety targets
+    mac += macro("twinLimitE", f"{lim[0]:.0f}") + macro("twinLimitU", f"{lim[1]:.0f}") + macro("twinLimitM", f"{lim[2]:.0f}")
+    for y, col, lab in ((lim[0], "#4C72B0", "eMBB, mMTC in the twin"), (lim[1], "#DD8452", "URLLC in the twin")):
         ax[1].axhline(y, color=col, lw=0.9, ls="--", label=lab)
     ax[1].set_xscale("log"); ax[1].set_xticks([1, 2, 4, 9, 19, 51]); ax[1].set_xticklabels(["1", "2", "4", "9", "19", "51"]); ax[1].minorticks_off()
     ax[1].set_xlabel("Partition size (resource blocks)"); ax[1].set_ylabel("Highest load that meets the SLA (%)"); ax[1].set_ylim(0, 100)
@@ -164,6 +170,76 @@ def packet_section():
     for x in ax:
         x.grid(lw=0.3, alpha=0.5)
     fig.tight_layout(); fig.savefig(FIG / "packet_surface.pdf"); plt.close(fig)
+    return mac
+
+
+def robust_section():
+    """Macros and figure for robust_twin.py: training on an ensemble of twins, and correcting the twin with a few measurements."""
+    bl, ce, me = J("robust_block.json")["summary"], J("robust_centre.json"), J("robust_measure.json")
+    pc = J("packet_centre.json")
+    W, A = {"week": "Week", "holiday": "Hol"}, {"cont": "Cont", "ens": "Ens", "ens_s": "EnsS", "cal": "Cal", "smpc_ens": "SmpcEns"}
+    sg = lambda x, d=4: f"{x:+.{d}f}"
+    pv = lambda p: "<0.001" if p < 0.001 else f"{p:.2f}"
+    mac = ""
+    for a, x in bl.items():
+        for w, wk in W.items():
+            mac += macro(f"rb{A[a]}{wk}", f"{x[w]['reward']:.4f}") + macro(f"rb{A[a]}Ci{wk}", f"{x[w]['ci95']:.4f}")
+            mac += macro(f"rb{A[a]}VsMappo{wk}", sg(x[w]["vs_mappo"])) + macro(f"rb{A[a]}Seeds{wk}", f"{x[w]['seeds_above_mappo']}/10")
+    for w, wk in W.items():
+        for a in ("cont", "ens", "ens_s"):
+            v = ce["comparisons"]["packet"][w][f"{a}-mappo"]
+            mac += macro(f"rc{A[a]}VsMappo{wk}", sg(v["mean"])) + macro(f"rc{A[a]}VsMappo{wk}Tiles", f"{v['blocks_above']}/{v['blocks']}") + macro(f"rc{A[a]}VsMappo{wk}P", pv(v["p"]))
+        v = ce["comparisons"]["packet"][w]["smpc_ens-smpc"]
+        mac += macro(f"rcSmpcEnsVsSmpc{wk}", sg(v["mean"])) + macro(f"rcSmpcEnsVsSmpc{wk}Tiles", f"{v['blocks_above']}/{v['blocks']}")
+        for b, B in (("mappo", "Mappo"), ("mappo_ft", "Ft"), ("smpc", "Smpc")):
+            v = me["comparisons"][w][f"cal-{b}"]
+            mac += macro(f"rmCalVs{B}{wk}", sg(v["mean"])) + macro(f"rmCalVs{B}{wk}Tiles", f"{v['blocks_above']}/{v['blocks']}") + macro(f"rmCalVs{B}{wk}P", pv(v["p"]))
+        num = {"0": "Zero", "6": "Six", "12": "Twelve", "24": "TwentyFour", "48": "FortyEight", "all": "All"}
+        for g, x in me["summary"][w].items():
+            fam, _, k = g.partition(":")
+            key = "Cal" if fam == "cal" else ("Act" if fam == "smpc_act" else "Rnd") + num[k]
+            mac += macro(f"rm{key}{wk}", f"{x['reward']:.4f}") + macro(f"rm{key}Share{wk}", f"{100 * x['share_of_informed_gain']:.0f}")
+            if g == "smpc_act:24":
+                for b, B in (("smpc_informed", "SmpcInf"), ("mappo", "Mappo")):
+                    v = me["comparisons"][w][f"{g}-{b}"]
+                    mac += macro(f"rmActVs{B}{wk}", sg(v["mean"])) + macro(f"rmActVs{B}{wk}Tiles", f"{v['blocks_above']}/{v['blocks']}") + macro(f"rmActVs{B}{wk}P", pv(v["p"]))
+            if fam != "cal":
+                v = me["comparisons"][w][f"{g}-smpc"]
+                mac += macro(f"rm{key}VsSmpc{wk}", sg(v["mean"])) + macro(f"rm{key}VsSmpc{wk}Tiles", f"{v['blocks_above']}/{v['blocks']}")
+        load = np.array(pc["tile_load_mbps"])
+        for g, b, key in (("smpc_act:24", "smpc", "Act"), ("cal", "mappo", "Cal")):
+            d = np.array(me["per_tile"][w][g]) - np.array(pc["per_tile"]["packet"][w][b])
+            for q, Q in ((load >= np.median(load), "Busy"), (load < np.median(load), "Quiet")):
+                mac += macro(f"rm{key}{Q}{wk}", sg(d[q].mean())) + macro(f"rm{key}{Q}{wk}Tiles", f"{int((d[q] > 0).sum())}/{int(q.sum())}")
+    n = sum(me["points_available"])
+    mac += macro("rmPoints", str(n)) + macro("rmDraws", str(3))
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    plt.rcParams.update({"font.size": 8, "font.family": "serif"})
+    fig, ax = plt.subplots(1, 2, figsize=(7.0, 2.6), gridspec_kw={"width_ratios": [1, 1.15]})
+    S, tab = me["summary"]["week"], pc["per_tile"]["packet"]["week"]
+    for fam, lab, col, mk in (("smpc_act", "chosen one by one", "#C44E52", "o"), ("smpc_cal", "drawn at random", "#8C8C8C", "s")):
+        ks = [k for k in (6, 12, 24, 48) if f"{fam}:{k}" in S]
+        y = [S[f"{fam}:{k}"] for k in ks]
+        ax[0].errorbar(ks, [v["reward"] for v in y], yerr=[[v["reward"] - v["min"] for v in y], [v["max"] - v["reward"] for v in y]], fmt=mk + "-", color=col, ms=4, lw=1.2, capsize=2, label=f"corrected twin, points {lab}")
+    for v, lab, st in ((np.mean(tab["smpc"]), "twin as it is", ":"), (np.mean(tab["smpc_informed"]), f"full packet-level model", "--")):
+        ax[0].axhline(v, color="k", lw=0.9, ls=st, label=lab)
+    ax[0].set_xscale("log"); ax[0].set_xticks([6, 12, 24, 48]); ax[0].set_xticklabels(["6", "12", "24", "48"]); ax[0].minorticks_off()
+    ax[0].set_xlabel("Measured operating points"); ax[0].set_ylabel("Reward on unseen blocks"); ax[0].set_ylim(0.9735, 0.9793); ax[0].legend(fontsize=6.3, frameon=False, loc="upper left", ncol=1, labelspacing=0.25)
+    ax[0].set_title("(a) Stochastic MPC on a corrected twin", fontsize=8)
+    base, per = np.array(tab["mappo"]), {**ce["per_tile"]["packet"]["week"], "cal": me["per_tile"]["week"]["cal"], "mappo_ft": tab["mappo_ft"]}
+    rows = (("cont", "more\ntraining", "#8C8C8C"), ("ens", "ensemble\n(load)", "#4C72B0"), ("ens_s", "ensemble\n(load, size)", "#4C72B0"), ("cal", "24 points\nmeasured", "#C44E52"), ("mappo_ft", "full packet-\nlevel model", "#55A868"))
+    rng = np.random.default_rng(0)
+    for i, (k, lab, col) in enumerate(rows):
+        g = 1e3 * (np.array(per[k]) - base)
+        ax[1].plot(i + rng.uniform(-0.16, 0.16, len(g)), g, "o", color=col, ms=2.4, alpha=0.6, mew=0)
+        ax[1].plot([i - 0.28, i + 0.28], [g.mean()] * 2, color="k", lw=1.6)
+    ax[1].axhline(0, color="k", lw=0.7, ls=":"); ax[1].set_xticks(range(5)); ax[1].set_xticklabels([r[1] for r in rows], fontsize=6.8)
+    ax[1].set_ylabel("Reward minus MAPPO's ($10^{-3}$)"); ax[1].set_title("(b) MAPPO after 4,000 more episodes (dot: block)", fontsize=8)
+    for x in ax:
+        x.grid(lw=0.3, alpha=0.5)
+    fig.tight_layout(); fig.savefig(FIG / "robust_twin.pdf"); plt.close(fig)
     return mac
 
 
@@ -958,7 +1034,7 @@ def main():
     mac += macro("simuKnee", f"{100 * sw['knee_header_fix']:.0f}")          # the sweep repeated on the corrected simulator build
     mac += macro("surrKnee", f"{100 * sw['knee_p95_doubles_at_utilisation']['surrogate']:.0f}")
     mac += macro("simuRho", f"{sw['spearman_header_fix']:.2f}")
-    mac += packet_section()
+    mac += packet_section() + robust_section()
     (OUT / "numbers.tex").write_text("% generated by src/unified/paper_numbers.py -- do not edit\n" + mac, encoding="utf-8")
     survey = ROOT / "papers" / "survey" / "generated"
     survey.mkdir(parents=True, exist_ok=True)

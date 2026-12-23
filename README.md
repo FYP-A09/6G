@@ -98,6 +98,12 @@ every number is in `reports/unified/` (`paper_stats.json` for the 25-cell compar
   - **Replication on 32 city blocks (5x5) that no controller was trained on.** The refined actors' loss is general: against MAPPO they lose ground in 32/32 blocks on both windows, and their
     average lead on the twin (about +0.004) becomes a deficit (about -0.001). **MAPPO's lead over the stochastic MPC is not**: on these blocks the MPC is level on the week (0.9738 vs 0.9732, MAPPO above in 8/32)
     and ahead on the holiday window (0.9933 vs 0.9914, 32/32). A correct model is worth +0.008 to the MPC in the busier half of the blocks and nothing in the quieter half.
+  - **A twin corrected with 24 measurements is nearly as good as the full packet-level model** (`robust_twin.py`; `robust_block.json`, `robust_centre.json`, `robust_measure.json`).
+    Two numbers per slice are fitted to operating points measured in Simu5G, each chosen where the candidate models disagree most. On the 32 unseen blocks the stochastic MPC then
+    scores 0.9774 on the week, 94% of the gain of the full model (70% from 12 points, 52% from 24 random ones), and beats MAPPO in 32/32 blocks.
+    MAPPO trained further on such a twin scores 0.9595 on the training block (10/10 seeds above MAPPO) and beats MAPPO in 27/32 unseen blocks.
+  - **Hedging instead of measuring does not work.** MAPPO trained on ensembles of randomly perturbed twins loses 0.0043 to 0.0077 on the training block (0/10 seeds above MAPPO)
+    and is level with it on the unseen blocks; an MPC that plans over an ensemble loses 0.0045.
   - The gate judged by packets: false approvals stay below 1% of decisions, but with poor proposals 27% of all decisions are wrong rejections (2% with the packet-level model).
   - **Simu5G 1.7.0 defect found and corrected** (`src/digital_twin/simu5g_scenario/header_fix.patch`): the downlink scheduler reserves 4 header bytes per grant, fewer than NR segment
     headers need, so the last byte of a packet can wait for the user's next packet. Delays at low load were inflated (78 ms instead of 2.8 ms in one case).
@@ -262,6 +268,7 @@ python src/unified/gate_eval.py           # gate false-approval / false-rejectio
 python src/unified/forecast_baselines.py  # seasonal, ridge, LightGBM, STID and TGNN at 1/3/6 steps, MAE/RMSE/NRMSE
 python src/unified/stats_extra.py         # IQM, bootstrap CIs, Cohen's d_z, Holm correction, actor inference time
 python src/unified/packet_surface.py report 5   # packet-level re-scoring; also: finetune <seed>, centre 5, gate 5, why 3
+python src/unified/robust_twin.py measure 4     # twin corrected with a few measurements; also: train <cont|ens|ens_s|cal> <seed>, block 4, centre 4
 python src/unified/paper_numbers.py       # writes papers/technical/generated/*.tex and the paper figures
 ```
 

@@ -62,11 +62,12 @@ a { color: var(--accent); }
 <!-- dec:start -->
   <div class="stats">
     <div class="stat"><b>0.951 vs 0.946</b><span>MAPPO against the best optimiser on its 25 training cells, when the network answers with simulated packets. On 32 other blocks the optimiser is level or ahead</span></div>
+    <div class="stat"><b>94%</b><span>of the value of a full packet-level model, from correcting the twin with only 24 measurements (best optimiser, city blocks never used for tuning)</span></div>
     <div class="stat"><b>10,000 cells</b><span>controlled by one actor trained on 25, within 0.001 of an optimiser that needs about 500 times the computation</span></div>
     <div class="stat"><b>54%</b><span>of the city's radio power saved at almost unchanged service, in the twin's power model</span></div>
     <div class="stat"><b>+18% / +33% / +31%</b><span>city forecaster over persistence on all 10,000 cells (eMBB / URLLC / mMTC)</span></div>
   </div>
-  <p style="color:var(--ink2);margin-top:18px">What did not work, reported as such: controllers that were best on the twin were not best at packet level; MAPPO's lead over the optimiser did not carry over to other parts of the city; a better forecast hardly helps a learner or an optimiser; learned controllers are fragile around events far worse than any they trained on, unless the twin's gate or a sound rule backs them; self-supervised pretraining gave no reliable gain; and Graph WaveNet forecasts better than our own TGNN.</p>
+  <p style="color:var(--ink2);margin-top:18px">What did not work, reported as such: controllers that were best on the twin were not best at packet level; MAPPO's lead over the optimiser did not carry over to other parts of the city; training on many altered twins did not make a controller more robust; a better forecast hardly helps a learner or an optimiser; learned controllers are fragile around events far worse than any they trained on, unless the twin's gate or a sound rule backs them; self-supervised pretraining gave no reliable gain; and Graph WaveNet forecasts better than our own TGNN.</p>
 <!-- dec:end -->
 
   <h2>How it works</h2>

@@ -200,7 +200,7 @@ def _demand_source(env: UnifiedSlicingEnv, source: str) -> np.ndarray:
     return env.demand[env.t + 1]
 
 
-# Highest utilisation at which the calibrated curve still meets each slice's latency and jitter target.
+# The default rule's utilisation targets, set below the loads at which the calibrated curve misses a target (0.69, 0.60, 0.69).
 HEADROOM_UTILISATION = (0.65, 0.50, 0.65)
 
 

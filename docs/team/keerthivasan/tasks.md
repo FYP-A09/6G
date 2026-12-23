@@ -123,5 +123,6 @@ Full list and files: main `README.md`, "Final results".
 
 - The unified pipeline now has a one-step approve/reject gate (`src/unified/marl_v2_gate.py`, audit in `reports/unified/gate_eval.json`) and four what-if events (`whatif.json`).
 - Every controller was re-scored on a packet-level network built from 750 Simu5G runs (`src/unified/packet_surface.py`). On the training block MAPPO leads everything designed on the twin (0.9506 on the week; stochastic MPC 0.9457); on 32 other city blocks the stochastic MPC is level or ahead.
+- Twin correction (`src/unified/robust_twin.py`): 24 chosen Simu5G operating points give the stochastic MPC 94% of the full model's gain on the 32 unseen blocks. Ensembles of perturbed twins did not help.
 - Simu5G 1.7.0 needed a scheduler correction (`src/digital_twin/simu5g_scenario/header_fix.patch`).
 - Still open: a closed loop inside the simulator, and our own 19-gNodeB scenario.

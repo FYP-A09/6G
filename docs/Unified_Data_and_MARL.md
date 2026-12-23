@@ -292,6 +292,23 @@ Levels differ from the twin's rewards because the SLA test differs (95th-percent
 Against MAPPO, the refined actors (combined, distilled, residual) lose ground in all 32 blocks, on both windows, and end up behind it on average. MAPPO's lead over the stochastic MPC does **not** repeat: there the MPC is level
 on the week (0.9738 against 0.9732) and ahead on the holiday window (0.9933 against 0.9914). So the first lesson above holds against other learners, not against the optimiser.
 
+**Can the twin's error be dealt with?** (`src/unified/robust_twin.py`) Two remedies, scored at packet level on the 32 unseen blocks, held-out week:
+
+| Remedy | Reward | Share of the full model's gain |
+|---|---|---|
+| Stochastic MPC on the plain twin | 0.9738 | 0% |
+| ... planning over eight perturbed twins | 0.9692 | worse |
+| ... on a twin corrected with 12 / 24 chosen points | 0.9764 / **0.9774** | 70% / **94%** |
+| ... on a twin corrected with 24 / 48 random points | 0.9757 / 0.9770 | 52% / 84% |
+| ... with the full packet-level model | 0.9776 | 100% |
+| MAPPO | 0.9732 | 0% |
+| ... trained further on two ensembles of perturbed twins | 0.9730 / 0.9729 | none |
+| ... trained further on a twin corrected with 24 points | **0.9753** | **78%** |
+| ... trained further on the packet-level network | 0.9759 | 100% |
+
+Random perturbations teach caution, and this twin is already too cautious. A few measurements tell the controller which way the twin is wrong. The gain comes from the busier half of the blocks; in quiet cells the twin's error hardly matters.
+Limits: the measured points come from the same simulated network that judges the controllers, the correction's form was chosen after we had seen that network, and real measurements would be noisy.
+
 **A defect in Simu5G 1.7.0.** The downlink scheduler reserves four header bytes per grant, fewer than NR segment headers need, so the last byte of a segmented packet can be left waiting for the
 user's next packet. This inflated delays at low load (eMBB on 8 blocks at 15% load: 78 ms instead of 2.8 ms). `src/digital_twin/simu5g_scenario/header_fix.patch` corrects it; all packet-level results use the corrected build.
 

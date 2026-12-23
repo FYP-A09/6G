@@ -221,6 +221,43 @@ The residual actor of Section~\ref{sec:safe} corrects the tuned rule. Two questi
 \end{table*}
 
 
+\section{Correcting the Twin: Protocol}
+\label{sec:correctsup}
+
+This section completes the correction experiment of the main paper. For slice $s$ the corrected twin reads the surrogate's delay curve at the load $k_s u\,(1+c_s/n)$ for a partition of $n$ whole blocks at load $u$; what is carried and lost is unchanged, and $k_s=1$, $c_s=0$ is the twin itself. The candidate models are a grid of 41 values of $k_s\in[0.4,2]$, evenly spaced in $\log k_s$, and 21 of $c_s\in[0,4]$. The surrogate meets its targets up to a load of \twinLimitE\% (eMBB), \twinLimitU\% (URLLC) and \twinLimitM\% (mMTC), so a candidate predicts that the delay target is met where $k_s u\,(1+c_s/n)$ stays below that limit. Each slice receives a third of the budget; the pool is the \rmPoints{} simulated points up to full load. The unchanged twin already predicts every mMTC verdict, so a third of the budget confirms what is known; a scheme that chose the slice as well as the point would need fewer. Table~\ref{tab:correct} lists the results. The twin with whole blocks only ($K=0$) shows how much is owed to rounding alone.
+
+\begin{table}[t]
+\caption{Stochastic MPC on the Corrected Twin, \pcTiles{} Unseen Blocks at Packet Level (Mean of Three Draws)}
+\label{tab:correct}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lcccc}
+\toprule
+ & \multicolumn{2}{c}{\textbf{Week}} & \multicolumn{2}{c}{\textbf{Holiday}} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+\textbf{Internal model} & \textbf{Reward} & \textbf{Gain (\%)} & \textbf{Reward} & \textbf{Gain (\%)} \\
+\midrule
+Twin as it is & \pcSmpcWeek & 0 & \pcSmpcHol & 0 \\
+Twin, whole blocks ($K=0$) & \rmRndZeroWeek & \rmRndZeroShareWeek & \rmRndZeroHol & \rmRndZeroShareHol \\
+\midrule
+6 points, random & \rmRndSixWeek & \rmRndSixShareWeek & \rmRndSixHol & \rmRndSixShareHol \\
+12 points, random & \rmRndTwelveWeek & \rmRndTwelveShareWeek & \rmRndTwelveHol & \rmRndTwelveShareHol \\
+24 points, random & \rmRndTwentyFourWeek & \rmRndTwentyFourShareWeek & \rmRndTwentyFourHol & \rmRndTwentyFourShareHol \\
+48 points, random & \rmRndFortyEightWeek & \rmRndFortyEightShareWeek & \rmRndFortyEightHol & \rmRndFortyEightShareHol \\
+\midrule
+6 points, chosen & \rmActSixWeek & \rmActSixShareWeek & \rmActSixHol & \rmActSixShareHol \\
+12 points, chosen & \rmActTwelveWeek & \rmActTwelveShareWeek & \rmActTwelveHol & \rmActTwelveShareHol \\
+24 points, chosen & \rmActTwentyFourWeek & \rmActTwentyFourShareWeek & \rmActTwentyFourHol & \rmActTwentyFourShareHol \\
+\midrule
+All \rmPoints{} points & \rmRndAllWeek & \rmRndAllShareWeek & \rmRndAllHol & \rmRndAllShareHol \\
+Packet-level model & \pcSmpcInfWeek & 100 & \pcSmpcInfHol & 100 \\
+\bottomrule
+\end{tabular}
+\\[2pt]
+\footnotesize Gain: share of the difference between the MPC with the packet-level model and the MPC with the twin.
+\end{table}
+
 \section{Energy-Aware Slicing}
 \label{sec:energy}
 

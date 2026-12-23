@@ -82,6 +82,21 @@ def main():
     <p class="cap">Mean daily reward; learners are means over ten seeds. Levels on the twin and at packet level are not comparable, the order is. Bold: best among the controllers designed on the twin. Italic rows know the packet-level network. In the unseen blocks MAPPO is above the stochastic MPC in {v['tiles_above']} of {v['tiles']} on the week. Files: packet_control.json, packet_centre.json.</p>
     <div class="note">The twin's approve/reject gate, judged by packets: false approvals stay below 1%, so it is safe. When proposals are poor it wrongly rejects {100 * gs['false_rejection']:.0f}% of all decisions, against {100 * gp['false_rejection']:.0f}% for a gate with the packet-level model.</div>
   </section>"""
+    me, bl, rc = J("robust_measure.json"), J("robust_block.json")["summary"], J("robust_centre.json")
+    S, cw = me["summary"]["week"], me["comparisons"]["week"]
+    sh = lambda k: f"{100 * S[k]['share_of_informed_gain']:.0f}%"
+    base, full = cp["week"]["smpc"]["reward_clean_tiles"], cp["week"]["smpc_informed"]["reward_clean_tiles"]
+    fix = [["The twin as it is", f4(base), "0%"], ["Planning over eight altered twins", f4(rc["summary"]["packet"]["week"]["smpc_ens"]["reward"]), "worse"]]
+    fix += [[f"Twin corrected with {k} measurements, chosen", f4(S[f"smpc_act:{k}"]["reward"]), sh(f"smpc_act:{k}")] for k in (6, 12, 24)]
+    fix += [[f"Twin corrected with {k} measurements, random", f4(S[f"smpc_cal:{k}"]["reward"]), sh(f"smpc_cal:{k}")] for k in (24, 48)] + [["The full packet-level model", f4(full), "100%"]]
+    c1 += f"""
+
+  <section class="card">
+    <div><h2>New: a few measurements repair the twin</h2><p class="cap">The twin misjudges how much load a slice can carry. We measured a handful of operating points in Simu5G, each chosen where the possible corrections disagreed most, and fitted two numbers per slice.</p></div>
+    {table(["What the stochastic MPC plans with", f"{me['tiles']} unseen city blocks, week", "Share of the full model's gain"], fix, {(4, 1), (4, 2)})}
+    <div class="note">With 24 measurements the optimiser is level with one that knows the whole packet-level network, and ahead of MAPPO in {cw['smpc_act:24-mappo']['blocks_above']} of {me['tiles']} blocks. MAPPO trained further on a corrected twin beats plain MAPPO on {bl['cal']['week']['seeds_above_mappo']} of 10 seeds and in {cw['cal-mappo']['blocks_above']} of {me['tiles']} blocks. Training on many randomly altered twins did not help: it teaches caution, and this twin is already too cautious.</div>
+    <p class="cap">The measurements come from the same simulated network that judges the controllers, so this shows how little needs measuring, not how it would go with noisy field data. Files: robust_measure.json, robust_block.json, robust_centre.json.</p>
+  </section>"""
     q = ps["controllers"]
     lab = {"maddpg_shared": "Shared MADDPG (off-policy)", "ippo": "IPPO", "mappo": "MAPPO"}
     rich = {w: np.mean(ps["rules"][w]["rich_tuned_forecast"]["per_day"]) for w in ("week", "holiday")}
@@ -102,13 +117,15 @@ def main():
     <p class="cap">Forecasting, corrected: with three seeds per model, Graph WaveNet and two transformers beat our TGNN on the held-out week. The controllers barely depend on this, because only the default rule is sensitive to forecast accuracy. Full tables are in the technical paper in the repository.</p>
   </section>"""
     fill(ROOT / "site" / "results" / "index.html", c1 + "\n\n" + c2)
+    sh24 = sh("smpc_act:24")
     k = f"""  <div class="stats">
     <div class="stat"><b>{f3(pc['mappo']['week']['reward'])} vs {f3(pc['smpc']['week']['reward'])}</b><span>MAPPO against the best optimiser on its 25 training cells, when the network answers with simulated packets. On 32 other blocks the optimiser is level or ahead</span></div>
+    <div class="stat"><b>{sh24}</b><span>of the value of a full packet-level model, from correcting the twin with only 24 measurements (best optimiser, city blocks never used for tuning)</span></div>
     <div class="stat"><b>10,000 cells</b><span>controlled by one actor trained on 25, within 0.001 of an optimiser that needs about 500 times the computation</span></div>
     <div class="stat"><b>{100 * en['res_e']['saving']['mean']:.0f}%</b><span>of the city's radio power saved at almost unchanged service, in the twin's power model</span></div>
     <div class="stat"><b>+18% / +33% / +31%</b><span>city forecaster over persistence on all 10,000 cells (eMBB / URLLC / mMTC)</span></div>
   </div>
-  <p style="color:var(--ink2);margin-top:18px">What did not work, reported as such: controllers that were best on the twin were not best at packet level; MAPPO's lead over the optimiser did not carry over to other parts of the city; a better forecast hardly helps a learner or an optimiser; learned controllers are fragile around events far worse than any they trained on, unless the twin's gate or a sound rule backs them; self-supervised pretraining gave no reliable gain; and Graph WaveNet forecasts better than our own TGNN.</p>"""
+  <p style="color:var(--ink2);margin-top:18px">What did not work, reported as such: controllers that were best on the twin were not best at packet level; MAPPO's lead over the optimiser did not carry over to other parts of the city; training on many altered twins did not make a controller more robust; a better forecast hardly helps a learner or an optimiser; learned controllers are fragile around events far worse than any they trained on, unless the twin's gate or a sound rule backs them; self-supervised pretraining gave no reliable gain; and Graph WaveNet forecasts better than our own TGNN.</p>"""
     fill(ROOT / "site" / "index.html", k)
     print("site updated")
 

@@ -18,6 +18,7 @@
 
 | Topic | Files |
 |---|---|
+| Remedies for the twin's error: ensembles of twins, and a twin corrected with a few measurements | `robust_block.json` (training block), `robust_centre.json` and `robust_measure.json` (32 unseen blocks) |
 | Packet-level network and re-scoring of every controller | `packet_surface.json`, `packet_control.json`, `packet_centre.json`, `packet_gate.json`, `packet_why.json`; `simu5g_sweep.json` (`rows_header_fix` = corrected simulator build) |
 | Ten-seed comparison and statistics | `paper_stats.json`, `stats_extra.json`, `budget.json` |
 | Optimisers | `mpc_baseline.json`, `uq_mpc.json`, `smpc.json`, `smpc_city.json` |
