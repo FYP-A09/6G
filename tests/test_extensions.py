@@ -317,3 +317,39 @@ def test_combined_actor_env_wrapper_and_teacher_agree():
         y = lab(env)
         env.step(y / env._base if residual else y)
         assert np.allclose(env.prev_action, y, atol=1e-5)
+
+
+def test_packet_surface_rounds_shares_to_whole_blocks_and_orders_delay_by_load():
+    """Shares become whole resource blocks that sum to at most the carrier; a surface lookup rises with load and an empty share fails."""
+    from unified import packet_surface as ps
+    b = ps.PacketQoS.blocks(np.array([[1 / 3, 1 / 3, 1 / 3], [0.9, 0.08, 0.02], [0.5, 0.2, 0.1], [0.0, 0.0, 0.0]]))
+    assert (b == np.rint(b)).all() and (b.sum(axis=1) <= ps.N_RB).all()
+    assert b[0].sum() == ps.N_RB and b[3].sum() == 0
+    if not ps.SURFACE.exists():
+        return
+    px, cfg, cap = ps.PacketQoS(), ModelConfig(), np.array([100.0, 100.0])
+    share = np.array([[0.6, 0.3, 0.1]] * 2) * 100.0
+    q = px(np.array([[10.0, 2.0, 0.5], [80.0, 40.0, 15.0]]), share, cap, cfg)
+    assert (q["latency_p95_ms"][1] > q["latency_p95_ms"][0]).all()
+    assert q["sla_ok"][0].all() and not q["sla_ok"][1].any()
+    empty = px(np.array([[10.0, 2.0, 0.0]]), np.array([[100.0, 0.0, 0.0]]), np.array([100.0]), cfg)
+    assert empty["sla_ok"][0].tolist() == [True, False, True] and empty["served"][0, 1] == 0
+
+
+def test_separable_stage_equals_the_full_candidate_search():
+    """The per-slice tabulation of packet_surface.py scores every candidate split exactly as smpc.stage does, on both models."""
+    from unified import packet_surface as ps
+    from unified import smpc
+    ps._G["smpc"] = smpc
+    rng, cfg = np.random.default_rng(0), ModelConfig()
+    dS, cap = rng.gamma(1.0, [30.0, 6.0, 3.0], size=(4, 6, 3)), rng.uniform(60, 100, 6)
+    dS[:, 0] = 0.0                                          # a cell without traffic
+    np.testing.assert_allclose(ps.separable_stage(dS, cap, 0.05, cfg), smpc.stage(dS, cap, 0.05, cfg), atol=1e-9)
+    if ps.SURFACE.exists():
+        px, keep = ps.PacketQoS(), smpc.qos
+        smpc.qos = lambda d, alloc, c, rng=None: px(d, alloc, cap, c)
+        try:
+            full = smpc.stage(dS, cap, 0.05, cfg)
+        finally:
+            smpc.qos = keep
+        np.testing.assert_allclose(ps.separable_stage(dS, cap, 0.05, cfg, px), full, atol=1e-9)

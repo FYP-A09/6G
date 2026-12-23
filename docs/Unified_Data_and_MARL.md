@@ -7,6 +7,8 @@ Response to the supervisor's review comments (12 Oct 2026):
 3. If unified data is not available, create it synthetically.
 4. Which datasets do the papers use?
 
+**December 2026 results are in section 6**; sections 1 to 5 are the October study.
+
 Numbers in this document come from `reports/unified/` and can be regenerated with
 the commands at the end.
 
@@ -250,6 +252,49 @@ Macro-F1 on 81,731 unseen flows (5 label draws up to 5,000 labels, 2 above). Raw
 This is a negative result and is reported as one.
 ![SSL label efficiency](figures/unified_ssl_label_efficiency.png)
 
+## 6. Update, 23 December 2026: what changed since October
+
+Sections 1 to 5 are the October study. The points below supersede them where they differ; details and all numbers are in `README.md`
+("Final results") and in `papers/technical/`.
+
+- **Learners.** Ten seeds each. IPPO and MAPPO replaced the off-policy learner as the main one: 0.908 on the week against 0.899 for a rule with 36 tuned
+  targets, better on every seed. The gain over a *well-tuned* rule is therefore about 0.01, not the 0.03 of section 2.4, which was measured against a rule with two targets.
+- **Optimisers.** A model-predictive controller scores 0.898, a stochastic one that plans over conformal forecast scenarios 0.907. Looking further than one step ahead adds nothing.
+- **Changed traffic mix.** No longer a loss: actors trained on random mixes, or built as a correction to the tuned rule, score 0.796 and 0.787 on the 6G-growth mix against 0.762 for the re-tuned rule.
+- **Gate.** The unified pipeline has a one-step approve/reject gate, audited for false approvals and false rejections.
+- **Forecasters.** Graph WaveNet and two transformers beat our TGNN on the held-out week (three seeds each). The controllers barely depend on this.
+- **City scale.** The actor trained on 25 cells controls all 10,000 zero-shot, within 0.001 of the MPC.
+
+### 6.1 Judged by packets instead of the twin's own formula
+
+All rewards above come from the calibrated surrogate, which is also the model inside the MPC and inside the gate. `src/unified/packet_surface.py` replaces only the
+network's answer by a surface of 750 Simu5G simulations: three traffic classes, eleven partition sizes, up to nine loads, three repetitions. The controllers stay as they were.
+
+| Controller | Packet level, week | Holiday window | Random events |
+|---|---|---|---|
+| MAPPO (10 seeds) | **0.9506** | 0.9919 | **0.9411** |
+| Residual on the tuned rule (10) | 0.9490 | 0.9902 | 0.9392 |
+| Combined actor (10) | 0.9467 | 0.9918 | 0.9373 |
+| Stochastic MPC | 0.9457 | **0.9931** | 0.9368 |
+| Distilled on random mixes (10) | 0.9457 | 0.9911 | 0.9376 |
+| MPC | 0.9420 | 0.9912 | 0.9332 |
+| Tuned rule with one reserved block / as tuned on the twin | 0.9183 / 0.8403 | 0.9576 / 0.8665 | 0.9098 / 0.8346 |
+| *Knows the packet-level network:* rule re-tuned | 0.9405 | 0.9825 | 0.9314 |
+| *MPC / stochastic MPC with the packet-level model* | 0.9529 / 0.9607 | 0.9944 / 0.9952 | 0.9436 / 0.9509 |
+| *MAPPO fine-tuned at packet level (10)* | 0.9611 | 0.9945 | 0.9458 |
+| *Perfect information* | 0.9733 | 0.9977 | 0.9643 |
+
+Three lessons. On this block MAPPO transfers best. The actors that were best on the twin had partly learned the twin's formula. And an optimiser is as good as its model.
+MAPPO's lead has a specific cause: the twin is mostly too pessimistic about partitions of more than a few blocks, and MAPPO reserves less for URLLC and mMTC than the optimisers do (`packet_why.json`). With an optimistic twin the same policy could have lost.
+Levels differ from the twin's rewards because the SLA test differs (95th-percentile delay and 99% carried; no jitter or 1e-5 loss test, which a short simulation cannot resolve), so only the order is comparable.
+
+**Replication across the city.** The table is for the 25 cells the learners were trained on. The same controllers were then run unchanged on 32 other blocks of 25 cells.
+Against MAPPO, the refined actors (combined, distilled, residual) lose ground in all 32 blocks, on both windows, and end up behind it on average. MAPPO's lead over the stochastic MPC does **not** repeat: there the MPC is level
+on the week (0.9738 against 0.9732) and ahead on the holiday window (0.9933 against 0.9914). So the first lesson above holds against other learners, not against the optimiser.
+
+**A defect in Simu5G 1.7.0.** The downlink scheduler reserves four header bytes per grant, fewer than NR segment headers need, so the last byte of a segmented packet can be left waiting for the
+user's next packet. This inflated delays at low load (eMBB on 8 blocks at 15% load: 78 ms instead of 2.8 ms). `src/digital_twin/simu5g_scenario/header_fix.patch` corrects it; all packet-level results use the corrected build.
+
 ## Regenerate
 
 ```bash
@@ -264,4 +309,5 @@ python src/unified/marl_v2_shift.py ddpg_fc     # also ddpg_nofc, experts
 python src/unified/marl_v2_diagnose.py
 python src/unified/ssl_nidd.py ; python src/unified/ssl_nidd.py scarf
 python src/unified/figures.py
+python reproduce.py --list                       # every December study, with its command and outputs
 ```

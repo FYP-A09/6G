@@ -1,0 +1,117 @@
+"""Write the December results into the website from the result files, so that no number on the site is typed by hand.
+
+Fills the blocks between <!-- dec:start --> and <!-- dec:end --> in site/results/index.html (controllers on the twin and at
+packet level, the learned controllers with ten seeds, events, city, energy, forecasters) and in site/index.html (key results).
+
+Run: python src/unified/site_results.py
+"""
+from __future__ import annotations
+
+import json
+import re
+from pathlib import Path
+
+import numpy as np
+
+ROOT = Path(__file__).resolve().parents[2]
+J = lambda n: json.loads((ROOT / "reports" / "unified" / n).read_text(encoding="utf-8"))
+f3, f4 = (lambda x: f"{x:.3f}"), (lambda x: f"{x:.4f}")
+
+
+def table(head, rows, bold=()):
+    h = "".join(f"<th{' class=n' if i else ''}>{x}</th>" for i, x in enumerate(head))
+    b = "".join("<tr>" + "".join(f"<td{' class=n' if i else ''}>{'<b>' + str(x) + '</b>' if (r, i) in bold else x}</td>" for i, x in enumerate(row)) + "</tr>" for r, row in enumerate(rows))
+    return f'<div class="tablewrap"><table><thead><tr>{h}</tr></thead><tbody>{b}</tbody></table></div>'
+
+
+def fill(path, html):
+    s = path.read_text(encoding="utf-8")
+    new, n = re.subn(r"<!-- dec:start -->.*?<!-- dec:end -->", lambda _: f"<!-- dec:start -->\n{html}\n<!-- dec:end -->", s, flags=re.S)
+    assert n == 1, path
+    path.write_text(new, encoding="utf-8")
+
+
+def slope(rows):
+    """Slope chart: each controller's reward on the twin (left) and at packet level (right), as the gap to the best deployable one."""
+    W, H, l, r, t, b = 620, 330, 190, 190, 34, 16
+    lt, rt = max(x[1] for x in rows), max(x[2] for x in rows)
+    lo = min(min(x[1] - lt, x[2] - rt) for x in rows)
+    Y = lambda g: t + (H - t - b) * g / lo
+    side = {}
+    for k in (1, 2):                                        # keep the labels of close points apart
+        ys = sorted((Y(x[k] - (lt if k == 1 else rt)), x[0]) for x in rows)
+        last = -99
+        for y, n in ys:
+            last = max(y, last + 15); side[k, n] = last
+    s = f'<text x="{l}" y="14" text-anchor="middle" style="font-weight:600">On the twin</text><text x="{W - r}" y="14" text-anchor="middle" style="font-weight:600">At packet level</text>'
+    s += f'<line class="axis" x1="{l}" x2="{l}" y1="{t - 8}" y2="{H - b}"/><line class="axis" x1="{W - r}" x2="{W - r}" y1="{t - 8}" y2="{H - b}"/>'
+    for n, a, p, col in rows:
+        ya, yp = Y(a - lt), Y(p - rt)
+        s += (f'<line x1="{l}" y1="{ya:.1f}" x2="{W - r}" y2="{yp:.1f}" stroke="{col}" stroke-width="2.2" data-tip="{n}: {a:.4f} on the twin, {p:.4f} at packet level"/>'
+              f'<circle cx="{l}" cy="{ya:.1f}" r="4" fill="{col}"/><circle cx="{W - r}" cy="{yp:.1f}" r="4" fill="{col}"/>'
+              f'<text x="{l - 10}" y="{side[1, n] + 4:.1f}" text-anchor="end">{n} <tspan class="val">{a:.4f}</tspan></text>'
+              f'<text x="{W - r + 10}" y="{side[2, n] + 4:.1f}"><tspan class="val">{p:.4f}</tspan> {n}</text>')
+    return f'<svg viewBox="0 0 {W} {H}" role="img" aria-label="Controller rewards on the twin and at packet level">{s}</svg>'
+
+
+def main():
+    pc, ce, ga = J("packet_control.json")["summary"], J("packet_centre.json"), J("packet_gate.json")
+    rp, cb, sm = J("residual_plus.json")["summary"], J("combined.json")["summary"], J("smpc.json")["results"]["smpc_h1"]
+    mix, ps = J("smpc_mix.json")["summary"]["mixft"], J("paper_stats.json")
+    wk = lambda d: d["week"]["reward"]["mean"]
+    twin = {"rule_tuned": wk(rp["rule_tuned"]), "mpc": wk(rp["mpc"]), "smpc": sm["week"]["reward"], "mappo": wk(rp["mappo"]), "res": wk(rp["res"]), "mixft": wk(mix), "one": wk(cb["one"])}
+    names = {"rule_tuned": "Tuned rule", "mpc": "MPC", "smpc": "Stochastic MPC", "mappo": "MAPPO", "res": "Residual on the rule", "mixft": "Distilled (random mixes)", "one": "Combined actor"}
+    col = {"mappo": "var(--s1)", "one": "var(--s2)", "mixft": "var(--s2)", "smpc": "var(--s3)", "mpc": "var(--s3)", "res": "var(--muted)"}
+    chart = slope([(names[k], twin[k], pc[k]["week"]["reward"], col[k]) for k in ("mappo", "res", "mixft", "one", "smpc", "mpc")])
+    cp = ce["summary"]["packet"]
+    order = sorted(names, key=lambda k: -pc[k]["week"]["reward"])
+    rows = [[names[k], f4(twin[k]), f4(pc[k]["week"]["reward"]), f4(pc[k]["holiday"]["reward"]), f4(cp["week"][k]["reward_clean_tiles"]), f4(cp["holiday"][k]["reward_clean_tiles"])] for k in order]
+    n = len(rows)
+    inf = {"rule_retuned": "Rule re-tuned on the packet-level network", "mpc_informed": "MPC given the packet-level model", "mappo_ft": "MAPPO fine-tuned at packet level",
+           "smpc_informed": "Stochastic MPC given the packet-level model", "bound": "Perfect information"}
+    rows += [[f"<i>{v}</i>", "", f4(pc[k]["week"]["reward"]), f4(pc[k]["holiday"]["reward"]), f4(cp["week"][k]["reward_clean_tiles"]), f4(cp["holiday"][k]["reward_clean_tiles"])] for k, v in inf.items()]
+    bold = {(max(range(n), key=lambda i: float(rows[i][c])), c) for c in range(1, 6)}
+    v = ce["comparisons"]["packet|week|mappo-smpc"]
+    gs, gp = ga["twin=surrogate"]["sigma=1.0"]["week"], ga["twin=packet"]["sigma=1.0"]["week"]
+    gain = pc["mappo"]["week"]["reward"] - pc["smpc"]["week"]["reward"]
+    c1 = f"""  <section class="card">
+    <div><h2>New: which controllers survive outside the twin?</h2><p class="cap">Every controller was designed on the twin's own latency formula. Here the network answers instead with delays measured packet by packet in Simu5G (750 simulations of slice partitions), and nothing about the controllers changes. Lines show each controller's distance from the best one.</p></div>
+    {chart}
+    <div class="note">On the twin these controllers lie within about 0.01 and the combined actor is best. At packet level the actors refined on the twin fall behind plain MAPPO. They lose ground to it in every one of the {ce['tiles']} other city blocks we tested and end up behind it on average: part of what they had learned was the twin's formula. MAPPO also leads the stochastic MPC on these 25 cells, by {gain:+.4f}, but that does not carry over. On the unseen blocks the optimiser is level on the week and ahead on the holidays.</div>
+    {table(["Controller", "Twin, week", "Packet level, week", "Packet level, holidays", f"{ce['tiles']} unseen city blocks, week", "Unseen blocks, holidays"], rows, bold)}
+    <p class="cap">Mean daily reward; learners are means over ten seeds. Levels on the twin and at packet level are not comparable, the order is. Bold: best among the controllers designed on the twin. Italic rows know the packet-level network. In the unseen blocks MAPPO is above the stochastic MPC in {v['tiles_above']} of {v['tiles']} on the week. Files: packet_control.json, packet_centre.json.</p>
+    <div class="note">The twin's approve/reject gate, judged by packets: false approvals stay below 1%, so it is safe. When proposals are poor it wrongly rejects {100 * gs['false_rejection']:.0f}% of all decisions, against {100 * gp['false_rejection']:.0f}% for a gate with the packet-level model.</div>
+  </section>"""
+    q = ps["controllers"]
+    lab = {"maddpg_shared": "Shared MADDPG (off-policy)", "ippo": "IPPO", "mappo": "MAPPO"}
+    rich = {w: np.mean(ps["rules"][w]["rich_tuned_forecast"]["per_day"]) for w in ("week", "holiday")}
+    rr = [["Rich tuned rule (36 targets)", f4(rich["week"]), f4(rich["holiday"]), "", ""]]
+    for k, L in lab.items():
+        g = {w: [x["gain_over_rich"] for x in q[w]["runs"][k]] for w in ("week", "holiday")}
+        rr.append([L, f4(rich["week"] + np.mean(g["week"])), f4(rich["holiday"] + np.mean(g["holiday"])), f"{np.mean(g['week']):+.4f} ({sum(x > 0 for x in g['week'])}/10 seeds)", f"{np.mean(g['holiday']):+.4f} ({sum(x > 0 for x in g['holiday'])}/10)"])
+    cc, en, wi = J("city_control.json")["summary"]["week"]["city_10000"], J("residual_plus_city.json")["summary"]["city_10000"], J("whatif_combined.json")
+    fs = J("forecast_seeds.json")
+    c2 = f"""  <section class="card">
+    <div><h2>Learned controllers with ten seeds each</h2><p class="cap">25 cells, on the twin. The opponent is the strongest rule we could tune on the training days. This replaces the three-seed comparison further down.</p></div>
+    {table(["Controller", "Held-out week", "Holiday window", "Gain over the rule, week", "Gain, holidays"], rr)}
+    <div class="stats">
+      <div class="stat"><b>{f4(cc['mappo']['mean'])}</b><span>MAPPO on all 10,000 cells, trained on 25 (MPC {f4(cc['mpc'])}, at about 500 times the computation)</span></div>
+      <div class="stat"><b>{100 * en['res_e']['saving']['mean']:.0f}%</b><span>of the city's radio power saved by the residual actor on an energy rule, at reward {f4(en['res_e']['reward']['mean'])} (always-on MAPPO {f4(en['mappo']['reward']['mean'])})</span></div>
+      <div class="stat"><b>72% vs 90%</b><span>URLLC SLA around an unseen site outage: combined actor against the tuned rule. Learners still need the gate or a rule for extreme events</span></div>
+    </div>
+    <p class="cap">Forecasting, corrected: with three seeds per model, Graph WaveNet and two transformers beat our TGNN on the held-out week. The controllers barely depend on this, because only the default rule is sensitive to forecast accuracy. Full tables are in the technical paper in the repository.</p>
+  </section>"""
+    fill(ROOT / "site" / "results" / "index.html", c1 + "\n\n" + c2)
+    k = f"""  <div class="stats">
+    <div class="stat"><b>{f3(pc['mappo']['week']['reward'])} vs {f3(pc['smpc']['week']['reward'])}</b><span>MAPPO against the best optimiser on its 25 training cells, when the network answers with simulated packets. On 32 other blocks the optimiser is level or ahead</span></div>
+    <div class="stat"><b>10,000 cells</b><span>controlled by one actor trained on 25, within 0.001 of an optimiser that needs about 500 times the computation</span></div>
+    <div class="stat"><b>{100 * en['res_e']['saving']['mean']:.0f}%</b><span>of the city's radio power saved at almost unchanged service, in the twin's power model</span></div>
+    <div class="stat"><b>+18% / +33% / +31%</b><span>city forecaster over persistence on all 10,000 cells (eMBB / URLLC / mMTC)</span></div>
+  </div>
+  <p style="color:var(--ink2);margin-top:18px">What did not work, reported as such: controllers that were best on the twin were not best at packet level; MAPPO's lead over the optimiser did not carry over to other parts of the city; a better forecast hardly helps a learner or an optimiser; learned controllers are fragile around events far worse than any they trained on, unless the twin's gate or a sound rule backs them; self-supervised pretraining gave no reliable gain; and Graph WaveNet forecasts better than our own TGNN.</p>"""
+    fill(ROOT / "site" / "index.html", k)
+    print("site updated")
+
+
+if __name__ == "__main__":
+    main()

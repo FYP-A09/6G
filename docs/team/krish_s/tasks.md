@@ -108,3 +108,12 @@ every learner and is superseded.
   With 1,000 to 2,000 episodes and the final checkpoint it only ties the tuned rule.
 - Neighbour communication and an expert-residual start added nothing; an expert-regularised actor loss did not help.
 - When the traffic mix changes (6G growth, massive IoT) and nothing is retrained, MARL is worse than the tuned rule.
+
+## Update 23 Dec 2026: project results that concern MARL
+
+Full list and files: main `README.md`, "Final results".
+
+- Ten seeds per learner at 25 cells. MAPPO and IPPO score 0.908 on the held-out week against 0.899 for a rule with 36 tuned targets, better on every seed; the off-policy learner of October is level with that rule.
+- Optimisers were added as opponents: an MPC (0.898) and a stochastic MPC (0.907).
+- The loss under a changed traffic mix is closed by a residual actor on the tuned rule (0.787 on 6G growth against 0.762) and by training on random mixes (0.796).
+- At packet level plain MAPPO is ahead of the more refined actors on average, and gains on them in all 32 city blocks tested. It beats the stochastic MPC only on the training block (0.9506); fine-tuned there it reaches 0.9611.

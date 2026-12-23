@@ -108,3 +108,9 @@ tests SSL where it should help: 50 to all labelled flows, 5 label draws per budg
   pretraining gives no reliable advantage over raw features at any label budget. State it as a negative
   result; the cleaned-up evaluation (de-duplication, no identifier columns, label-efficiency study) is the
   contribution. Figure: `docs/figures/unified_ssl_label_efficiency.png`.
+
+## Update 23 Dec 2026: project results that concern SSL
+
+Full list and files: main `README.md`, "Final results".
+
+- Pretraining was also tried on the Milan forecaster (`reports/unified/ssl_milan_*.json`, two runs per variant): no gain, in line with the 5G-NIDD result. Both are reported as negative results in the papers.

@@ -74,8 +74,20 @@ ol.steps span { color: var(--muted); }
   <header>
     <span class="kicker">FYP-A09 · Review discussion</span>
     <h1>Digital Twin Assisted Network Slicing for 6G</h1>
-    <p class="sub">SSL, TGNN and MARL inside a Digital Twin. Status as of 22 Oct 2026, including our answers to the four review comments of 12 Oct and what we found when we retrained everything properly.</p>
+    <p class="sub">SSL, TGNN and MARL inside a Digital Twin. Written for the review of 22 Oct 2026, with an update of 23 Dec at the top. Includes our answers to the four review comments of 12 Oct and what we found when we retrained everything properly.</p>
   </header>
+
+  <section>
+    <h2>Update, 23 December 2026</h2>
+    <p class="note"><b>All four steps planned in October are done.</b> The sections below are the October text; where they differ, this update holds.</p>
+    <ul style="margin-top:12px">
+      <li><b>Stronger evidence.</b> Ten seeds per learner, IPPO and MAPPO, a rule with 36 tuned targets, two optimisers (MPC) and a second test window. MAPPO beats the tuned rule on every seed, by about 0.01 of reward. A stochastic MPC comes within 0.001 of it.</li>
+      <li><b>Digital Twin gate.</b> Built and audited: it recovers the fallback's reward when proposals are poor, and protects a learner around events it never trained on.</li>
+      <li><b>Independent check in Simu5G.</b> All controllers were re-scored with delays measured packet by packet. The actors that were best on the twin then fall behind plain MAPPO; they lose ground to it in all 32 city blocks we tested. MAPPO leads the best optimiser on the cells it was trained on, but not on the others. On the way we found and corrected a scheduler defect in Simu5G 1.7.0.</li>
+      <li><b>City scale.</b> The actor trained on 25 cells controls all 10,000 without retraining.</li>
+      <li><b>Papers.</b> A technical paper with a supplement and a survey are written and compile from the repository.</li>
+    </ul>
+  </section>
 
   <section>
     <h2>Sir's four comments</h2>
@@ -105,7 +117,7 @@ ol.steps span { color: var(--muted); }
       <li><b>Self-supervised learning</b><span>Learn compact representations from unlabelled telemetry by hiding or corrupting features. Tested against raw features: no gain.</span></li>
       <li><b>Temporal GNN</b><span>GraphSAGE over the cell graph, a GRU over time; forecasts the next 10 minutes of demand per slice for every cell.</span></li>
       <li><b>Multi-agent RL</b><span>One shared actor per cell with a neighbourhood critic; each cell chooses its eMBB / URLLC / mMTC split.</span></li>
-      <li><b>Digital Twin</b><span>A virtual network for training, what-if scenarios and a 393.6 M-row dataset. An approve/reject gate exists only in the early B5G loop.</span></li>
+      <li><b>Digital Twin</b><span>A virtual network for training, what-if scenarios and a 393.6 M-row dataset. A gate checks each proposed allocation against the forecast before it is applied.</span></li>
     </ol>
     <p class="why">The idea: slicing that reacts to what the network already did arrives late. A forecast in front of the controller lets it act on what is about to happen. No public dataset has topology, traffic and allocation actions with SLA outcomes together, so we built one from real Milan traffic.</p>
   </section>
@@ -129,11 +141,11 @@ ol.steps span { color: var(--muted); }
             <td>Held-out reward: MADDPG <span class="num">0.447</span>, heuristic <span class="num">0.372</span>, equal split <span class="num">0.312</span>. The reward is nearly trivial because B5G has no latency or loss data.</td>
             <td><span class="pill part">pipeline works</span></td></tr>
           <tr><td>Digital Twin</td>
-            <td>Dataset and monitor app built. The early B5G approve/reject gate approves 0 actions (no SLA telemetry); the unified pipeline has no gate yet.</td>
-            <td><span class="pill part">gate missing</span></td></tr>
+            <td>Dataset and monitor app built. The early B5G approve/reject gate approves 0 actions (no SLA telemetry); the unified pipeline has its own gate, with 2.8% false approvals for a trained controller; it recovers most of the loss when a learned controller meets an event it never saw.</td>
+            <td><span class="pill ok">gate built and audited</span></td></tr>
           <tr><td>Simu5G / OMNeT++</td>
-            <td>Installed from source. Real NR run: 28,092 events, 93/93 packets, MOS <span class="num">4.41</span>. Our own scenario is not wired in; the QoS model is a calibrated surrogate.</td>
-            <td><span class="pill part">toolchain only</span></td></tr>
+            <td>Installed from source. Real NR run: 28,092 events, 93/93 packets, MOS <span class="num">4.41</span>. The twin's QoS model is a calibrated surrogate; since December every controller has also been scored on 750 packet-level simulations of slice partitions. The planned 19-gNodeB scenario is not wired in.</td>
+            <td><span class="pill ok">used as an independent check</span></td></tr>
         </tbody>
       </table>
     </div>
@@ -141,7 +153,7 @@ ol.steps span { color: var(--muted); }
   </section>
 
   <section>
-    <h2>How we proceed</h2>
+    <h2>How we planned to proceed (October)</h2>
     <ol class="steps">
       <li><b>Strengthen the evidence.</b> <span>More seeds and the long protocol at 9 and 100 cells, a richer tuned expert baseline (per-hour or per-cell targets), and IPPO/MAPPO baselines.</span></li>
       <li><b>Build the Digital Twin gate</b> <span>so allocations are checked against a one-step look-ahead before they are applied, and measure its effect.</span></li>

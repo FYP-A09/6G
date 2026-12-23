@@ -37,6 +37,136 @@ def pm(m, h, d=3):
     return f"{m:.{d}f} $\\pm$ {h:.{d}f}"
 
 
+PACKET_ROWS = [("equal", "Equal split"), ("rule_default", "Expert rule, TGNN forecast"), ("rule_tuned", "Tuned rule"), ("rule_block", "\\quad with one reserved block"),
+               ("mpc", "MPC"), ("smpc", "Stochastic MPC"), None, ("mappo", "MAPPO (10)"), ("mappo_gate", "\\quad behind the twin gate"),
+               ("res", "Residual on tuned rule (10)"), ("mixft", "Distilled, random mixes (10)"), ("one", "Combined actor (10)"), None,
+               ("rule_retuned", "Rule re-tuned on the packet-level network"), ("mpc_informed", "MPC with the packet-level model"), ("mappo_ft", "MAPPO fine-tuned at packet level (10)"),
+               ("smpc_informed", "Stochastic MPC with the packet-level model"), ("bound", "Perfect information, packet-level model")]
+
+
+def packet_section():
+    """Table, macros and figure of the packet-level evaluation (packet_surface.py)."""
+    pc, ce, ga, sf = J("packet_control.json"), J("packet_centre.json"), J("packet_gate.json"), J("packet_surface.json")
+    S, runs = pc["summary"], pc["runs"]
+    rp, cb = J("residual_plus.json")["summary"], J("combined.json")["summary"]
+    twin = {"rule_tuned": rp["rule_tuned"], "mpc": rp["mpc"], "mappo": rp["mappo"], "res": rp["res"], "one": cb["one"], "mixft": J("smpc_mix.json")["summary"]["mixft"]}
+    twin = {k: v["week"]["reward"]["mean"] for k, v in twin.items()} | {"smpc": J("smpc.json")["results"]["smpc_h1"]["week"]["reward"]}
+    ps = J("paper_stats.json")["rules"]["week"]
+    twin |= {"equal": np.mean(ps["equal_split"]["per_day"]), "rule_default": np.mean(ps["expert_forecast"]["per_day"])}
+    twin["bound"] = J("smpc.json")["results"]["oracle_h1"]["week"]["reward"]
+    cp, cs = ce["summary"]["packet"], ce["summary"]["surrogate"]
+    F4 = lambda x: f"{x:.4f}"
+    deploy = [r[0] for r in PACKET_ROWS if r and r[0] not in ("rule_retuned", "mpc_informed", "smpc_informed", "mappo_ft", "bound")]
+    cols = {"twin": lambda k: twin.get(k), "week": lambda k: S[k]["week"]["reward"], "holiday": lambda k: S[k]["holiday"]["reward"], "events": lambda k: S[k]["events"]["reward"],
+            "urllc": lambda k: 100 * S[k]["week"]["sla"][1], "ctwin": lambda k: cs["week"].get(k, {}).get("reward_clean_tiles"),
+            "cweek": lambda k: cp["week"].get(k, {}).get("reward_clean_tiles"), "chol": lambda k: cp["holiday"].get(k, {}).get("reward_clean_tiles")}
+    fmt = {c: ((lambda x: f"{x:.1f}") if c == "urllc" else F4) for c in cols}
+    best = {c: max(float(fmt[c](cols[c](k))) for k in deploy if cols[c](k) is not None) for c in cols}
+    rows = []
+    for r in PACKET_ROWS:
+        if r is None:
+            rows.append("\\midrule"); continue
+        k, lab = r
+        cells = []
+        for c, f in cols.items():
+            v = f(k)
+            t = "--" if v is None else fmt[c](v)
+            cells.append(f"\\textbf{{{t}}}" if v is not None and k in deploy and float(t) == best[c] else t)
+        rows.append(f"{lab} & " + " & ".join(cells) + " \\\\")
+    (OUT / "tab_packet.tex").write_text("\n".join(rows) + "\n", encoding="utf-8")
+    nm = {"equal": "Equal", "rule_tuned": "Tuned", "rule_block": "Block", "rule_retuned": "Retuned", "mpc": "Mpc", "smpc": "Smpc", "mpc_informed": "MpcInf", "smpc_informed": "SmpcInf",
+          "bound": "Bound", "mappo": "Mappo", "mappo_gate": "MappoGate", "mappo_gate_informed": "MappoGateInf", "res": "Res", "mixft": "Mix", "one": "One", "one_gate": "OneGate", "mappo_ft": "Ft"}
+    W = {"week": "Week", "holiday": "Hol", "events": "Ev"}
+    mac = ""
+    for k, K in nm.items():
+        for w, wk in W.items():
+            mac += macro(f"pk{K}{wk}", F4(S[k][w]["reward"]))
+        mac += macro(f"pk{K}CiWeek", F4(S[k]["week"]["ci95"])) + macro(f"pk{K}Ur", f"{100 * S[k]['week']['sla'][1]:.1f}")
+        for w in ("week", "holiday"):
+            if k in cp[w]:
+                mac += macro(f"pc{K}{W[w]}", F4(cp[w][k]["reward_clean_tiles"]))
+    per = lambda k, w: np.mean([r[w]["per"] for n, r in runs.items() if n.partition(":")[0] == k], axis=0)
+    seeds = lambda k, w: np.array([r[w]["reward"] for n, r in runs.items() if n.partition(":")[0] == k])
+    for a in ("mappo", "res", "mixft", "one", "mappo_ft"):
+        for b in ("mpc", "smpc", "rule_retuned", "mappo", "mpc_informed", "smpc_informed"):
+            if a == b:
+                continue
+            for w in ("week", "holiday"):
+                g = per(a, w) - per(b, w)
+                mac += macro(f"pk{nm[a]}Vs{nm[b]}{W[w]}", f"{g.mean():+.4f}") + macro(f"pk{nm[a]}Vs{nm[b]}{W[w]}Days", f"{int((g > 0).sum())}/{len(g)}")
+                ref = seeds(b, w) if b == "mappo" else S[b][w]["reward"]          # MAPPO's variants are compared with it seed by seed
+                mac += macro(f"pk{nm[a]}Vs{nm[b]}{W[w]}Seeds", f"{int((seeds(a, w) > ref).sum())}/10") + macro(f"pk{nm[a]}Vs{nm[b]}{W[w]}Lost", f"{int((g < 0).sum())}/{len(g)}")
+    mac += macro("pkModelValue", f"{S['smpc_informed']['week']['reward'] - S['smpc']['week']['reward']:.4f}")
+    for key, v in ce["comparisons"].items():
+        net, w, pair = key.split("|")
+        a, b = pair.split("-")
+        if net == "packet" and a in nm and b in nm:
+            mac += macro(f"pc{nm[a]}Vs{nm[b]}{W[w]}", f"{v['mean']:+.4f}") + macro(f"pc{nm[a]}Vs{nm[b]}{W[w]}Tiles", f"{v['tiles_above']}/{v['tiles']}")
+            mac += macro(f"pc{nm[a]}Vs{nm[b]}{W[w]}P", "<0.001" if v["p"] < 0.001 else f"{v['p']:.3f}")
+    from scipy.stats import wilcoxon
+    pt = ce["per_tile"]
+    for w in ("week", "holiday"):                             # how far each comparison moves from the twin to the packet level, block by block
+        for a, b in (("mappo", "smpc"), ("mappo", "one"), ("mappo", "mixft"), ("mappo", "res"), ("one", "smpc"), ("res", "smpc"), ("mixft", "smpc"), ("one", "mappo"), ("mixft", "mappo"), ("res", "mappo")):
+            tw, pk = (np.array(pt[n][w][a]) - np.array(pt[n][w][b]) for n in ("surrogate", "packet"))
+            g, key = pk - tw, f"{nm[a]}Vs{nm[b]}{W[w]}"
+            pv = wilcoxon(g).pvalue
+            mac += macro(f"ptw{key}", f"{tw.mean():+.4f}") + macro(f"ptw{key}Tiles", f"{int((tw > 0).sum())}/{len(tw)}")
+            mac += macro(f"psh{key}", f"{g.mean():+.4f}") + macro(f"psh{key}Tiles", f"{int((g > 0).sum())}/{len(g)}") + macro(f"psh{key}P", "<0.001" if pv < 0.001 else f"{pv:.2f}")
+    from scipy.stats import spearmanr
+    load = np.array(ce["tile_load_mbps"]); busy = load >= np.median(load)                 # busier and quieter half of the blocks, week
+    for a, b in (("smpc_informed", "smpc"), ("mappo_ft", "mappo"), ("smpc", "mappo")):
+        g, key = np.array(pt["packet"]["week"][a]) - np.array(pt["packet"]["week"][b]), f"{nm[a]}Vs{nm[b]}"
+        mac += macro(f"pld{key}Rho", f"{spearmanr(load, g).statistic:.2f}")
+        for q, Q in ((busy, "Busy"), (~busy, "Quiet")):
+            mac += macro(f"pld{key}{Q}", f"{g[q].mean():+.4f}") + macro(f"pld{key}{Q}Tiles", f"{int((g[q] > 0).sum())}/{int(q.sum())}")
+    mac += macro("pcTiles", str(ce["tiles"])) + macro("pcRankWeek", f"{ce['rank_correlation_surrogate_vs_packet']['week']:.2f}") + macro("pcRankHol", f"{ce['rank_correlation_surrogate_vs_packet']['holiday']:.2f}")
+    u, v, b = pc["retuned_targets"]
+    mac += macro("pkRetTargets", f"{u:g}/{v:g}") + macro("pkRetBlocks", str(b)) + macro("pkRuns", str(sum(c["runs"] for c in sf["classes"].values())))
+    for t, T in (("surrogate", "Sur"), ("packet", "Pkt")):
+        for x, X in (("0.0", "Plain"), ("1.0", "Noisy")):
+            g = ga[f"twin={t}"][f"sigma={x}"]["week"]
+            mac += macro(f"pg{T}{X}App", f"{100 * g['approved']:.1f}") + macro(f"pg{T}{X}FA", f"{100 * g['false_approval']:.1f}") + macro(f"pg{T}{X}FR", f"{100 * g['false_rejection']:.1f}") + macro(f"pg{T}{X}R", F4(g["reward"]))
+    for k, x in J("packet_why.json").items():
+        if k in nm:
+            K = nm[k]
+            mac += macro(f"pw{K}U", f"{x['blocks'][1]:.1f}") + macro(f"pw{K}M", f"{x['blocks'][2]:.1f}") + macro(f"pw{K}TwinUr", f"{100 * x['sla_surrogate'][1]:.1f}") + macro(f"pw{K}PkUr", f"{100 * x['sla_packet'][1]:.1f}")
+    # the load up to which a partition meets its slice's SLA
+    rho, rbs, tgt = np.array(sf["rhos"]), np.array(sf["rbs"]), {"embb": 50.0, "urllc": 5.0, "mmtc": 100.0}
+    fine, safe = np.linspace(0.05, 1.15, 1101), {}
+    for c, d in sf["classes"].items():
+        for i, n in enumerate(rbs):
+            y, k = d["p95_ms"][i], d["carried"][i]
+            ok = [j for j in range(len(rho)) if y[j] is not None]
+            if len(ok) < 6 or y[ok[-1]] < tgt[c]:
+                continue                                      # the limit lies beyond the loads simulated for this partition
+            p95 = np.exp(np.interp(fine, rho[ok], np.log([y[j] for j in ok])))
+            safe.setdefault(c, []).append((int(n), float(fine[np.nonzero((p95 <= tgt[c]) & (fine <= max(k[j] for j in ok) + 0.01))[0][-1]])))
+    for c, K in (("embb", "E"), ("urllc", "U"), ("mmtc", "M")):
+        lo, hi = safe[c][0], safe[c][-1]
+        mac += macro(f"pkSafe{K}Lo", f"{100 * lo[1]:.0f}") + macro(f"pkSafe{K}Hi", f"{100 * hi[1]:.0f}") + macro(f"pkSafe{K}LoN", str(lo[0])) + macro(f"pkSafe{K}HiN", str(hi[0]))
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    plt.rcParams.update({"font.size": 8, "font.family": "serif"})
+    fig, ax = plt.subplots(1, 2, figsize=(7.0, 2.5))
+    for n, col in zip((1, 2, 4, 9, 19), plt.cm.viridis(np.linspace(0.05, 0.85, 5))):
+        ax[0].plot(100 * rho, sf["classes"]["urllc"]["p95_ms"][list(rbs).index(n)], "o-", color=col, ms=3, lw=1.1, label=f"{n} block{'s' if n > 1 else ''}")
+    ax[0].axhline(5, color="k", lw=0.8, ls="--"); ax[0].text(6, 5.6, "5 ms target", fontsize=7)
+    ax[0].set_yscale("log"); ax[0].set_xlabel("Load of the URLLC partition (%)"); ax[0].set_ylabel("95th-percentile delay (ms)")
+    ax[0].legend(fontsize=6.5, frameon=False); ax[0].set_title("(a) URLLC delay by partition size", fontsize=8)
+    for c, lab, col, mk in (("embb", "eMBB", "#4C72B0", "o"), ("urllc", "URLLC", "#DD8452", "s"), ("mmtc", "mMTC", "#55A868", "^")):
+        ax[1].plot([x[0] for x in safe[c]], [100 * x[1] for x in safe[c]], mk + "-", color=col, ms=3.5, lw=1.1, label=f"{lab}, packet level")
+    for y, col, lab in ((65, "#4C72B0", "eMBB, mMTC in the twin"), (50, "#DD8452", "URLLC in the twin")):
+        ax[1].axhline(y, color=col, lw=0.9, ls="--", label=lab)
+    ax[1].set_xscale("log"); ax[1].set_xticks([1, 2, 4, 9, 19, 51]); ax[1].set_xticklabels(["1", "2", "4", "9", "19", "51"]); ax[1].minorticks_off()
+    ax[1].set_xlabel("Partition size (resource blocks)"); ax[1].set_ylabel("Highest load that meets the SLA (%)"); ax[1].set_ylim(0, 100)
+    ax[1].legend(fontsize=6.5, frameon=False, loc="lower right"); ax[1].set_title("(b) SLA-safe load", fontsize=8)
+    for x in ax:
+        x.grid(lw=0.3, alpha=0.5)
+    fig.tight_layout(); fig.savefig(FIG / "packet_surface.pdf"); plt.close(fig)
+    return mac
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     FIG.mkdir(parents=True, exist_ok=True)
@@ -825,9 +955,10 @@ def main():
     gate = J("marl_v2_gate.json")
     mac += macro("gateFallback", F3(gate["fallback_alone"]))
     sw = J("simu5g_sweep.json")
-    mac += macro("simuKnee", f"{100 * sw['knee_p95_doubles_at_utilisation']['simu5g']:.0f}")
+    mac += macro("simuKnee", f"{100 * sw['knee_header_fix']:.0f}")          # the sweep repeated on the corrected simulator build
     mac += macro("surrKnee", f"{100 * sw['knee_p95_doubles_at_utilisation']['surrogate']:.0f}")
-    mac += macro("simuRho", f"{sw['spearman_rank_correlation_p95_normalised']:.2f}")
+    mac += macro("simuRho", f"{sw['spearman_header_fix']:.2f}")
+    mac += packet_section()
     (OUT / "numbers.tex").write_text("% generated by src/unified/paper_numbers.py -- do not edit\n" + mac, encoding="utf-8")
     survey = ROOT / "papers" / "survey" / "generated"
     survey.mkdir(parents=True, exist_ok=True)

@@ -110,3 +110,11 @@ validation block (days 41-44). It is tested on a held-out week (16-22 Dec) over 
 - Value to a slicing controller (`reports/unified/forecast_value_v2.json`): the expert rules gain +0.03
   reward from this forecast on every one of the 7 held-out days (95% CI about +/-0.005).
 - Figure: `docs/figures/unified_forecast_city.png`.
+
+## Update 23 Dec 2026: project results that concern the forecaster
+
+Full list and files: main `README.md`, "Final results".
+
+- Three seeds per model on the same budget: Graph WaveNet beats the TGNN at every horizon, and so do two transformers on the week (`forecast_seeds.json`). The TGNN stays ahead of ridge, LightGBM and STID at 10 and 30 minutes.
+- Removing the graph layers costs little at 10 minutes (`forecast_ablation.json`).
+- The forecast recovers about a fifth of the default rule's gap to a perfect forecast at 9, 25 and 100 cells, and hardly helps the MPC or the learners (`forecast_quality.json`).

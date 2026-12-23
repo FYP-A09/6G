@@ -14,6 +14,18 @@
 
 | Final additions | `marl_v2_best_{9,100}.json`, `marl_v2_tuned_expert_rich.json`, `marl_v2_richobs.json`, `marl_v2_ppo.json`, `marl_v2_ppo_simu5g.json`, `marl_v2_robust.json`, `marl_v2_gate.json`, `marl_v2_simu5g.json`, `simu5g_sweep.json`, `ssl_milan_*.json` |
 
+**December 2026** (one line per study in the main `README.md`, "Final results"):
+
+| Topic | Files |
+|---|---|
+| Packet-level network and re-scoring of every controller | `packet_surface.json`, `packet_control.json`, `packet_centre.json`, `packet_gate.json`, `packet_why.json`; `simu5g_sweep.json` (`rows_header_fix` = corrected simulator build) |
+| Ten-seed comparison and statistics | `paper_stats.json`, `stats_extra.json`, `budget.json` |
+| Optimisers | `mpc_baseline.json`, `uq_mpc.json`, `smpc.json`, `smpc_city.json` |
+| Residual, constrained, distilled and combined actors | `marl_v2_safe*.json`, `residual_plus*.json`, `smpc_distill*.json`, `smpc_mix*.json`, `combined*.json`, `whatif_combined.json` |
+| Gate, events, what-if, explanation | `gate_eval.json`, `marl_v2_events.json`, `event_severity.json`, `whatif.json`, `policy_explain.json` |
+| City scale and energy | `city_control.json`, `city_safe.json`, `energy.json`, `energy_city.json` |
+| Forecasters | `forecast_ablation.json`, `forecast_baselines.json`, `forecast_seeds.json`, `forecast_quality.json`, `gwn_control.json` |
+
 **Superseded, kept for the record:**
 
 - `results.json`, `single_agent_sweep.json`, `forecast_city.json`: the first unified study (5 training days, 300 episodes, 2 test days) and the

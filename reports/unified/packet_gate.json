@@ -1,0 +1,62 @@
+{
+ "twin=surrogate": {
+  "sigma=0.0": {
+   "week": {
+    "reward": 0.9484,
+    "approved": 0.9063,
+    "false_approval": 0.0093,
+    "false_rejection": 0.0105
+   },
+   "holiday": {
+    "reward": 0.9902,
+    "approved": 0.9505,
+    "false_approval": 0.0045,
+    "false_rejection": 0.0079
+   }
+  },
+  "sigma=1.0": {
+   "week": {
+    "reward": 0.8413,
+    "approved": 0.0254,
+    "false_approval": 0.0057,
+    "false_rejection": 0.2709
+   },
+   "holiday": {
+    "reward": 0.8687,
+    "approved": 0.0181,
+    "false_approval": 0.0023,
+    "false_rejection": 0.3186
+   }
+  }
+ },
+ "twin=packet": {
+  "sigma=0.0": {
+   "week": {
+    "reward": 0.9504,
+    "approved": 0.9127,
+    "false_approval": 0.0064,
+    "false_rejection": 0.0026
+   },
+   "holiday": {
+    "reward": 0.9921,
+    "approved": 0.9636,
+    "false_approval": 0.0042,
+    "false_rejection": 0.0008
+   }
+  },
+  "sigma=1.0": {
+   "week": {
+    "reward": 0.9105,
+    "approved": 0.3259,
+    "false_approval": 0.0195,
+    "false_rejection": 0.0187
+   },
+   "holiday": {
+    "reward": 0.9513,
+    "approved": 0.3813,
+    "false_approval": 0.023,
+    "false_rejection": 0.0247
+   }
+  }
+ }
+}

@@ -133,5 +133,97 @@
       4.07,
       4.37
     ]
-  }
+  },
+  "rows_header_fix": [
+    {
+      "offered_mbps": 6,
+      "utilisation": 0.107,
+      "p50_ms": 4.527,
+      "p95_ms": 4.95,
+      "p99_ms": 4.976,
+      "received_mbps": 6.0
+    },
+    {
+      "offered_mbps": 12,
+      "utilisation": 0.214,
+      "p50_ms": 4.524,
+      "p95_ms": 4.948,
+      "p99_ms": 4.974,
+      "received_mbps": 12.0
+    },
+    {
+      "offered_mbps": 20,
+      "utilisation": 0.357,
+      "p50_ms": 4.424,
+      "p95_ms": 4.963,
+      "p99_ms": 4.963,
+      "received_mbps": 20.0
+    },
+    {
+      "offered_mbps": 30,
+      "utilisation": 0.535,
+      "p50_ms": 4.503,
+      "p95_ms": 4.948,
+      "p99_ms": 5.002,
+      "received_mbps": 30.0
+    },
+    {
+      "offered_mbps": 38,
+      "utilisation": 0.678,
+      "p50_ms": 4.528,
+      "p95_ms": 4.998,
+      "p99_ms": 5.742,
+      "received_mbps": 37.99
+    },
+    {
+      "offered_mbps": 44,
+      "utilisation": 0.785,
+      "p50_ms": 4.52,
+      "p95_ms": 4.976,
+      "p99_ms": 5.65,
+      "received_mbps": 44.01
+    },
+    {
+      "offered_mbps": 48,
+      "utilisation": 0.856,
+      "p50_ms": 4.562,
+      "p95_ms": 5.849,
+      "p99_ms": 6.847,
+      "received_mbps": 48.01
+    },
+    {
+      "offered_mbps": 52,
+      "utilisation": 0.927,
+      "p50_ms": 4.617,
+      "p95_ms": 433.654,
+      "p99_ms": 850.062,
+      "received_mbps": 50.54
+    },
+    {
+      "offered_mbps": 56,
+      "utilisation": 0.999,
+      "p50_ms": 4.628,
+      "p95_ms": 1376.144,
+      "p99_ms": 1976.288,
+      "received_mbps": 50.25
+    },
+    {
+      "offered_mbps": 60,
+      "utilisation": 1.07,
+      "p50_ms": 4.64,
+      "p95_ms": 694.339,
+      "p99_ms": 2821.663,
+      "received_mbps": 50.66
+    },
+    {
+      "offered_mbps": 70,
+      "utilisation": 1.248,
+      "p50_ms": 11.566,
+      "p95_ms": 144.366,
+      "p99_ms": 1592.843,
+      "received_mbps": 55.68
+    }
+  ],
+  "knee_header_fix": 0.927,
+  "spearman_header_fix": 0.903
 }

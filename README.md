@@ -48,11 +48,15 @@ src/data/               Dataset download & preprocessing scripts
 src/ssl/                SSL encoders (5G-NIDD, Milan, NeversNet5G) + embedding evaluation
 src/tgnn/               Graph construction, TGNNPredictor, Milan forecast training
 src/marl/               B5G slicing environment, MADDPG, evaluation, tuning
-src/digital_twin/       Orchestrator closed loop, telemetry replay, Simu5G scenario config, result figures
+src/digital_twin/       Orchestrator closed loop, telemetry replay, Simu5G scenarios and scheduler patch, result figures
+src/unified/            City-scale twin, forecasters, rules, MPC, learners, gate, packet-level evaluation, paper numbers
 reports/                Real outputs of the runs described below (metrics, evaluations, small checkpoints)
 docs/architecture/      Module interface contracts, system diagram, graph schema draft
 docs/team/<person>/     Per-person requirements / design / tasks (the tasks.md files hold the detailed evidence)
 notebooks/              Exploration notebooks
+papers/                 Technical paper with supplement, survey
+site/, demo/, app/      Website, interactive twin demo, Slice Twin monitor
+thesis/                 Thesis as submitted in October 2026, with an addendum
 docs/                   Literature review notes and meeting minutes
 ```
 
@@ -73,13 +77,30 @@ Everything below was run on real data; numbers come from `reports/` and the
 | TGNN forecast value | Value of the v2 forecast to the expert slicing rules, held-out week | **+0.03 reward** at every size (positive on 7 of 7 days, about 20% of the gap to a perfect forecast); "same time yesterday" as a forecast is worse than current demand. For MARL, 0.881 with the forecast vs 0.851 without (3 seeds, overlapping) |
 | City-wide forecaster | Patch-trained, per-cell-scaled TGNN (`forecast_city_v2.py`); the 100-cell-trained version failed on quiet cells (10.8x persistence's error) | See the TGNN row; figures in `docs/figures/unified_forecast_city.png` |
 | Digital Twin dataset | `src/unified/twin_dataset.py`: core year (400 cells x 364 days x 6 scenarios) + full city (10,000 cells x 62 days x 3 scenarios) | 393.6 million rows x 122 columns on the project drive; datasheet [`docs/Unified_Twin_Dataset.md`](docs/Unified_Twin_Dataset.md) |
-| Simulator | OMNeT++ 6.4.0 + INET 4.7.0 + Simu5G 1.7.0 built in WSL2; real NR VoIP run | 28,092 events, MOS 4.41/5, 0 loss — the project's own 19-gNodeB scenario is **not** wired in yet |
+| Simulator | OMNeT++ 6.4.0 + INET 4.7.0 + Simu5G 1.7.0 built in WSL2; real NR VoIP run | 28,092 events, MOS 4.41/5, 0 loss — the project's own 19-gNodeB scenario is **not** wired in yet. Since December: 750 slice-partition runs used as an independent check of every controller |
 
 ### Final results (supersede the rows above where they differ)
 
 Held-out week 16-22 Dec 2013 unless stated, plus an unseen holiday window 23-31 Dec; checkpoints and rule targets chosen on validation days 41-44;
 every number is in `reports/unified/` (`paper_stats.json` for the 25-cell comparison). Intervals are Student-t 95% CIs over training seeds.
 
+- **Which controllers survive outside the twin** (`packet_surface.py`; `packet_surface.json`, `packet_control.json`, `packet_centre.json`, `packet_gate.json`).
+  Everything below this item is scored by the twin's own QoS surrogate, which is also the model inside the MPC and the gate. Here only the network's
+  answer is replaced, by 750 packet-level Simu5G runs of slice partitions (delay depends on partition size as well as load); no controller is changed.
+  - Week, 25 cells: **MAPPO 0.9506 leads everything designed on the twin on the block it was trained on**: residual actor 0.9490, combined actor 0.9467, stochastic MPC 0.9457,
+    actor distilled on random mixes 0.9457, MPC 0.9420. Same order at the top under random events (0.9411); on the holiday window the stochastic MPC
+    is ahead (0.9931 vs 0.9919). The actors that were best on the twin lose that lead: it was knowledge of the surrogate.
+  - Why: the twin is mostly too pessimistic about partitions of more than a few blocks. The stochastic MPC reserves about 9 blocks each for URLLC and mMTC, MAPPO 7 and 4, and the capacity
+    MAPPO leaves to eMBB turns out to be a gain (`packet_why.json`). The lead therefore depends on the direction of the twin's error; it is not a general property of learners.
+  - The tuned rule collapses (0.8403) because small shares round to zero resource blocks; one reserved block per slice gives 0.9183, re-tuning on the packet-level network 0.9405.
+  - With the packet-level model the MPC scores 0.9529 and the stochastic MPC 0.9607; MAPPO fine-tuned on the packet-level training days 0.9611 (10/10 seeds above MAPPO);
+    perfect information 0.9733. On the holiday window and under events the informed stochastic MPC stays ahead of the fine-tuned actor.
+  - **Replication on 32 city blocks (5x5) that no controller was trained on.** The refined actors' loss is general: against MAPPO they lose ground in 32/32 blocks on both windows, and their
+    average lead on the twin (about +0.004) becomes a deficit (about -0.001). **MAPPO's lead over the stochastic MPC is not**: on these blocks the MPC is level on the week (0.9738 vs 0.9732, MAPPO above in 8/32)
+    and ahead on the holiday window (0.9933 vs 0.9914, 32/32). A correct model is worth +0.008 to the MPC in the busier half of the blocks and nothing in the quieter half.
+  - The gate judged by packets: false approvals stay below 1% of decisions, but with poor proposals 27% of all decisions are wrong rejections (2% with the packet-level model).
+  - **Simu5G 1.7.0 defect found and corrected** (`src/digital_twin/simu5g_scenario/header_fix.patch`): the downlink scheduler reserves 4 header bytes per grant, fewer than NR segment
+    headers need, so the last byte of a packet can wait for the user's next packet. Delays at low load were inflated (78 ms instead of 2.8 ms in one case).
 - **MARL (25 cells, ten seeds each):** rich tuned rule (36 targets) 0.899 on the week, 0.968 on the holiday window; oracle rule 0.920 / 0.987.
   - Off-policy shared MADDPG (4,000 episodes): 0.898 +/- 0.006, gain over the rich rule -0.001 +/- 0.006 (8/10 seeds above it), so level with
     the rule on the week; +0.009 +/- 0.003 on the holiday window (10/10). Ensemble of the ten actors: 0.905.
@@ -205,11 +226,11 @@ every number is in `reports/unified/` (`paper_stats.json` for the 25-cell compar
 - **Statistics** (`stats_extra.json`): Holm-corrected Wilcoxon p = 0.006 for the PPO-family gains on both windows, Cohen's d_z about 20;
   the off-policy learner's bootstrap interval on the week includes zero. The shared actor takes 0.18 ms per decision for 25 cells and
   28 ms for 10,000 cells on one CPU thread.
-- **Simu5G:** the surrogate agrees with the packet-level load sweep on ordering (rank correlation 0.93) but not on shape (knee at 68% vs 93% of capacity)
+- **Simu5G load sweep:** the surrogate agrees with the packet-level load sweep on ordering (rank correlation 0.90 on the corrected build, 0.93 before) but not on shape (knee at 68% vs 93% of capacity)
   (`simu5g_sweep.json`). On a Simu5G-shaped curve the learned controllers still lead (`marl_v2_simu5g.json`).
 - **SSL:** no gain on 5G-NIDD or on the Milan forecaster (`ssl_milan_*.json`, two runs per variant): a negative result.
-- **Thesis:** `thesis/` holds the LaTeX source and PDFs (`A09_Thesis_FULL.pdf`, plus `A09_Thesis_COLOR_pages.pdf` and `A09_Thesis_BW_pages.pdf` for printing).
-- **Papers:** `papers/technical/` (forecast-informed multi-agent control, target IEEE TNSM) and `papers/survey/` (DT-assisted slicing
+- **Thesis:** `thesis/` holds the document as submitted in October 2026, unchanged; later results are listed in `thesis/ADDENDUM.md`. LaTeX source and PDFs (`A09_Thesis_FULL.pdf`, plus `A09_Thesis_COLOR_pages.pdf` and `A09_Thesis_BW_pages.pdf` for printing).
+- **Papers:** `papers/technical/` (which slicing controllers survive outside the twin; paper plus `supplement.tex`, target IEEE TNSM) and `papers/survey/` (DT-assisted slicing
   with SSL/TGNN/MARL, target IEEE COMST), both in the `ieeecolor` journal style. The technical paper's tables and numbers are generated
   from the result files by `src/unified/paper_numbers.py` (into `papers/technical/generated/`); do not type results into it by hand.
 
@@ -240,6 +261,7 @@ python src/unified/forecast_quality.py    # forecast-error sweep for rule, MPC, 
 python src/unified/gate_eval.py           # gate false-approval / false-rejection rates, conformal variant
 python src/unified/forecast_baselines.py  # seasonal, ridge, LightGBM, STID and TGNN at 1/3/6 steps, MAE/RMSE/NRMSE
 python src/unified/stats_extra.py         # IQM, bootstrap CIs, Cohen's d_z, Holm correction, actor inference time
+python src/unified/packet_surface.py report 5   # packet-level re-scoring; also: finetune <seed>, centre 5, gate 5, why 3
 python src/unified/paper_numbers.py       # writes papers/technical/generated/*.tex and the paper figures
 ```
 
@@ -256,9 +278,12 @@ If the project drive is offline, copy `milan_full_grid_62d.npy` to a local folde
 - `torch_geometric_temporal`'s `GConvGRU` does not install on Windows; it does build in WSL2 Ubuntu, but
   `TGNNPredictor` still uses a plain `GRUCell`.
 - The orchestrator still uses placeholder SSL embeddings for B5G and an untrained TGNN.
-- The unified-environment QoS is a calibrated surrogate, not a packet-level simulator; a one-cell Simu5G sweep checks its ordering but its knee sits at lower load.
+- The twin's QoS is a calibrated surrogate, not a packet-level simulator. The packet-level check covers one partition at a time with static users and Poisson arrivals: no mobility,
+  and interference only as a loss of capacity. A closed loop inside the simulator is still open.
+- All studies reuse the same test weeks; the city-centre blocks and the packet-level network are the checks that were not used while developing the controllers. One city only.
 - Ten seeds per learner only at 25 cells; 9 and 100 cells have 5 and 3 seeds (a 100-cell run takes about two hours on the CPU).
-- Trained controllers lose to a hand-tuned rule when the traffic mix changes without retraining (6G-growth, massive-IoT mixes).
+- Plain MAPPO loses to the tuned rule when the traffic mix changes without retraining; the residual, random-mix and combined actors do not, but they transfer less well to packet level.
+- Around an outage heavier than any in training, learned controllers need the gate or a rule to fall back on.
 
 ## Getting started
 

@@ -1,0 +1,17 @@
+--- simu5g-1.7.0/src/simu5g/stack/mac/scheduler/LteSchedulerEnb.cc	2026-09-14 16:58:05.000000000 +0530
++++ simu5g-1.7.0-headerfix/src/simu5g/stack/mac/scheduler/LteSchedulerEnb.cc	2026-12-23 15:03:46.334082973 +0530
+@@ -311,7 +311,13 @@
+     for ( ; cw < numCodewords; ++cw) {
+         EV << "LteSchedulerEnb::grant @@@@@ CODEWORD " << cw << " @@@@@" << endl;
+ 
+-        queueLength += MAC_HEADER + RLC_HEADER_UM;  // TODO RLC may be either UM or AM
++        // HEADER-FIX: with NR SO framing (TS 38.322) a segment's RLC header is up to nrUmHeaderBytes(NRUM_CONTINUATION) bytes and
++        // every multiplexed SDU adds its own. Reserving only RLC_HEADER_UM leaves a few payload bytes behind, while the
++        // connection is marked inactive, so they wait until the next packet of the same UE arrives.
++        if (dir == DL && mac_->getLogicalChannelConfig(cid).soFraming)
++            queueLength += MAC_HEADER + nrUmHeaderBytes(NRUM_CONTINUATION, mac_->getLogicalChannelConfig(cid).snFieldLength) + conn->getQueueLength();
++        else
++            queueLength += MAC_HEADER + RLC_HEADER_UM;  // TODO RLC may be either UM or AM
+         toServe = (queueLength <= bytes) ? queueLength : bytes; // do not serve more bytes than the maximum number of bytes requested
+         EV << "LteSchedulerEnb::scheduleGrant bytes to be allocated: " << toServe << endl;
+ 
