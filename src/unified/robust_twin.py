@@ -82,13 +82,14 @@ def measured_points():
                       if rho <= 1.0 and v["p95_ms"][i][j] is not None]) for c, v in enumerate(s["classes"].values())]
 
 
-def calibrate(k_points, draw_seed, active=False):
+def calibrate(k_points, draw_seed, active=False, points=None):
     """The network model fitted to k_points measurements (None: all), drawn at random or chosen one by one where the models with the
-    fewest wrong verdicts so far are most divided. The fit takes the fewest wrong verdicts; ties go to the model closest to the twin."""
+    fewest wrong verdicts so far are most divided. The fit takes the fewest wrong verdicts; ties go to the model closest to the twin.
+    `points` replaces the simulated operating points of packet_surface.json."""
     rng, lim, ks, cs = np.random.default_rng(300 + draw_seed), load_limits(), np.ones(3), np.zeros(3)
     K, C = np.meshgrid(K_GRID, C_GRID, indexing="ij")
     near = 1e-3 * (np.log(K) ** 2 + (C / 4.0) ** 2)
-    for c, pts in enumerate(measured_points()):
+    for c, pts in enumerate(points or measured_points()):
         n = len(pts) if k_points is None else k_points // 3
         if n == 0:
             continue
@@ -153,7 +154,7 @@ class ModelEnv(EventEnv):
             envmod.qos = keep
 
 
-def train(arm, seed, episodes=4000):
+def train(arm, seed, episodes=4000, out=None):
     fixed = calibrate(CAL_K, seed, True) if arm == "cal" else NOMINAL if arm == "cont" else None
     import torch
     from unified.marl_v2_ppo import EP_PER_UPDATE, PPO, VAL_EVERY
@@ -188,7 +189,7 @@ def train(arm, seed, episodes=4000):
             if v > best:
                 best, state = v, copy.deepcopy(agent.actor.state_dict())
             print(f"{arm} {seed} ep {ep + EP_PER_UPDATE}: val {v:.4f} (best {best:.4f}) {time.time() - t0:.0f}s", flush=True)
-    torch.save({"actor": state, "val": best, "curve": curve, "n": env.N, "f": env.obs_dim}, CK / f"robust_{arm}_{seed}.pt")
+    torch.save({"actor": state, "val": best, "curve": curve, "n": env.N, "f": env.obs_dim}, CK / (out or f"robust_{arm}_{seed}.pt"))
     print("saved", arm, seed, flush=True)
 
 
