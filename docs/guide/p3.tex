@@ -1,0 +1,90 @@
+\part{Outside the twin}
+Everything in Part II was scored by the twin's own formula. The MPC plans with that formula, the learners were trained on it, and the gate judges with it. That is like letting students write their own exam. This part brings in an independent examiner.
+
+\section{Building the packet-level network}\label{sec:surface}
+\textbf{Simu5G} simulates every packet: segmentation, scheduling, queues, retransmission protocols. It is far too slow for 10,000 cells over weeks. But with \emph{hard} slicing a slice that owns $n$ blocks behaves like a small cell of $n$ blocks. So each slice can be simulated on its own, once for every size and load, and the results read off a table.
+
+\pkRuns{} simulations cover three traffic classes, eleven partition sizes, up to nine loads and three repetitions. This table replaces the twin's delay formula and nothing else: the same traffic, days, cells and controllers.
+\begin{center}\includegraphics[width=0.96\linewidth]{packet_surface.pdf}\captionof{figure}{Left: delay of URLLC partitions of different size. Right: the highest load that still keeps the promise. The twin (dashed) has one limit for all sizes.}\end{center}
+\textbf{Two things the twin did not know.}
+\begin{itemize}
+\item \textbf{Size matters.} A URLLC slice with one block keeps its promise up to \pkSafeULo\% load, one with \pkSafeUHiN{} blocks up to \pkSafeUHi\%. The twin says \twinLimitU\% for all.
+\item \textbf{Blocks are whole.} A share of less than half a block is nothing at all.
+\end{itemize}
+
+\subsection{A defect in Simu5G}
+At very low load, delays were absurd: 78 ms where 2.8 were expected. The simulator reserves four header bytes per grant, but segmented packets need more. The last byte of a packet did not fit, the connection was marked idle, and that byte waited for the user's next packet. We corrected the scheduler (\file{header_fix.patch}), checked it, and repeated \emph{every} simulation
+including the October load sweep. Without the correction we would have published wrong delays.
+
+\section{The exam}\label{sec:exam}
+\begin{center}\small
+\begin{tabular}{@{}lccc@{}}
+\toprule
+ & \textbf{Twin} & \multicolumn{2}{c}{\textbf{Packet level, week}} \\
+\textbf{Controller} & \textbf{training cells} & \textbf{training cells} & \textbf{\pcTiles{} unseen blocks} \\
+\midrule
+Tuned rule, with one reserved block & \rulesimpleTunedforecastWeek$^\ast$ & \pkBlockWeek & \pcBlockWeek \\
+MPC & \mpcFcWeek & \pkMpcWeek & \pcMpcWeek \\
+Stochastic MPC & \smSOneWeek & \pkSmpcWeek & \textbf{\pcSmpcWeek} \\
+MAPPO & \rMAPPOWeek & \textbf{\pkMappoWeek} & \pcMappoWeek \\
+Residual & \sfResWeek & \pkResWeek & \pcResWeek \\
+Distilled, random mixes & \mxFtWeek & \pkMixWeek & \pcMixWeek \\
+Combined & \textbf{\cbOneWeek} & \pkOneWeek & \pcOneWeek \\
+\midrule
+\emph{Told the new model:} MAPPO, fine-tuned & & \pkFtWeek & \pcFtWeek \\
+\emph{Told the new model:} stochastic MPC & & \pkSmpcInfWeek & \pcSmpcInfWeek \\
+\bottomrule
+\end{tabular}\\[2pt]
+\footnotesize $^\ast$ as tuned on the twin, without the reserved block. Compare the order within a column, not the levels across columns: the two networks test the SLA differently.
+\end{center}
+\begin{result}[Three lessons]
+\textbf{1. Refinements were partly knowledge of the twin.} The combined, distilled and residual actors are level with or ahead of MAPPO on the twin and behind it at packet level, on the training cells and on the unseen blocks.\\
+\textbf{2. Results at one place mislead.} MAPPO led the stochastic MPC on its training cells ($\pkMappoVsSmpcWeek$, 7 of 7 days). On 32 other blocks the two are level ($\pcMappoVsSmpcWeek$).\\
+\textbf{3. An optimiser is as good as its model.} The correct model is worth $+\pkModelValue$ to the stochastic MPC, more than every difference between learners in Part II.
+\end{result}
+\textbf{Why MAPPO led on its own block.} It reserves less for the small slices (\pwMappoU{} and \pwMappoM{} blocks on average for URLLC and mMTC, the optimiser \pwSmpcU{} and \pwSmpcM). The twin calls that risky; in the packet-level network most of those risks do not exist, and the capacity left for eMBB is a gain. Had the twin been too optimistic instead, the same thrift would have lost.
+
+\section{Two ways to live with a wrong twin}\label{sec:remedies}
+\subsection{Hedging: train on many slightly wrong twins}
+Popular in robotics (\emph{domain randomisation}): vary the simulator at random so that the controller copes with anything. Here it did not help. On the unseen blocks the two versions changed MAPPO by $\rcEnsVsMappoWeek$ and $\rcEnsSVsMappoWeek$, and an MPC planning over eight twins lost $\rcSmpcEnsVsSmpcWeek$. Random errors in both directions teach caution, and this twin was already too cautious.
+
+\subsection{Measuring: correct the twin}
+Keep the twin and add two numbers per slice: $k$ (is the load limit higher or lower than we think?) and $c$ (how much do small partitions suffer?). The twin's curve is then read at load
+\[ k\,u\,\Bigl(1+\frac{c}{n}\Bigr) \]
+for $n$ blocks. $k=1,c=0$ is the old twin. The two numbers are found from a few operating points, for each of which we only ask: was the delay target met, yes or no?
+
+\textbf{Which points?} Take all models that agree with the measurements so far, and measure next where they disagree most (\emph{query by committee}). It is the game of twenty questions: ask what splits the possibilities in half.
+\begin{center}\includegraphics[width=0.96\linewidth]{robust_twin.pdf}\captionof{figure}{Left: gain recovered against the number of measurements. Right: the two remedies for the learner.}\end{center}
+\begin{result}
+Twelve chosen points recover \rmActTwelveShareWeek\% and 24 points \rmActTwentyFourShareWeek\% of what the complete packet-level model is worth; 24 random points \rmRndTwentyFourShareWeek\%. MAPPO, trained further on the corrected twin, keeps \rmCalShareWeek\% of the gain of training on the packet-level network itself.
+\end{result}
+
+\section{Does it hold on other networks?}\label{sec:others}
+\textbf{The doubt.} We chose the form of the correction after seeing the network it was meant to fix. So the test was repeated on three networks that did not exist yet: packets in \textbf{bursts}, \textbf{1 ms slots} (15 kHz carriers), and another \textbf{scheduler} (maximum C/I, which favours users with a good signal). Eight questions and their criteria went to the public repository first, then
+\onRuns{} simulations were run.
+\begin{center}\includegraphics[width=0.96\linewidth]{other_networks.pdf}\captionof{figure}{Left: share of the full model's gain on four networks. Right: differences to the stochastic MPC on the plain twin.}\end{center}
+\begin{center}\small
+\begin{tabular}{@{}lccc@{}}
+\toprule
+\textbf{Share of the gain recovered (\%)} & \textbf{Bursts} & \textbf{1 ms slots} & \textbf{Max C/I} \\
+\midrule
+24 chosen points of this network & \onBuActShareWeek & \onSlActShareWeek & \onMxActShareWeek \\
+\quad one simulation run each instead of three & \onBuSingleShareWeek & \onSlSingleShareWeek & \onMxSingleShareWeek \\
+24 random points & \onBuRndShareWeek & \onSlRndShareWeek & \onMxRndShareWeek \\
+24 points of the \emph{original} network & $\onBuOldShareWeek$ & \onSlOldShareWeek & \onMxOldShareWeek \\
+No measurement & \onBuZeroShareWeek & \onSlZeroShareWeek & \onMxZeroShareWeek \\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{result}
+Replicated on all three. The gain is $\onBuActVsSmpcWeek$, $\onSlActVsSmpcWeek$ and $\onMxActVsSmpcWeek$ (Holm-corrected $p\onBuHolm$, $\onSlHolm$, $\onMxHolm$).
+\end{result}
+\textbf{What else we learned.}
+\begin{itemize}
+\item \textbf{Old measurements are dangerous.} Under bursts, a twin corrected with points of the old network is worse than an uncorrected one.
+\item \textbf{The ranking of the learners is not a law.} On all three networks every learner falls behind the stochastic MPC, and the refined actors no longer lose to MAPPO. Lesson 1 above is about one network.
+\item \textbf{Long slots are hard.} URLLC then sits near its 5 ms limit even when idle. The plain twin's controller keeps \onSlSmpcSlaWeek\% of URLLC promises, the corrected one \onSlActSlaWeek\%.
+\end{itemize}
+
+\input{self}
+\clearpage

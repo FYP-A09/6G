@@ -36,7 +36,7 @@
 \begin{document}
 
 \title{Supplementary Material: From Digital Twin to Packets: Which 6G Slicing Controllers Survive Outside the Model They Were Built On?}
-\author{Sundaresan Sabapathy, Keerthivasan S V, Krish S, Sriranjana C, Thrishala S N}
+\author{Sundaresan Sabapathy, Keerthivasan~S~V, Krish~S, Sriranjana~C, Thrishala~S~N}
 \maketitle
 
 This supplement gives the decision process in full and the experiments that the paper summarises. Sections, tables and figures without the prefix ``S'' refer to the paper. Unless stated otherwise, rewards here are those of the twin's surrogate; Section~\ref{sec:packet} of the paper re-scores the main controllers at packet level.
@@ -281,6 +281,47 @@ Table~\ref{tab:others} gives the values behind Section~\ref{sec:others} of the m
 \\[2pt]
 \footnotesize Upper two parts: the stochastic MPC, by the model it plans with. Gain: share, on the week, of the difference between the MPC with the packet-level model and the MPC with the plain twin. Corrected twins: mean of three draws. Learners: mean over ten seeds; the last row is trained for 4{,}000 further episodes on the corrected twin.
 \end{table*}
+
+\section{The Self-Correcting Twin}
+\label{sec:selfsup}
+
+Tables~\ref{tab:self} and~\ref{tab:selfchange} give the values behind Section~\ref{sec:self} of the main paper. The protocol, \texttt{docs/Protocol\_Self\_Correcting\_Twin.md} in the repository, was committed before any run on a test block or test day; the answers to its five questions are recorded below it, and there were no departures. The variant \emph{bold} breaks ties between equally good models toward the one that allows the most load, \emph{canary} does so in one cell of the block at a time, changing every hour. In the design runs on the training cells all three variants and memories of half a day, one day and three days came within 0.0012 of the informed MPC, so the simplest was made the main one. The learner runs with three noise seeds, the variants with one.
+
+\begin{table*}[t]
+\caption{A Twin Corrected From Its Own Operation: Mean Daily Reward on \pcTiles{} Unseen Blocks}
+\label{tab:self}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.6pt}
+\begin{tabular}{lcccccccccccccc}
+\toprule
+ & \multicolumn{10}{c}{\textbf{Held-out week}} & \multicolumn{2}{c}{\textbf{First day}} & \multicolumn{2}{c}{\textbf{Holiday window}} \\
+\cmidrule(lr){2-11}\cmidrule(lr){12-13}\cmidrule(lr){14-15}
+\textbf{Network} & \textbf{Plain} & \textbf{Learner} & \textbf{\%} & \textbf{Bold} & \textbf{\%} & \textbf{Canary} & \textbf{\%} & \textbf{24 pts} & \textbf{\%} & \textbf{Informed} & \textbf{Plain} & \textbf{Learner} & \textbf{Plain} & \textbf{Learner} \\
+\midrule
+\tabinput{generated/tab_self.tex}
+\bottomrule
+\end{tabular}
+\\[2pt]
+\footnotesize All columns are the one-step stochastic MPC and differ in the model it plans with. \%: share of the informed MPC's gain over the plain twin. 24 pts: twin corrected with 24 chosen measurements of the network, mean of three draws.
+\end{table*}
+
+\begin{table}[t]
+\caption{The Original Network Becomes Another at Noon of Day 48: Mean Reward From Then to the End of Day 51}
+\label{tab:selfchange}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lccccc}
+\toprule
+\textbf{New network} & \textbf{Plain} & \textbf{24 old} & \textbf{Learner} & \textbf{24 new} & \textbf{Informed} \\
+\midrule
+\tabinput{generated/tab_self_change.tex}
+\bottomrule
+\end{tabular}
+\\[2pt]
+\footnotesize The last two are told of the change at once, the learner is not.
+\end{table}
 
 \section{Energy-Aware Slicing}
 \label{sec:energy}

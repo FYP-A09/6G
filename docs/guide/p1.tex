@@ -1,0 +1,245 @@
+\part{Foundations}
+\section{The ideas you need}
+\subsection{Cells, resource blocks and slices}
+A mobile network is divided into \term{cells}, each served by a base station (in 5G a \term{gNodeB}). A cell's radio capacity is cut in time and frequency into \term{resource blocks}
+(PRBs). Who gets which block, and when, decides everything a user notices.
+
+A \term{slice} is a virtual network with its own promise, written down as a \term{service-level agreement} (SLA). We use the three standard families:
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}l Y l l l l@{}}
+\toprule
+\textbf{Slice} & \textbf{Typical use} & \textbf{Delay (p95)} & \textbf{Jitter} & \textbf{Delivered} & \textbf{Weight} \\
+\midrule
+eMBB & video, downloads: much data, some patience & 50 ms & 20 ms & 99\% & 0.35 \\
+URLLC & control, voice-like traffic: little data, no patience & 5 ms & 1 ms & 99.999\% & 0.45 \\
+mMTC & sensors, meters: tiny messages, many devices & 100 ms & 50 ms & 99\% & 0.20 \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+``p95'' is the 95th percentile: 95 of 100 packets are at least this fast. Averages hide the slow packets that break a promise, so slicing is always about tails. \term{Jitter} here is the
+gap between the slow packets and the median one.
+
+\subsection{Why load matters more than capacity}
+A slice that owns blocks behaves like a queue at a counter. While the counter is 40\% busy, nobody waits. Close to 100\% the queue explodes. The ratio of demand to allocated
+capacity is the \term{utilisation} or load $u$. Every controller in this project does the same thing underneath: keep $u$ low enough for the slices with tight promises without wasting so much capacity that
+eMBB starves.
+
+\subsection{Digital twin}
+A \term{digital twin} of a network is a model that is fed with the network's data and that can answer ``what would happen if''. Three jobs matter here:
+\begin{itemize}
+\item \textbf{Sandbox}: agents learn by trial and error in the twin, because errors on a live network cost customers.
+\item \textbf{Gate}: a proposed decision is simulated first and applied only if the twin approves.
+\item \textbf{Rehearsal}: events that have not happened yet (a stadium crowd, a broken site) are played through.
+\end{itemize}
+All three depend on how true the twin is. That question ended up being the main subject of the work.
+
+\subsection{Self-supervised learning}
+\term{Self-supervised learning} (SSL) trains a model on data without labels by hiding part of the input and asking for it back (\term{masked reconstruction}), or by asking which of
+two altered views belong to the same record (\term{contrastive} learning; we used SCARF). The hope is that the internal representation, the \term{embedding}, makes later tasks easier with few labels.
+
+\subsection{Temporal graph neural network}
+A \term{graph neural network} lets every node look at its neighbours. Our nodes are cells and the edges connect the four cells that touch. \term{GraphSAGE} averages the neighbours' values,
+mixes them with the node's own through learned weights, and repeats. A \term{GRU} is a small memory that reads a sequence step by step. GraphSAGE for space and a GRU for time together
+form our \term{TGNN}. GraphSAGE is \emph{inductive}: it learns how to combine neighbours, not a table of cells, so it runs on cells it has never seen.
+
+\subsection{Reinforcement learning, one agent or many}
+In \term{reinforcement learning} an agent observes, acts, receives a reward, and adjusts to earn more. The \term{actor} (or policy) maps observations to actions; the \term{critic} estimates how good a situation is and
+is only needed while training.
+
+With one central agent for the whole network, its input and output grow with every cell. \term{Multi-agent} RL (MARL) gives each cell its own agent. In ours all cells share one set of weights:
+each cell applies the same small network to its own 17 numbers. Experience from every cell trains the same actor, and adding a cell adds no parameters.
+
+\begin{description}[leftmargin=1.5em,style=nextline]
+\item[MADDPG] off-policy: learns from a memory of old decisions; a critic also sees the neighbours. Our version uses the mean of the neighbours (\emph{mean field}).
+\item[IPPO] on-policy (PPO): learns only from its latest experience, in small safe steps; the critic sees one cell.
+\item[MAPPO] the same with a critic that also sees the neighbours' mean observation. This is the main learner of the study.
+\end{description}
+
+\subsection{Model-predictive control}
+An \term{MPC} does not learn. At every step it tries many possible allocations on a model of the network and applies the best one, then repeats. It is the strongest classical opponent and it is rarely included in
+papers on learned slicing (2 of 74 in our audit). A \term{stochastic} MPC evaluates each candidate on several possible futures and maximises the average.
+
+\subsection{Conformal prediction}
+Look at the errors a forecaster made on recent data and use their percentiles as a safety margin. If 95\% of past errors were below some value, adding that value covers about 95\% of future cases, with no assumption about the shape
+of the errors. We use it for the scenarios of the stochastic MPC and in one version of the gate.
+
+\subsection{Where this would run}
+In O-RAN terms a decision every ten minutes belongs to the \emph{non-real-time} controller: forecaster and actor would be \term{rApps}. The schedulers that decide every millisecond stay
+where they are, inside the base station, and simply respect the split.
+
+\section{The data}\label{sec:data}
+\subsection{Everything we hold}
+\begin{longtable}{@{}L{36mm}L{62mm}L{52mm}@{}}
+\toprule
+\textbf{Dataset} & \textbf{Content} & \textbf{Used for} \\
+\midrule
+\endhead
+Telecom Italia Milan & 62 days (1 Nov 2013 to 1 Jan 2014) of internet, call and SMS activity, 10,000 grid cells, every ten minutes; no gaps & All traffic and topology of the main study \\
+6G RAN telemetry (public, simulated) & 30,000 windows of load, latency percentiles and SLA flags & Fitting the twin's latency curve \\
+5G-NIDD & 1,215,890 labelled network flows & SSL experiments \\
+NeversNet5G & 716 files, 27 GB: users moving through 19 base stations in Nevers & Graph construction, telemetry replay (695 nodes) \\
+B5G slicing (Farreras et al.) & Transport topologies with slice admission scenarios; latency, jitter and loss fields empty in all 4,350 records checked & First MARL environment \\
+DeepSlice, 6G slicing sets & Slice labels and budgets & Background, orientation \\
+Simu5G runs (ours) & 750 runs for the first packet-level network and 2,322 for three more & The independent judge \\
+\bottomrule
+\end{longtable}
+
+\subsection{Why we had to build a dataset}
+A closed slicing loop needs six things in the same record: topology, traffic over time, demand per slice, quality, SLA outcome, and the action with its reward. We checked every public candidate, and none has all six. Of the 16 papers in
+our first review, eight generate their data with their own simulator, emulator or testbed, and only one uses public cellular traffic. So we joined real traffic and real geography with modelled quality, and labelled which is which.
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}l Y@{}}
+\toprule
+\textbf{Real} & Traffic per cell every ten minutes, cell positions and adjacency, calendar and holidays \\
+\textbf{Calibrated} & Latency against load, fitted to the RAN telemetry set \\
+\textbf{Assumed} & Internet $\to$ eMBB, calls $\to$ URLLC, SMS $\to$ mMTC; 100 Mbps per cell; interference strength 0.3; slice latency scales; SLA targets; reward weights \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{warn}[Say this openly]
+Calls are not URLLC and SMS is not mMTC. They are the most delay-sensitive and the most sporadic services in the data, used as three traffic classes with different targets. All claims
+are comparisons between controllers under the same mapping, never absolute performance of a real 6G network.
+\end{warn}
+
+\subsection{The digital-twin dataset}
+\file{src/unified/twin_dataset.py} writes one row per cell and interval with 122 columns: demand, forecast targets, allocation, latency, jitter, loss, SLA, radio quality (3GPP CQI tables), energy (EARTH model), events, and telemetry with noise and gaps.
+\begin{itemize}
+\item \textbf{Core year}: 400 central cells, 364 days, six scenarios (baseline, events, 6G growth, energy saving, industrial URLLC, massive IoT): 125.8 million rows. Days after the recorded 62 are resampled from real days of the same weekday with growth and noise.
+\item \textbf{Full city}: 10,000 cells, 62 recorded days, three scenarios: 267.8 million rows.
+\end{itemize}
+Together 393.6 million rows. The files are too large for GitHub; samples, statistics and the generator are in the repository, and the datasheet is \file{docs/Unified_Twin_Dataset.md}.
+
+\input{p1a}
+\section{The twin, step by step}\label{sec:twin}
+\begin{center}
+\begin{tikzpicture}[node distance=7mm and 8mm,b/.style={draw=ink!60,rounded corners=2pt,fill=pale,align=center,font=\small,minimum height=11mm,text width=31mm},a/.style={-{Latex},thick,ink!70}]
+\node[b](d){Milan traffic\\demand per slice};
+\node[b,right=of d](f){TGNN forecast\\next 10 minutes};
+\node[b,right=of f](c){Controller\\rule, MPC, MARL};
+\node[b,below=of c](g){Twin gate\\approve or fall back};
+\node[b,left=of g](e){Network response\\delay, loss, SLA};
+\node[b,left=of e](r){Reward\\and next state};
+\draw[a](d)--(f);\draw[a](f)--(c);\draw[a](c)--(g);\draw[a](g)--(e);\draw[a](e)--(r);\draw[a](r)--(d);
+\end{tikzpicture}
+\captionof{figure}{One decision, repeated every ten minutes in every cell (144 times a day).}
+\end{center}
+
+\textbf{1. Demand.} Activity is turned into Mbps with one factor per slice, chosen so that a busy central cell sees 80, 10 and 5 Mbps for eMBB, URLLC and mMTC out of its 100.
+
+\textbf{2. Capacity.} Neighbours interfere. If the neighbouring cells were loaded to a fraction $\bar\ell$ in the previous interval, the cell can offer
+\[ C_i=\frac{100}{1+0.3\,\bar\ell}\ \text{Mbps}. \]
+\textbf{3. Action.} The controller picks four shares that add to one: eMBB, URLLC, mMTC and idle.
+
+\textbf{4. Quality.} The load $u$ of each slice gives its median and 95th-percentile delay from the fitted curve, scaled by 1, 0.1 and 2 for the three slices because URLLC is scheduled first and mMTC can wait. Delay keeps growing above full load, up to three times. Jitter is the
+difference between the two percentiles, and loss is what does not fit plus a small residual. The delay and jitter targets are met up to a load of \twinLimitE\%, \twinLimitU\% and \twinLimitM\% for eMBB, URLLC and mMTC.
+
+\textbf{5. Reward.} Per cell and interval:
+\[ r=\underbrace{0.7\,(0.35\,S_e+0.45\,S_u+0.20\,S_m)}_{\text{promises kept}}+\underbrace{0.3\cdot\text{demand served}}_{\text{traffic carried}}-\underbrace{0.1\cdot\text{capacity moved}}_{\text{no needless changes}} \]
+where $S$ is 1 if the slice met its SLA, and the last two terms are fractions of the demand and of the capacity. A perfect interval scores 1. While training, half of an agent's reward comes from its neighbours, so a cell also cares about the interference it causes.
+
+\subsection{A worked example}
+A cell expects 50, 6 and 3 Mbps. Its neighbours are 60\% loaded, so $C=100/1.18=84.7$ Mbps. (All numbers below come from running \file{src/unified/env.py}.)
+
+\begin{center}\small
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+\textbf{Split (eMBB/URLLC/mMTC)} & \textbf{Loads (\%)} & \textbf{p95 delay (ms)} & \textbf{SLAs met} & \textbf{Reward} \\
+\midrule
+Three equal parts & 177 / 21 / 11 & 134 / 1.7 / 35 & no / yes / yes & 0.644 \\
+Expert rule (50\%, 65\% targets) & 73 / 50 / 65 & 55.6 / 2.7 / 91 & no / yes / yes & 0.755 \\
+\exrowbest
+\bottomrule
+\end{tabular}
+\end{center}
+
+This cell is too full to keep all three promises: eMBB alone would need about 86\% of the capacity, URLLC 12\% and mMTC 5\%. The rule protects the two small slices and
+misses eMBB. \exbest{} No rule with fixed targets finds this; optimisers and learners do. This is where their advantage comes from.
+
+\subsection{Is the twin realistic?}
+Three checks were made, and they do not all say yes.
+\begin{itemize}
+\item The daily pattern is Milan's own, since the traffic is real.
+\item After adding one variation parameter ($\sigma=0.21$) the eMBB SLA rate follows the reference telemetry with a mean gap of 0.021 over 15 load levels. That parameter was fitted on the same curve, so this shows a good fit, not an independent test.
+\item Against Simu5G, a packet-level simulator, the order of load levels agrees (rank correlation \simuRho) but the shape does not: real delay stays flat and then jumps at \simuKnee\% of capacity, while our curve rises gradually and has doubled at \surrKnee\%. Part~III is about the consequences.
+\end{itemize}
+
+\section{The models}
+\subsection{SSL encoders}
+\textbf{What we built.} A masked-reconstruction encoder that turns a 5G-NIDD flow record into 64 numbers, a similar encoder for Milan traffic, a streaming version for NeversNet5G, and later a contrastive one (SCARF).
+
+\textbf{First result, and why it was wrong.} The first evaluation looked fine: the embeddings matched raw features. Then we found that 807,235 of the 1,215,890 flows (66\%) are exact duplicates, so the same flow could sit in both the training and the test part, and that row numbers leaked the answer. After
+removing both, 408,655 flows remained and the test was repeated with 50 up to all labels.
+
+\subsection{City TGNN forecaster}
+\begin{itemize}
+\item \textbf{Input}: the last six intervals (one hour) of a cell; at each step nine numbers: demand of three slices, the same time yesterday, time of day as sine and cosine, a weekend flag.
+\item \textbf{Scaling}: every cell is divided by its own typical busy level, so that a quiet suburb and the city centre look alike to the network.
+\item \textbf{Network}: two GraphSAGE layers and a GRU, 64 hidden units, then a head that predicts a \emph{correction} to the last value. It can therefore predict levels it has never seen.
+\item \textbf{Training}: 39 days; every step draws a random $32\times32$ patch of the city; 20 epochs of 1,500 steps; Adam, learning rate $10^{-3}$ with cosine decay; the best epoch on days 41 to 44 is kept.
+\end{itemize}
+
+\subsection{Rules}
+The \term{expert headroom rule} asks: how much capacity keeps URLLC at 50\% load and mMTC at 65\%? eMBB gets the rest. It can use current demand, the forecast, or the true future (the \emph{oracle}). Tuned versions choose the two targets on the training days: one pair for everything (\term{simple tuned}), or a pair for each of six
+periods of the day and three classes of cells (\term{rich tuned}, 36 numbers). Comparing learners with an untuned rule would have made their advantage look about ten times larger than it is.
+
+\subsection{Optimisers}
+\begin{itemize}
+\item \textbf{MPC}: tries 861 possible splits per cell (steps of 1/40), assuming demand is 25\% above the forecast, and takes the best.
+\item \textbf{Stochastic MPC}: the same search, scored on \smS{} possible demands made from the forecast plus quantiles of its recent errors, chosen for the best \emph{average}. Takes \smMs{} ms for 25 cells.
+\item \textbf{Perfect information}: the same with the true future demand. Nobody can beat it in practice, so it shows how much is left to win.
+\end{itemize}
+
+\subsection{Learners}
+The actor reads 17 numbers: demand (3), previous split (4), previous SLA outcomes (3), own load, neighbours' load, time of day (2), forecast (3). Two hidden layers of 128 units give four outputs, turned into shares by a softmax: 19,332 parameters.
+
+\begin{longtable}{@{}L{34mm}L{122mm}@{}}
+\toprule
+\textbf{Variant} & \textbf{What is different, and why} \\
+\midrule
+\endhead
+MADDPG, IPPO, MAPPO & The three standard learners (4,000, 8,000 and 8,000 six-hour episodes) \\
+Central DDPG & One agent for all cells, to answer ``why not a single agent?'' \\
+Capacity-aware & Also sees its current capacity; trained with random outages, crowds and interference \\
+Residual & Does not choose a split, it corrects the tuned rule's. Starts exactly as the rule \\
+URLLC-constrained & A multiplier raises the price of URLLC violations until 99.5\% are met (Lagrangian) \\
+Distilled & First imitates the stochastic MPC (DAgger), then improves on the reward \\
+Random mixes & The same with traffic mixes scaled at random during training \\
+Combined & Residual, taught by the optimiser, on random mixes and events: all remedies in one \\
+Energy-aware & Is charged for power, may switch capacity off \\
+Fine-tuned & 4,000 more episodes on another network model (packet-level, perturbed, or corrected) \\
+\bottomrule
+\end{longtable}
+
+\subsection{The approval gate}
+Before a proposal is applied, the twin predicts its reward and the reward of the tuned rule, using the forecast. The proposal goes through only if it is predicted to be at least as good. A gate makes two errors: a \term{false approval} (accepted, but worse) and a \term{false rejection} (refused, but better). We measured both,
+which few studies do. A \emph{conformal} version adds a calibrated margin that bounds false approvals.
+
+\section{How we measured}\label{sec:protocol}
+\begin{center}\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Days} & \textbf{Dates in 2013} & \textbf{Use} \\
+\midrule
+0--40 & 1 Nov -- 11 Dec & Training \\
+41--44 & 12 -- 15 Dec & Validation: choosing epochs, checkpoints, settings \\
+45--51 & 16 -- 22 Dec & Test 1, the held-out week \\
+52--60 & 23 -- 31 Dec & Test 2, the holiday window (a different city rhythm) \\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}
+\item \textbf{A score} is the mean reward of a day of 144 decisions, averaged over the days of a window.
+\item \textbf{Ten seeds.} A learner is trained ten times from different random starts, and the result is the mean with a 95\% confidence interval. One run proves nothing: early runs of ours differed by 0.04.
+\item \textbf{Paired comparison.} Two controllers are compared on the same day or the same block, so a hard day hurts both equally.
+\item \textbf{Wilcoxon signed-rank test.} Asks whether differences lean to one side more than chance would allow, without assuming a bell curve. A $p$ below 0.05 is called significant.
+\item \textbf{Holm correction.} Testing many things makes a lucky hit likely; Holm raises the bar accordingly.
+\item \textbf{Protocol first.} For the last two studies the questions, the criteria and the code were pushed to the public repository before the test was run, so nobody, including us, can move the goalposts.
+\end{itemize}
+\begin{warn}
+The two test windows were used many times during development. Nothing was fitted to them, but we saw their results while deciding what to try next. The 32 unseen city blocks and the packet-level networks were not used that way, which is why the strongest claims rest on them.
+\end{warn}
+\clearpage

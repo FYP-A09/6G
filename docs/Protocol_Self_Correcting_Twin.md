@@ -53,3 +53,28 @@ Unit: the block (32); two-sided Wilcoxon signed-rank test; main window: the held
 All answers are reported, whichever way they come out.
 
 ## Results
+
+Run on 25 December 2026, all jobs as planned, no departures. File: `reports/unified/self_correcting.json`. Rewards are means over the 32 blocks;
+"share" is the part of the informed MPC's gain over the plain-twin MPC.
+
+| Network, held-out week | Plain twin | `careful` | Share | Blocks above plain | p (Holm) | 24 chosen points | Informed |
+|---|---|---|---|---|---|---|---|
+| base | 0.9738 | 0.9776 | 99% | 20/32 | 0.005 | 0.9774 (94%) | 0.9776 |
+| burst | 0.9719 | 0.9745 | 96% | 23/32 | 0.001 | 0.9740 (78%) | 0.9746 |
+| slot | 0.9057 | 0.9648 | 92% | 29/32 | <0.001 | 0.9671 (95%) | 0.9701 |
+| maxci | 0.9731 | 0.9761 | 94% | 20/32 | 0.005 | 0.9757 (82%) | 0.9763 |
+
+1. **Main question: yes on all four networks.** The gain is +0.0038, +0.0026, +0.0591 and +0.0030.
+2. **Against 24 chosen points: at least as good on three networks, not on the fourth.** Better under `burst` (+0.0005, 27 of 32 blocks, p < 0.001), level
+   on `base` (+0.0002, p = 0.33) and `maxci` (+0.0004, p = 0.27), worse on `slot` (-0.0023, above in 6 of 32 blocks, p < 0.001).
+3. **Change: yes on all three.** Against `stale`: +0.0044 to `burst` (Holm p < 0.001), +0.0286 to `slot` (p < 0.001), +0.0009 to `maxci` (p = 0.040, 20 of 32 blocks, the weakest
+   of the three). Against `fresh`, which is told at once: -0.0004, -0.0105 and -0.0000.
+4. **Harm: never on average**, in neither window nor on the first day, on any network. On the holiday window the gain is significant only on `slot`. The worst block loses 0.0007 on the week and 0.0009 on the first day.
+5. **Exploration: no, except with long slots.** `bold` is worse than `careful` on three networks (at most 0.0001 on the week) and better on `slot` (+0.0006, p = 0.04); `canary` is level on three and better on `slot`
+   (+0.0005, p = 0.03). These p-values are not corrected. Our expectation was wrong: `careful` loses nothing in the quiet blocks, and what it misses on `slot` it misses in the busy ones.
+
+Seen in the data, not among the questions: in the first four hours after the change to `burst` the learner does worse than the plain twin (first hour -0.018), because its memory still holds a day of the old network.
+On the afternoon of the change it recovers -18%, 25% and 86% of the informed gain (`burst`, `slot`, `maxci`), on the next day 91%, 86% and 95%.
+
+Limits: the verdicts the learner sees come from the same packet-level surfaces that score it, with noise added; the network changes at once and stays; the delay of every slice in
+every interval is assumed to be observed.

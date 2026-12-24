@@ -11,6 +11,8 @@ topology state) → MARL agents (allocate resources per slice against the
 predicted state) → Digital Twin (safe sandbox to test allocation policies
 before touching the physical network).
 
+**New here?** [docs/guide/guide.pdf](docs/guide/guide.pdf) explains the whole project from the beginning: data, models, every experiment, both papers, what failed, and likely viva questions.
+
 ## Interactive demo
 
 `demo/index.html` is an interactive digital twin of the project on real Milan traffic, built for the viva and the project expo:
@@ -106,6 +108,10 @@ every number is in `reports/unified/` (`paper_stats.json` for the 25-cell compar
     `other_networks.py`; 2,322 further Simu5G runs). It is replicated on all three: 78% of the full model's gain with bursty traffic, 95% with 1 ms slots, 82% with a maximum-C/I scheduler.
     Measurements have to come from the network at hand: points from the original network recover 29% and 34% on two networks and are worse than none under bursts. Single simulation runs are good enough.
     **The ranking of the learners is not replicated**: all of them fall behind the stochastic MPC, and the combined and distilled actors no longer lose to MAPPO.
+  - **A twin can correct itself from normal operation** (protocol published first: [docs/Protocol_Self_Correcting_Twin.md](docs/Protocol_Self_Correcting_Twin.md); `self_correcting.py`; `self_correcting.json`).
+    Refitted after every interval to the last day of met/missed delay targets, with no measurement campaign, it gives the stochastic MPC 99%, 96%, 92% and 94% of the full model's gain on the four networks.
+    After an unannounced change of network it beats a twin with outdated measurements on all three, but under bursts it is worse than the uncorrected twin for the first four hours. By the next day it recovers 86% to 95%.
+    With 1 ms slots 24 chosen measurements remain better. The verdicts come from the simulated network that also scores it.
   - **Hedging instead of measuring does not work.** MAPPO trained on ensembles of randomly perturbed twins loses 0.0043 to 0.0077 on the training block (0/10 seeds above MAPPO)
     and is level with it on the unseen blocks; an MPC that plans over an ensemble loses 0.0045.
   - The gate judged by packets: false approvals stay below 1% of decisions, but with poor proposals 27% of all decisions are wrong rejections (2% with the packet-level model).

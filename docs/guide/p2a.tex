@@ -1,0 +1,30 @@
+\section{The first modules (September)}\label{sec:first}
+Before the city-scale study each member built a module on the dataset that suited it, joined by fixed interfaces. This is the version shown at the first review. It is still in the repository and its lessons shaped what followed.
+
+\subsection{The interfaces}
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}l Y Y@{}}
+\toprule
+\textbf{From $\to$ to} & \textbf{What is passed} & \textbf{Main fields} \\
+\midrule
+SSL $\to$ TGNN & One embedding per node and time & node, timestamp, 64 numbers, source dataset \\
+TGNN $\to$ MARL & Predicted demand per slice & throughput, delay, load, confidence, time window \\
+MARL $\to$ twin & A proposed split & shares per slice, expected reward, \emph{pending / approved / rejected}, reason \\
+\bottomrule
+\end{tabularx}
+\end{center}
+Agreeing on these first (\file{docs/architecture/interface_contracts.md}) let four people work at the same time. The approve/reject field is the origin of the later gate.
+
+\subsection{Module by module}
+\textbf{SSL (Sriranjana).} Masked reconstruction on 5G-NIDD: some columns of a flow record are hidden, an encoder compresses the rest into 64 numbers, a decoder guesses the hidden ones, and only the hidden ones count in the loss. Trained on all 1.2 million rows. A Milan and a NeversNet5G version followed. Later findings are in Section~\ref{sec:ssl}.
+
+\textbf{Graphs and TGNN (Thrishala).} Users and base stations of NeversNet5G became a graph with 676 users, 19 gNodeBs and 676 edges (716 files, ten minutes to build). The data do not say which station serves a user, so the nearest was assumed. The check: distance and measured signal quality have a correlation of $-0.355$, and every checked user lies within its station's range. That is plausible, not proven.
+The same network also ran on four B5G graphs of 51 to 416 nodes without change. On one real day of Milan traffic for 400 cells the first TGNN had an error of 0.000616 against 0.000720 for persistence.
+
+\textbf{MARL (Krish).} An environment replayed B5G slice records; every slice was an agent; MADDPG was trained on it. After the attribution bug was fixed the trained actor scored 0.447 on fresh samples, the heuristic 0.372, the equal split 0.312. The honest reading was in the notes from the start: since delay, jitter and loss are empty in that dataset, the only thing to learn was ``give your slice more''. This is the reason for building an environment in which slices compete for the same capacity.
+
+\textbf{Twin and integration (Keerthivasan).} An orchestrator connected the modules into a closed loop with replayed telemetry. OMNeT++ 6.4, INET 4.7 and Simu5G 1.7 were built from source; the first validation run delivered 93 of 93 voice packets with a mean delay of 4.82 ms. In this version the loop used placeholder embeddings for B5G and an untrained TGNN. It proved the plumbing, not the idea.
+
+\begin{idea}[What we took from it]
+Real data with missing fields cannot train a controller; a loop that runs is not a loop that works; and every number needs a baseline next to it.
+\end{idea}

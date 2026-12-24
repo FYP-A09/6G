@@ -1,0 +1,42 @@
+\section{A twin that corrects itself}\label{sec:self}
+\textbf{The idea.} The 24 measurements work, but somebody has to make them, and they go stale. A running network answers the same yes/no question all day long: with this many blocks at this load, was the delay target met? Can the twin learn from that alone?
+
+\textbf{How.} The stochastic MPC starts with the plain twin. After every ten minutes it sees each cell's blocks, load and verdict (with measurement noise added), refits $k$ and $c$ to the last day of verdicts and uses the result for the next decision. Each block of 25 cells learns alone. It never tries anything on purpose. Section~\ref{sec:math} lists the steps.
+
+\textbf{The test.} Five questions, their criteria and the code were pushed first. Then 32 unseen blocks, 16 days, four networks, and a sudden change of network at noon of day 48 that the learner is not told about.
+
+\begin{center}\small
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+\textbf{Held-out week} & \textbf{Plain twin} & \textbf{Self-correcting} & \textbf{Share of gain} & \textbf{24 points} & \textbf{Perfect model} \\
+\midrule
+Original & \scBaSmpcWeek & \scBaCarefulWeek & \scBaCarefulShareWeek\% & \scBaActShareWeek\% & \scBaInfWeek \\
+Bursts & \scBuSmpcWeek & \scBuCarefulWeek & \scBuCarefulShareWeek\% & \scBuActShareWeek\% & \scBuInfWeek \\
+1 ms slots & \scSlSmpcWeek & \scSlCarefulWeek & \scSlCarefulShareWeek\% & \scSlActShareWeek\% & \scSlInfWeek \\
+Max C/I & \scMxSmpcWeek & \scMxCarefulWeek & \scMxCarefulShareWeek\% & \scMxActShareWeek\% & \scMxInfWeek \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{result}
+Better than the plain twin on all four networks (Holm-corrected $p\scBaHolm$, $\scBuHolm$, $\scSlHolm$, $\scMxHolm$), with no measurement campaign, and never worse on average, not even on the first day.
+\end{result}
+
+\begin{figure}[h]\centering
+\includegraphics[width=\linewidth]{self_correcting.pdf}
+\caption{(a) Share of the perfect model's gain when the network stays the same. (b)--(d) The network changes at noon (vertical line); height is the advantage over the plain twin.}
+\end{figure}
+
+\needspace{6\baselineskip}
+\textbf{The five answers.}
+\begin{enumerate}
+\item \emph{Does it beat the plain twin?} Yes, on all four networks.
+\item \emph{Is it as good as 24 chosen measurements?} Better under bursts, level on two networks, worse with long slots ($\scSlCarefulVsActWeek$).
+\item \emph{Does it follow a change?} Yes, on all three. It beats a twin that keeps its old measurements, least clearly under maximum C/I ($p\smMxHolm$). A twin that gets 24 new points at once is better still in two of three cases.
+\item \emph{Does it do harm?} Not on average. The worst block on the first day loses 0.0009.
+\item \emph{Must it experiment?} No, except with long slots, where trying higher loads adds about 0.0005. We had expected the opposite in quiet areas, and were wrong.
+\end{enumerate}
+
+\begin{warn}[The price of memory]
+After the change to bursts the learner is \emph{worse than an uncorrected twin} for four hours ($\smBuFirstHour$ in the first), because it still believes a day of old evidence. By the next day it is back at \smBuSelfShareOne\%, \smSlSelfShareOne\% and \smMxSelfShareOne\% of the gain. The verdicts also come from the same simulated network that scores the controller. A live network, and slow drift, are untested.
+\end{warn}

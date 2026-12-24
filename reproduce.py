@@ -155,6 +155,8 @@ STAGES = [
     Stage("othernets", "The twin correction and all controllers on three other packet-level networks (docs/Protocol_Other_Networks.md)",
           [py("other_networks.py", "score", n, 4) for n in ("base", "burst", "slot", "maxci")],
           [REP + f"other_networks_{n}.json" for n in ("base", "burst", "slot", "maxci")], hours=2.0),
+    Stage("selfcorrect", "The twin that corrects itself in operation, on four networks and through a change (docs/Protocol_Self_Correcting_Twin.md)",
+          [py("self_correcting.py", "test", 4)], [REP + "self_correcting.json"], hours=0.8),
     Stage("numbers", "Paper tables, macros and figures from the JSON reports", [py("paper_numbers.py")],
           ["papers/technical/generated/numbers.tex"], hours=0.05),
     Stage("demo", "Data for the interactive digital-twin demo", [py("demo_export.py")], ["demo/twin_data.js"], hours=0.05),
@@ -163,6 +165,8 @@ STAGES = [
           [["latexmk", "-pdf", "-interaction=nonstopmode", "-cd", f"papers/{p}.tex"]        # paper and supplement cite each other
            for p in ("technical/supplement", "technical/main", "technical/supplement", "technical/main", "survey/main")],
           ["papers/technical/main.pdf", "papers/technical/supplement.pdf", "papers/survey/main.pdf"], hours=0.05),
+    Stage("guide", "Compile the explanation guide (docs/guide)", [["latexmk", "-pdf", "-interaction=nonstopmode", "-cd", "docs/guide/guide.tex"]],
+          ["docs/guide/guide.pdf"], hours=0.02),
     Stage("tests", "Unit tests", [[sys.executable, "-m", "pytest", "-q"]], [], hours=0.01),
 ]
 
@@ -207,8 +211,8 @@ def main():
         if up_to_date(s) and not a.force:
             print(f"[skip] {s.name}: outputs exist")
             continue
-        if s.name == "papers" and not shutil.which("latexmk"):
-            print("[skip] papers: latexmk not found (install TeX Live or MiKTeX)")
+        if s.name in ("papers", "guide") and not shutil.which("latexmk"):
+            print(f"[skip] {s.name}: latexmk not found (install TeX Live or MiKTeX)")
             continue
         print(f"[run ] {s.name}: {s.what} (~{s.hours} h)", flush=True)
         t = time.time()

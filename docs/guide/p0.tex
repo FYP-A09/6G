@@ -1,0 +1,87 @@
+\begin{titlepage}
+\color{ink}
+\vspace*{30mm}
+{\Huge\bfseries The Whole Project, Explained\par}
+\vspace{6mm}
+{\Large Digital Twin Assisted Dynamic Network Slicing using SSL, TGNN and MARL for AI-Native 6G Networks\par}
+\vspace{10mm}
+{\large An in-depth guide to the data, the models, every experiment, both papers and the thesis\par}
+\vspace{16mm}
+\color{black}
+\begin{tabular}{@{}ll}
+\textbf{Project} & FYP-A09, Amrita School of Artificial Intelligence, Coimbatore\\[2pt]
+\textbf{Team} & Keerthivasan S V, Krish S, Sriranjana C, Thrishala S N\\[2pt]
+\textbf{Guide} & Dr.\ Sundaresan Sabapathy\\[2pt]
+\textbf{Code and results} & \url{https://github.com/FYP-A09/6G}\\[2pt]
+\textbf{Website} & \url{https://fyp-a09.github.io/6G/}\\[2pt]
+\textbf{State described} & 25 December 2026\\
+\end{tabular}
+\vfill
+\begin{tcolorbox}[colback=pale,colframe=ink!40,boxrule=0.4pt,arc=2pt]
+Nearly all rewards and percentages about our own controllers in this guide are read from the same generated files as the papers, so it cannot drift away from
+them. Results that went against us are given the same space as the ones that did not.
+\end{tcolorbox}
+\end{titlepage}
+\tableofcontents
+\clearpage
+
+\section*{How to use this guide}
+\addcontentsline{toc}{section}{How to use this guide}
+Read Section~\ref{sec:onepage} if you have five minutes. Read Parts I to III in order if you want to understand the work. Part IV walks through the
+technical paper, its supplement, the survey and the thesis. Part V is for running things and for preparing a viva: how to reproduce, what to claim and what not to
+claim, questions with answers, and a glossary.
+
+Three kinds of box appear throughout. Dark blue boxes say something in plain words, green boxes give a result, red boxes mark a trap or a limit.
+
+\section{The project in one page}\label{sec:onepage}
+\textbf{The problem.} A mobile operator sells different promises on the same radio network: fast downloads (eMBB), very quick and reliable delivery (URLLC) and cheap
+connections for millions of small devices (mMTC). \term{Network slicing} divides each cell's radio capacity between these promises. Demand changes every few
+minutes, so a fixed division wastes capacity in one slice while another one breaks its promise.
+
+\textbf{The idea.} Predict the demand, let learning agents divide the capacity in every cell, and check each decision in a \term{digital twin}, a
+software copy of the network, before it touches the real one. That is the title of the project: SSL to learn from unlabelled data, a TGNN to predict, MARL to
+decide, a digital twin to test.
+
+\textbf{What we built.} A twin of Milan with 10,000 cells driven by 62 days of real traffic; a forecaster for the whole city; rules, optimisers and learners that
+split every cell's capacity every ten minutes; an approval gate; and a second, independent network made of thousands of packet-level simulations, used to find out whether
+conclusions drawn in the twin are true outside it.
+
+\textbf{What we found.}
+\begin{enumerate}
+\item \textbf{One agent per cell with shared weights works; one central agent does not.} The shared actor has 19,332 parameters at any network size, and an actor trained on 25 cells runs all
+10,000 without retraining, within 0.001 of an optimiser that needs about 500 times its computing time.
+\item \textbf{Learning beats well-tuned rules, but by about one hundredth of the reward.} MAPPO scores \rMAPPOWeek{} on the held-out week against \rulerichTunedforecastWeek{} for a rule with 36 tuned targets, on every one of ten training runs.
+A strong optimiser (stochastic MPC) comes within 0.001 of it.
+\item \textbf{A forecast helps rules a lot and learners hardly at all.} Self-supervised pretraining did not help on our data.
+\item \textbf{Improvements made inside the twin did not all survive outside it.} The controllers that were best in the twin lost their lead when packets were simulated one by one.
+\item \textbf{The twin can be repaired cheaply.} With only 24 well-chosen measurements, an optimiser recovers \rmActTwentyFourShareWeek\% of the value of a perfect network model on city
+blocks it had never seen, and \onBuActShareWeek\%, \onSlActShareWeek\% and \onMxActShareWeek\% on three other networks under a protocol that was published before the test.
+\item \selfonepage
+\end{enumerate}
+
+\begin{idea}[The one sentence to remember]
+A digital twin is good at telling good controllers from bad ones and poor at telling the best from the second best; a handful of real measurements fixes most of that, and hedging
+against the twin's error does not.
+\end{idea}
+
+\section{How the project developed}
+\begin{longtable}{@{}L{27mm}L{128mm}@{}}
+\toprule
+\textbf{When (2026)} & \textbf{What happened} \\
+\midrule
+\endhead
+16--18 Sep & Repository, literature notes on 16 papers, first prototypes of every module: masked-reconstruction SSL on 5G-NIDD, graph construction on NeversNet5G, a slicing environment on B5G, an end-to-end orchestrator. Simu5G and OMNeT++ installed and validated. Nine bugs from a critical review fixed. \\
+30 Sep--7 Oct & TGNN trained on real Milan traffic. A serious bug found in the B5G environment (slices were attributed to the wrong agents); every earlier MARL number was withdrawn. \\
+12--16 Oct & Review comments: is there unified data, and why many agents instead of one? We showed that no public dataset joins traffic, slices, quality and actions, built a unified environment on Milan traffic, and a 393.6-million-row twin dataset. MARL against a single agent. \\
+19--22 Oct & Slice Twin monitor, website. SSL re-evaluated after finding duplicated rows and leaked identifiers. City forecaster retrained. PPO learners, tuned rules, the gate, first Simu5G load sweep. Thesis written. \\
+8--10 Dec & Two journal papers started. Ten seeds per learner, an MPC baseline, a second test window (Christmas), forecasting baselines, what-if rehearsals, energy, interactive demo, one-command rebuild and automatic tests. \\
+11--14 Dec & Residual and constrained actors, stochastic MPC, distillation of the optimiser into the actor, training on random traffic mixes, one actor with all three remedies. \\
+23 Dec & Every controller re-scored on a packet-level network. The picture changed, and so did the paper's title. A defect in Simu5G found and corrected. Replication on 32 unseen city blocks. \\
+24 Dec & The twin corrected with a few measurements; ensembles do not help. The correction repeated on three other networks under a protocol published first. \\
+25 Dec & A twin that corrects itself from what it sees in normal operation (Section~\ref{sec:self}), again with the protocol published first. \\
+\bottomrule
+\end{longtable}
+
+\textbf{Who did what.} Keerthivasan S V: digital twin, integration, full-scale data. Sriranjana C: self-supervised learning. Thrishala S N: graph construction and TGNN prediction. Krish S: MARL and slicing. The
+per-person requirements, designs and evidence are in \file{docs/team/}.
+\clearpage

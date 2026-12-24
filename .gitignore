@@ -49,3 +49,13 @@ papers/**/*-eps-converted-to.pdf
 # Local dataset exports and run logs
 exports/
 reports/**/*.log
+
+docs/guide/*.aux
+docs/guide/*.log
+docs/guide/*.out
+docs/guide/*.toc
+docs/guide/out.txt
+docs/guide/*.fls
+docs/guide/*.fdb_latexmk
+papers/**/*.fls
+papers/**/*.fdb_latexmk

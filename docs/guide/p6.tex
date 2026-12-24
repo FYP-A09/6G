@@ -1,0 +1,50 @@
+\section{The methods in more detail}\label{sec:math}
+For readers who want the formulas behind Part I. Nothing here is needed to follow the results.
+
+\subsection{GraphSAGE and GRU}
+With $h_i$ the state of cell $i$ and $\mathcal N(i)$ its neighbours, one layer computes
+\[ h_i' = \mathrm{ReLU}\Bigl(W_1h_i + W_2\,\tfrac{1}{|\mathcal N(i)|}\textstyle\sum_{j\in\mathcal N(i)} h_j\Bigr). \]
+The GRU then updates a memory $s$ from step to step with two gates: one decides how much to forget, the other how much of the new input to take. The forecast is ``last value plus learned correction'', times the cell's scale, never below zero.
+
+\subsection{PPO, IPPO and MAPPO}
+Let $\pi_\theta(a|o)$ be the policy and $\hat A$ the advantage, that is, how much better an action turned out than the critic expected. PPO maximises
+\[ \mathbb E\bigl[\min\bigl(\rho\hat A,\ \mathrm{clip}(\rho,0.8,1.2)\hat A\bigr)\bigr],\qquad \rho=\frac{\pi_\theta(a|o)}{\pi_{\text{old}}(a|o)} . \]
+The clip removes the incentive to move far from the policy that collected the data. The advantage sums one-step surprises, $\delta_t=r_t+\gamma V(o_{t+1})-V(o_t)$, with weights $(\gamma\lambda)^k$. IPPO's $V$ reads the cell's observation, MAPPO's reads the neighbours' mean as well. Actors use only local input in both, so they run without any exchange beyond the neighbours' load.
+
+\subsection{Shared MADDPG}
+The critic $Q(o_i,x_i,\bar o_{\mathcal N},\bar x_{\mathcal N})$ is trained toward $\tilde r+\gamma Q'(\cdot)$ with slowly moving target networks, and the actor follows the gradient of $Q$ with respect to its action. Old experience can be reused, which saves samples, but the runs differ more: a standard deviation of \sdMADDPGWeek{} over seeds against \sdMAPPOWeek{} for MAPPO.
+
+\subsection{The residual actor}
+\[ x \propto \max(x^{\text{rule}},0.01)\odot \mathrm{softmax}(z_\theta(o)). \]
+The last layer starts at zero, so all factors are equal at first and the actor \emph{is} the rule. Training moves it away only where that pays.
+
+\subsection{The constrained actor}
+Maximise $\mathbb E[r]-\lambda\,(\text{URLLC violations}-0.5\%)$. After each batch $\lambda$ rises if there were too many violations and falls otherwise. The operator states a target and does not have to guess a weight.
+
+\subsection{Distillation with DAgger}
+Copying a teacher only on the teacher's own path fails, because the student drifts to states it was never shown. DAgger lets the student drive and asks the teacher at every state what it would have done. We did 20 days with the teacher driving, then twice ten days with the student.
+
+\subsection{Scenarios of the stochastic MPC}
+Collect errors $e=(d-\hat d)/m$ on the validation days per cell, slice and four-hour block, where $m$ is the recent traffic level. Scenario $k$ of \smS{} is $\hat d+\gamma\,m\,q_k$ with $q_k$ the $(k-\frac12)/\smS$ quantile. Because errors are relative to $m$, scenarios grow with traffic, which is why this controller copes with new mixes. For more than one step the plan is found exactly by dynamic programming.
+
+\subsection{The conformal gate}
+On validation days, note the difference between the twin's predicted advantage of a proposal and the true one. Approve only if the predicted advantage exceeds the $\alpha$-quantile of these errors. If future data resemble the validation data, at most about a fraction $\alpha$ of the decisions are false approvals.
+
+\subsection{Choosing measurements}
+\begin{enumerate}
+\item List all candidate models: 41 values of $k$ times 21 of $c$, 861 per slice.
+\item Keep those with the fewest wrong verdicts on the points measured so far.
+\item For every possible next point count how many of these say ``target met''. Measure the point whose count is closest to one half.
+\item Repeat until the budget is spent (eight points per slice for a budget of 24).
+\item Among the best candidates take the one closest to the original twin. Without evidence, nothing changes.
+\end{enumerate}
+
+\subsection{The learner inside the self-correcting twin}
+\begin{enumerate}
+\item After every interval note for each of the block's 25 cells and three slices: blocks $n$, load $u$, delay target met or not. The delay it sees carries log-normal noise ($\sigma=0.2$).
+\item Count for all 861 candidates how many verdicts of the last 144 intervals they get wrong. Only the newest interval is added and the oldest dropped, so this is cheap.
+\item Take the candidate with the fewest errors, and among equals the one closest to the twin. Use it for the next decision.
+\end{enumerate}
+
+\subsection{Statistics}
+\textbf{Confidence interval over seeds}: $\bar x\pm t_{0.975,\,9}\,s/\sqrt{10}$. \textbf{Wilcoxon}: rank the absolute differences, add the ranks of the positive ones, compare with all sign patterns. With ten seeds the smallest one-sided $p$ is $1/1024$, so a small $p$ shows consistency, not size. \textbf{Holm}: sort the $p$-values, multiply the smallest by the number of tests, the next by one less, and so on. \textbf{CVaR$_{0.9}$}: the mean of the worst 10\%.

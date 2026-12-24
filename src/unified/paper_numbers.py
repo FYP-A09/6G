@@ -328,6 +328,75 @@ def other_section():
     return mac
 
 
+def self_section():
+    """Macros, table and figure for self_correcting.py: the twin corrected by what the controller sees in operation, and a change of the network."""
+    D = J("self_correcting.json")
+    sg, pv = lambda x, d=4: f"{x:+.{d}f}", lambda p: "<0.001" if p < 0.001 else (f"={p:.3f}" if p < 0.1 else f"={p:.2f}")
+    nets = [("base", "Ba", "Original"), ("burst", "Bu", "Bursty arrivals"), ("slot", "Sl", "1 ms slots"), ("maxci", "Mx", "Max-C/I scheduler")]
+    nm = {"smpc": "Smpc", "act:24": "Act", "careful": "Careful", "bold": "Bold", "canary": "Canary", "smpc_informed": "Inf", "mappo": "Mappo"}
+    ch = {"smpc": "Smpc", "stale": "Stale", "fresh": "Fresh", "self": "Self", "smpc_informed": "Inf"}
+    mac, stay, change = "", [], []
+    for n, k, lab in nets:
+        for w, wk in (("first_day", "First"), ("week", "Week"), ("holiday", "Hol")):
+            x = D["stay"][n][w]
+            for g, G in nm.items():
+                mac += macro(f"sc{k}{G}{wk}", f"{x['reward'][g]:.4f}")
+                if g in x["share"]:
+                    mac += macro(f"sc{k}{G}Share{wk}", f"{100 * x['share'][g]:.0f}") + macro(f"sc{k}{G}Worst{wk}", sg(x["worst_block"][g]))
+                if g in x["busy_quiet"]:
+                    mac += macro(f"sc{k}{G}Busy{wk}", sg(x["busy_quiet"][g][0])) + macro(f"sc{k}{G}Quiet{wk}", sg(x["busy_quiet"][g][1]))
+            for c, v in x["comparisons"].items():
+                a, b = c.rsplit("-", 1)
+                mac += macro(f"sc{k}{nm[a]}Vs{nm[b]}{wk}", sg(v["mean"])) + macro(f"sc{k}{nm[a]}Vs{nm[b]}{wk}Tiles", f"{v['blocks_above']}/32") + macro(f"sc{k}{nm[a]}Vs{nm[b]}{wk}P", pv(v["p"]))
+        mac += macro(f"sc{k}Holm", pv(D["holm"]["stay_week_vs_plain"][n]))
+        r = lambda w, g: F4(D["stay"][n][w]["reward"][g])
+        s = lambda g: f"${100 * D['stay'][n]['week']['share'][g]:.0f}$"
+        stay.append(" & ".join([lab, r("week", "smpc"), r("week", "careful"), s("careful"), r("week", "bold"), s("bold"), r("week", "canary"), s("canary"), r("week", "act:24"), s("act:24"),
+                                r("week", "smpc_informed"), r("first_day", "smpc"), r("first_day", "careful"), r("holiday", "smpc"), r("holiday", "careful")]) + " \\\\")
+        if n in D["change"]:
+            x = D["change"][n]
+            for g, G in ch.items():
+                mac += macro(f"sm{k}{G}", F4(x["reward"][g]))
+            for c, v in x["comparisons"].items():
+                a, b = c.rsplit("-", 1)
+                mac += macro(f"sm{k}{ch[a]}Vs{ch[b]}", sg(v["mean"])) + macro(f"sm{k}{ch[a]}Vs{ch[b]}Tiles", f"{v['blocks_above']}/32") + macro(f"sm{k}{ch[a]}Vs{ch[b]}P", pv(v["p"]))
+            gd, hr = x["gain_by_day"], 1e3 * (np.array(x["hourly_day48"]["self"]) - np.array(x["hourly_day48"]["smpc"]))[12:]
+            for g in ("self", "fresh", "stale"):
+                for i, dn in enumerate(("Noon", "One", "Two", "Three")):
+                    mac += macro(f"sm{k}{ch[g]}Share{dn}", f"{100 * gd[g][i] / gd['smpc_informed'][i]:.0f}")
+            mac += macro(f"sm{k}FirstHour", sg(hr[0] / 1e3, 3)) + macro(f"sm{k}HoursBelow", int(np.argmax(hr >= 0)))
+            mac += macro(f"sm{k}Holm", pv(D["holm"]["change_vs_stale"][n]))
+            change.append(" & ".join([lab] + [F4(x["reward"][g]) for g in ("smpc", "stale", "self", "fresh", "smpc_informed")]) + " \\\\")
+    (OUT / "tab_self.tex").write_text("\n".join(stay) + "\n", encoding="utf-8")
+    (OUT / "tab_self_change.tex").write_text("\n".join(change) + "\n", encoding="utf-8")
+
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    plt.rcParams.update({"font.size": 8, "font.family": "serif"})
+    fig, ax = plt.subplots(1, 4, figsize=(7.2, 2.3), gridspec_kw={"width_ratios": [1.35, 1, 1, 1]})
+    for g, lab, col, mk, dx in (("careful", "self-correcting", "#C44E52", "o", -0.24), ("bold", "bold", "#DD8452", "D", -0.08), ("canary", "canary", "#8172B2", "^", 0.08), ("act:24", "24 points", "#4C72B0", "s", 0.24)):
+        ax[0].plot(np.arange(4) + dx, [100 * D["stay"][n]["week"]["share"][g] for n, _, _ in nets], mk, color=col, ms=3.6, label=lab)
+    ax[0].axhline(100, color="k", lw=0.7, ls="--"); ax[0].set_ylim(50, 104); ax[0].set_xlim(-0.5, 3.5)
+    ax[0].set_xticks(range(4)); ax[0].set_xticklabels(["orig.", "bursty", "1 ms", "C/I"]); ax[0].set_ylabel("Share of informed gain (%)", fontsize=7)
+    ax[0].set_title("(a) No change", fontsize=8)
+    for i, (n, _, lab) in enumerate(nets[1:]):
+        h, a = D["change"][n]["hourly_day48"], ax[i + 1]
+        for g, l, col, ls in (("smpc_informed", "informed", "0.55", "-"), ("fresh", "24 new points", "#4C72B0", "--"), ("self", "self-correcting", "#C44E52", "-"), ("stale", "24 old points", "#55A868", "-.")):
+            a.plot(np.arange(24) + 0.5, 1e3 * (np.array(h[g]) - np.array(h["smpc"])), color=col, ls=ls, lw=1.1, label=l)
+        a.axvline(12, color="k", lw=0.6); a.axhline(0, color="k", lw=0.6, ls=":"); a.set_xticks([0, 6, 12, 18, 24]); a.set_xlabel("Hour of day 48", fontsize=7)
+        a.set_title(f"({'bcd'[i]}) To {('bursty', '1 ms slots', 'max-C/I')[i]}", fontsize=8)
+    ax[1].set_ylabel("Gain over plain twin ($10^{-3}$)", fontsize=7)
+    for x in ax:
+        x.grid(lw=0.3, alpha=0.5, axis="y"); x.tick_params(labelsize=6.5)
+    fig.subplots_adjust(left=0.065, right=0.995, top=0.9, bottom=0.3, wspace=0.44)
+    kw = dict(fontsize=6.5, frameon=False, handletextpad=0.4, columnspacing=1.0, loc="lower center")
+    fig.legend(*ax[0].get_legend_handles_labels(), ncol=2, bbox_to_anchor=(0.16, -0.01), **kw)
+    fig.legend(*ax[2].get_legend_handles_labels(), ncol=4, bbox_to_anchor=(0.67, 0.03), **kw)
+    fig.savefig(FIG / "self_correcting.pdf"); plt.close(fig)
+    return mac
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     FIG.mkdir(parents=True, exist_ok=True)
@@ -1119,7 +1188,7 @@ def main():
     mac += macro("simuKnee", f"{100 * sw['knee_header_fix']:.0f}")          # the sweep repeated on the corrected simulator build
     mac += macro("surrKnee", f"{100 * sw['knee_p95_doubles_at_utilisation']['surrogate']:.0f}")
     mac += macro("simuRho", f"{sw['spearman_header_fix']:.2f}")
-    mac += packet_section() + robust_section() + other_section()
+    mac += packet_section() + robust_section() + other_section() + self_section()
     (OUT / "numbers.tex").write_text("% generated by src/unified/paper_numbers.py -- do not edit\n" + mac, encoding="utf-8")
     survey = ROOT / "papers" / "survey" / "generated"
     survey.mkdir(parents=True, exist_ok=True)

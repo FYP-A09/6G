@@ -1,0 +1,225 @@
+\part{What we did and what came out}
+Each study has the same four parts: the question, how it was tested, the result, and what it means.
+
+\input{p2a}
+\section{Self-supervised learning}\label{sec:ssl}
+\textbf{Question.} Does pretraining on unlabelled data make later tasks better or cheaper in labels?
+
+\textbf{How.} On the cleaned 5G-NIDD data (nine attack classes, 81,731 unseen flows), raw features were compared with a masked and a contrastive encoder for 50 to all labels. On Milan, an encoder pretrained on cell histories was given to the forecaster.
+
+\begin{center}\small
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Macro-F1 with} & \textbf{50 labels} & \textbf{1,000} & \textbf{20,000} & \textbf{all} \\
+\midrule
+Raw features, LightGBM & 0.643 & 0.905 & 0.932 & 0.936 \\
+Raw features, neural network & 0.694 & 0.895 & 0.924 & 0.925 \\
+Masked SSL embedding & 0.627 & 0.859 & 0.913 & 0.912 \\
+Contrastive encoder, fine-tuned & 0.688 & 0.894 & 0.925 & 0.929 \\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{center}\includegraphics[width=0.62\linewidth]{unified_ssl_label_efficiency.png}\captionof{figure}{SSL against raw features at growing numbers of labels.}\end{center}
+\begin{result}
+No reliable advantage at any label budget, and none for the Milan forecast (validation error 0.000616 with SSL and 0.000612 without).
+\end{result}
+\textbf{Meaning.} Flow records are already compact, hand-made features; there is little hidden structure left for pretraining to find. This agrees with published findings on tabular data. SSL may still pay off on raw signals or packet sequences, which we did not test. The lasting value of this part is the cleaning: 66\% duplicates and leaked row numbers
+would have invalidated any result, including a positive one.
+
+\section{Forecasting the whole city}\label{sec:forecast}
+\textbf{Question.} Can one model predict the next ten minutes for all 10,000 cells, and what makes it work?
+
+\textbf{How.} Error is compared with \term{persistence}, which repeats the last value. That sounds weak and is not: at ten minutes, ``same time yesterday'' has several times its error.
+
+\begin{result}
+The TGNN lowers the squared error by \faFullWeek\% (eMBB/URLLC/mMTC) on the week and \faFullHol\% on the holiday window, and beats persistence in \faFullCellsWeek\% of the cells.
+\end{result}
+\begin{center}\includegraphics[width=0.78\linewidth]{forecast_ablation.pdf}\captionof{figure}{The full forecaster and versions with one ingredient removed.}\end{center}
+
+\textbf{The failure that taught us most.} Our first forecaster was trained on the 100 central cells and one scale for the whole city. In the outer cells its eMBB error was 10.8 times that of persistence: it had learned the \emph{level} of the centre. Either remedy, a scale per cell or training patches from the
+whole city, removes the failure.
+
+\textbf{What the ablation says.} Without the graph the model scores \faNoGraphWeek\%, practically the same. At ten minutes a cell's own last hour carries the signal. The graph helps a little under the holiday shift (\faFullHol\% against \faNoGraphHol\%).
+
+\textbf{Against published models}, three seeds each (average error reduction in \%):
+\begin{center}\small
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+ & \multicolumn{2}{c}{\textbf{Week}} & \multicolumn{2}{c}{\textbf{Holiday}} \\
+\textbf{Model} & \textbf{10 min} & \textbf{60 min} & \textbf{10 min} & \textbf{60 min} \\
+\midrule
+Ridge regression & \fbsAvgRidgeOneWeek & \fbsAvgRidgeSixWeek & \fbsAvgRidgeOneHol & \fbsAvgRidgeSixHol \\
+LightGBM & \fbsAvgLgbmOneWeek & \fbsAvgLgbmSixWeek & \fbsAvgLgbmOneHol & \fbsAvgLgbmSixHol \\
+STID & \fbsAvgStidOneWeek & \fbsAvgStidSixWeek & \fbsAvgStidOneHol & \fbsAvgStidSixHol \\
+\textbf{TGNN (ours)} & \fbsAvgTgnnOneWeek & \fbsAvgTgnnSixWeek & \fbsAvgTgnnOneHol & \fbsAvgTgnnSixHol \\
+PatchTST & \fbsAvgPatchOneWeek & \fbsAvgPatchSixWeek & \fbsAvgPatchOneHol & \fbsAvgPatchSixHol \\
+iTransformer & \fbsAvgItrOneWeek & \fbsAvgItrSixWeek & \fbsAvgItrOneHol & \fbsAvgItrSixHol \\
+Graph WaveNet & \fbsAvgGwnOneWeek & \fbsAvgGwnSixWeek & \fbsAvgGwnOneHol & \fbsAvgGwnSixHol \\
+\bottomrule
+\end{tabular}
+\end{center}
+\textbf{Meaning.} Ours is good, not the best. Graph WaveNet wins. The next section shows why this hardly matters for control. One practical difference remains: Graph WaveNet learns a table of all cells and cannot be used on new ones, ours can.
+
+\section{What a forecast is worth}\label{sec:value}
+\textbf{Question.} Does predicting demand improve decisions, and for whom?
+
+\textbf{How.} The same rule acts on current demand, on the forecast and on the true future.
+\begin{center}\small
+\begin{tabular}{@{}lccc@{}}
+\toprule
+\textbf{Default rule acting on} & \textbf{Week} & \textbf{Holiday} & \textbf{SLAs met, week: eMBB / URLLC / mMTC} \\
+\midrule
+Current demand & \ruleexpertcurrentWeek & \ruleexpertcurrentHol & \slaCurWeek \\
+TGNN forecast & \ruleexpertforecastWeek & \ruleexpertforecastHol & \slaFcWeek \\
+True next demand & \ruleexpertoracleWeek & \ruleexpertoracleHol & \slaOrcWeek \\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{result}
+The forecast gives the default rule $\fvGainWeek$ on the week and $\fvGainHol$ on the holiday window, on every day: \fvGapWeek\% and \fvGapHol\% of what perfect foresight would give. At 9, 25 and 100 cells the share on the week is \gapRecA, \gapRecB{} and \gapRecC\%.
+\end{result}
+\begin{center}\includegraphics[width=\linewidth]{forecast_quality.pdf}\captionof{figure}{Reward when the forecast's error is scaled from none ($a=0$) to double ($a=2$). Only the default rule depends on it.}\end{center}
+\textbf{For the others.} Even with perfect foresight MAPPO goes only from \fqMappoOneWeek{} to \fqMappoZeroWeek, and the tuned MPC from \fqMpcOneWeek{} to \fqMpcZeroWeek. Both already carry a safety margin, tuned or learned, that absorbs the error.
+
+\textbf{Looking inside the policy.} If the forecast is blanked out, MAPPO loses \peMappoFc, more than for any other input. If it is replaced by the \emph{current} demand, it loses only \peMappoPersist. So the actor uses the forecast as a measure of the demand level, not as news about the future. It has learned a daily schedule corrected by demand.
+\begin{center}\includegraphics[width=0.96\linewidth]{policy_explain.pdf}\captionof{figure}{What the shared actor relies on.}\end{center}
+
+\section{One agent or many?}\label{sec:single}
+\textbf{Question} (from the review): why multiple agents?
+
+\begin{center}\small
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+\textbf{Cells} & \textbf{Equal split} & \textbf{Tuned rule} & \textbf{Central agent} & \textbf{Shared agents} & \textbf{Actor size} \\
+\midrule
+9 & 0.785 & 0.909 & 0.442 & 0.926 & 114,468 / 19,332 \\
+25 & 0.750 & 0.877 & 0.337 & 0.833 & 200,548 / 19,332 \\
+100 & 0.735 & 0.865 & 0.284 & 0.857 & 604,048 / 19,332 \\
+\bottomrule
+\end{tabular}\captionof{table}{October scaling study: the same short budget (1,000 episodes) for both learners, final checkpoints. Actor size: central / shared.}
+\end{center}
+\begin{center}\includegraphics[width=0.6\linewidth]{unified_marl_vs_single.png}\captionof{figure}{Reward against network size.}\end{center}
+\textbf{Meaning.} The central agent gets worse as the network grows, because its input and output grow with it while the amount of experience does not. The shared actor learns from every cell at once. It also needs no central collection of all measurements. With its full budget the shared learner is level with the best rule at every size. What this proves is that \emph{this} central design fails, not that every
+possible central design must.
+
+\section{Learners against strong opponents}\label{sec:main}
+\textbf{Question.} Does learning beat what an engineer would do without it?
+
+\begin{center}\small
+\begin{tabular}{@{}lcc@{}}
+\toprule
+\textbf{Controller (25 cells, the twin's own scoring)} & \textbf{Week} & \textbf{Holiday} \\
+\midrule
+Equal split & \ruleequalsplitWeek & \ruleequalsplitHol \\
+Expert rule, forecast & \ruleexpertforecastWeek & \ruleexpertforecastHol \\
+Simple tuned rule, forecast & \rulesimpleTunedforecastWeek & \rulesimpleTunedforecastHol \\
+Rich tuned rule (36 targets), forecast & \rulerichTunedforecastWeek & \rulerichTunedforecastHol \\
+MPC, forecast & \mpcFcWeek & \mpcFcHol \\
+Stochastic MPC & \smSOneWeek & \smSOneHol \\
+MADDPG (10 seeds) & \rMADDPGWeek{} $\pm$ \ciMADDPGWeek & \rMADDPGHol{} $\pm$ \ciMADDPGHol \\
+IPPO (10) & \rIPPOWeek{} $\pm$ \ciIPPOWeek & \rIPPOHol{} $\pm$ \ciIPPOHol \\
+MAPPO (10) & \rMAPPOWeek{} $\pm$ \ciMAPPOWeek & \rMAPPOHol{} $\pm$ \ciMAPPOHol \\
+Perfect information & \mpcOrcWeek & \mpcOrcHol \\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{center}\includegraphics[width=0.8\linewidth]{controllers_seeds.pdf}\captionof{figure}{Every training run's gain over the 36-target rule.}\end{center}
+\begin{result}
+MAPPO and IPPO beat the best rule by $\gMAPPOWeek$ and $\gIPPOWeek$ on the week, in ten runs out of ten. MADDPG is level with it. The stochastic MPC is within 0.001 of MAPPO on the week and ahead of it on the holiday window.
+\end{result}
+\textbf{Meaning.} \emph{How} the rule is tuned matters as much as learning does: tuning is worth more than 0.09, learning another 0.01. The gain is small and repeatable, and closes about a third of the distance between the best rule and perfect information. What learning buys in practice is that nobody has to tune 36 numbers and no network model is needed at decision time: \infSmall{} ms for 25 cells against \mpcMs{} ms (MPC) and \smMs{} ms (stochastic MPC).
+
+\textbf{What made the MPC strong.} Not looking further ahead: with perfect foresight, planning four steps instead of one gains less than 0.0002. What helped was planning for eight possible demands instead of one inflated guess ($\smVsMpcValWeek$).
+
+\textbf{Is MAPPO undertrained?} No. Four times the training changes the week by $\bgGainWeek$.
+
+\section{All 10,000 cells without retraining}\label{sec:city}
+\textbf{How.} The actors trained on 25 cells were copied into every cell of Milan and run for 16 test days.
+\begin{center}\small
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Held-out week} & \textbf{Whole city} & \textbf{Centre (900 cells)} & \textbf{Outer (9,100)} \\
+\midrule
+Equal split & \ccEqualCityWeek & \ccEqualCentreWeek & \ccEqualOuterWeek \\
+Tuned rule & \ccTunedCityWeek & \ccTunedCentreWeek & \ccTunedOuterWeek \\
+MPC & \ccMpcCityWeek & \ccMpcCentreWeek & \ccMpcOuterWeek \\
+MAPPO (10 seeds) & \ccMappoCityWeek & \ccMappoCentreWeek & \ccMappoOuterWeek \\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{result}
+MAPPO beats the best rule in every region on every seed and is within 0.001 of the MPC, in about 12 seconds of computing for the 16 days against 6,324.
+\end{result}
+\textbf{A surprise.} In quiet outer cells an equal split beats every clever rule. If the forecast says ``no URLLC'', the rule gives URLLC nothing, and the one packet that arrives misses its promise. A minimum share of 1\% repairs most of this, and explains about \rpFloorShare\% of what our residual actor gains over the rule.
+
+\section{When something goes wrong}\label{sec:whatif}
+\textbf{Rehearsals.} Four events nobody was trained for, on 900 central cells: a stadium crowd, a switched-off site, a 40\% capacity loss, an interference spike.
+\begin{center}\footnotesize
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Reward in affected cells (URLLC met, \%)} & \textbf{Crowd} & \textbf{Outage} & \textbf{Capacity loss} & \textbf{Interference} \\
+\midrule
+Tuned rule & \wiFlReTuned{} (\wiFlReTunedUrllc) & \wiOuReTuned{} (\wiOuReTunedUrllc) & \wiDeReTuned{} (\wiDeReTunedUrllc) & \wiIfReTuned{} (\wiIfReTunedUrllc) \\
+MPC & \wiFlReMpc{} (\wiFlReMpcUrllc) & \wiOuReMpc{} (\wiOuReMpcUrllc) & \wiDeReMpc{} (\wiDeReMpcUrllc) & \wiIfReMpc{} (\wiIfReMpcUrllc) \\
+MAPPO & \wiFlReMappo{} (\wiFlReMappoUrllc) & \wiOuReMappo{} (\wiOuReMappoUrllc) & \wiDeReMappo{} (\wiDeReMappoUrllc) & \wiIfReMappo{} (\wiIfReMappoUrllc) \\
+MAPPO behind the gate & \wiFlReGate{} (\wiFlReGateUrllc) & \wiOuReGate{} (\wiOuReGateUrllc) & \wiDeReGate{} (\wiDeReGateUrllc) & \wiIfReGate{} (\wiIfReGateUrllc) \\
+Residual actor & \wiFlReRes{} (\wiFlReResUrllc) & \wiOuReRes{} (\wiOuReResUrllc) & \wiDeReRes{} (\wiDeReResUrllc) & \wiIfReRes{} (\wiIfReResUrllc) \\
+\bottomrule
+\end{tabular}\captionof{table}{Events that arrive unannounced.}
+\end{center}
+\begin{result}
+Plain MAPPO is the most fragile controller. Around the outage it keeps its URLLC promise in \wiOuReMappoUrllc\% of decisions; the rule keeps \wiOuReTunedUrllc\%.
+\end{result}
+\textbf{Why.} The actor cannot see that its cell lost capacity, so it keeps a split that suits the demand and not the cell.
+
+\textbf{Remedies, one at a time.}
+\begin{itemize}
+\item \textbf{Let it see capacity and practise on events}: closes most of the gap where capacity changes (\wiDeReCap{} against \wiDeReMappo).
+\item \textbf{Let it correct the rule instead of replacing it} (residual): same reward on normal days (\sfResWeek), and nearly the rule's safety in every event, although it never trained on one. The rule reads the capacity, so the actor inherits that.
+\item \textbf{Make URLLC a constraint}: \sfLagWeekUr\% URLLC compliance on normal days for a small loss of reward (\sfLagWeek).
+\item \textbf{Put the gate in front}: removes most of the fragility with no retraining.
+\end{itemize}
+\textbf{A lesson about bases.} A residual on the stronger MPC is \emph{worse} under new traffic than one on the rule. The rule is wrong in a simple, learnable way (too little URLLC); the MPC has no such simple mistake to correct.
+
+\section{When the mix of traffic changes}\label{sec:mix}
+Two futures: 6G growth (eMBB $\times1.3$, URLLC $\times2$, mMTC $\times3$) and massive IoT (mMTC $\times10$).
+\begin{center}\small
+\begin{tabular}{@{}lcc@{}}
+\toprule
+\textbf{Not retrained for these mixes} & \textbf{6G growth} & \textbf{Massive IoT} \\
+\midrule
+Tuned rule & \shGrTuned & \shIotTuned \\
+MAPPO & \shGrMappo & \shIotMappo \\
+Residual on the tuned rule & \shGrRes & \shIotRes \\
+Distilled, trained on random mixes & \mxFtGr & \mxFtIot \\
+Combined actor & \cbOneGr & \cbOneIot \\
+Stochastic MPC & \smSOneGr & \smSOneIot \\
+\bottomrule
+\end{tabular}
+\end{center}
+\textbf{Meaning.} A learner is only as good as the traffic it has seen. The optimiser solves each case anew and stays strong. Learning from the optimiser works, but its robustness must be taught too: imitation on ordinary days keeps \mxKeptPlainIot\% of its advantage under massive IoT, imitation on random mixes \mxKeptMixIot\%.
+
+\section{One actor with every remedy}\label{sec:combined}
+The combined actor is a residual on the rule, taught by the stochastic MPC, on random mixes and random events. On the twin it is the best controller we have: \cbOneWeek{} on the week and \cbOneEvents{} under random events, with the lightest tail (the worst tenth of cases miss URLLC in \cbOneCvar\%; plain MAPPO \sfMappoCvar\%). Two warnings came with it. Around the rehearsed outage, heavier than anything in its training, it still fails and needs the gate. And Part III shows that its
+lead does not survive outside the twin.
+
+\section{The approval gate}\label{sec:gate}
+\begin{center}\small
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+\textbf{Good proposals, week} & \textbf{Reward} & \textbf{Approved} & \textbf{False approvals} & \textbf{False rejections} \\
+\midrule
+Plain gate & \gatePlainRWeek & \gatePlainApprWeek\% & \gatePlainFAWeek\% & \gatePlainFRWeek\% \\
+Conformal, 5\% budget & \gateConfARWeek & \gateConfAApprWeek\% & \gateConfAFAWeek\% & \gateConfAFRWeek\% \\
+Conformal, 20\% budget & \gateConfBRWeek & \gateConfBApprWeek\% & \gateConfBFAWeek\% & \gateConfBFRWeek\% \\
+\bottomrule
+\end{tabular}
+\end{center}
+\textbf{Meaning.} The gate is a seat belt, not an engine. It turns bad proposals into the rule's performance and leaves good ones alone. A strict guarantee costs almost all approvals. Judged by packets instead of the twin's own model, false approvals of poor proposals stay rare (\pgSurNoisyFA\%), but \pgSurNoisyFR\% of decisions are wrong rejections: the twin
+does not know that its own fallback is weak there. A gate is only as good as what it falls back to.
+
+\section{Saving energy}\label{sec:energy}
+If capacity that nobody needs is switched off, power is saved (EARTH base-station model). With a price on power, MAPPO saves \enMeCSave\% at an almost unchanged reward (\enMeCRew{} against \enMappoRew) on the 25 busy cells. Over the city a residual actor on an energy-saving rule saves \rpcCityResESave\% at a reward of \rpcCityResERew, because most cells are nearly idle most of the time.
+\begin{center}\includegraphics[width=0.96\linewidth]{energy_pareto.pdf}\captionof{figure}{Power saved against service kept.}\end{center}
+Here learning has a clear advantage over the MPC: switching off needs a feeling for what comes next, which a one-step optimiser lacks. The model assumes instant switching, so real savings would be smaller.
+\clearpage

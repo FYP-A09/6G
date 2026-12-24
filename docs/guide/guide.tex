@@ -1,0 +1,50 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage[a4paper,margin=24mm,headheight=14pt]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx,booktabs,longtable,tabularx,array,enumitem}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,backgrounds,calc}
+\usepackage[most]{tcolorbox}
+\usepackage{titlesec,fancyhdr}
+\usepackage{caption}
+\usepackage{needspace}
+\definecolor{ink}{HTML}{17324D}\definecolor{teal}{HTML}{0B7A75}\definecolor{amber}{HTML}{B45F06}\definecolor{brick}{HTML}{A33A2C}\definecolor{pale}{HTML}{EEF4F7}
+\usepackage[colorlinks,linkcolor=ink,urlcolor=teal,citecolor=ink,bookmarksnumbered]{hyperref}
+\input{../../papers/technical/generated/numbers.tex}
+\makeatletter\newcommand{\tabinput}[1]{\@@input #1 }\makeatother
+\newcommand{\GEN}{../../papers/technical/generated}
+\graphicspath{{../../papers/technical/figures/}{../../docs/figures/}{../../thesis/images/}{../../thesis/chapters/}}
+\setlength{\parindent}{0pt}\setlength{\parskip}{6pt plus 1pt}
+\setlist{itemsep=2pt,topsep=2pt,leftmargin=1.5em}
+\titleformat{\part}[display]{\color{ink}\bfseries\Large}{Part \thepart}{6pt}{\raggedright\Huge}
+\titleformat{\section}{\color{ink}\bfseries\Large}{\thesection}{0.7em}{}
+\titleformat{\subsection}{\color{ink}\bfseries\large}{\thesubsection}{0.6em}{}
+\titleformat{\subsubsection}{\color{teal}\bfseries}{}{0em}{}
+\renewcommand{\arraystretch}{1.14}\setlength{\LTpre}{4pt}\setlength{\LTpost}{6pt}
+\setcounter{tocdepth}{1}
+\captionsetup{font=small,labelfont={bf,color=ink}}
+\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\color{ink}FYP-A09: the whole project explained}\fancyhead[R]{\small\nouppercase{\leftmark}}\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+\newtcolorbox{idea}[1][In plain words]{enhanced,breakable,colback=pale,colframe=ink!55,boxrule=0.5pt,arc=2pt,title={#1},fonttitle=\bfseries\small,coltitle=white,colbacktitle=ink,left=6pt,right=6pt,top=4pt,bottom=4pt}
+\newtcolorbox{result}[1][Result]{enhanced,breakable,colback=teal!6,colframe=teal!70,boxrule=0.5pt,arc=2pt,title={#1},fonttitle=\bfseries\small,coltitle=white,colbacktitle=teal,left=6pt,right=6pt,top=4pt,bottom=4pt}
+\newtcolorbox{warn}[1][Careful]{enhanced,breakable,colback=brick!5,colframe=brick!70,boxrule=0.5pt,arc=2pt,title={#1},fonttitle=\bfseries\small,coltitle=white,colbacktitle=brick,left=6pt,right=6pt,top=4pt,bottom=4pt}
+\newcommand{\term}[1]{\textbf{\color{ink}#1}}
+\DeclareRobustCommand{\file}[1]{{\small\expandafter\path\expandafter{\detokenize{#1}}}}
+\Urlmuskip=0mu plus 1mu\def\UrlBreaks{\do\/\do\_\do\,\do\.\do\-}
+\newcommand{\qa}[2]{\par\smallskip\needspace{3\baselineskip}\textbf{\color{ink}Q. #1}\par\nopagebreak #2\par}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\input{selfmac}
+\begin{document}
+\input{p0}
+\input{p1}
+\input{p2}
+\input{p3}
+\input{p4}
+\input{p5}
+\end{document}

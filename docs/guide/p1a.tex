@@ -1,0 +1,19 @@
+\subsubsection{Scenarios of the core year}
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}l Y c c c@{}}
+\toprule
+\textbf{Scenario} & \textbf{What changes} & \textbf{SLA met: eMBB / URLLC / mMTC} & \textbf{Reward} & \textbf{MWh} \\
+\midrule
+baseline & recorded traffic & 0.704 / 0.731 / 0.651 & 0.763 & 3,473 \\
+events & six kinds of incidents & 0.703 / 0.730 / 0.651 & 0.763 & 3,473 \\
+6G growth & $\times1.3$, $\times2$, $\times3$ & 0.553 / 0.696 / 0.610 & 0.688 & 3,648 \\
+energy saving & quiet cells sleep 01:00--05:00 & 0.703 / 0.737 / 0.659 & 0.766 & 3,435 \\
+industrial URLLC & factories: URLLC $\times4$ in shifts & 0.693 / 0.723 / 0.646 & 0.756 & 3,481 \\
+massive IoT & mMTC $\times10$, reporting on the hour & 0.554 / 0.710 / 0.524 & 0.660 & 3,628 \\
+\bottomrule
+\end{tabularx}
+\end{center}
+These rewards belong to a mixture of simple logging policies (expert rule 45\%, rule with exploration 25\%, proportional 12\%, equal 8\%, random 10\%), chosen so that offline learning sees varied actions. They are not the results of our controllers.
+
+\subsubsection{Events}
+Flash crowds (eMBB $\times2$--4), cell outages (70\% of the traffic moves to neighbours), interference spikes, URLLC bursts ($\times3$--6), mMTC storms ($\times5$--10) and capacity losses ($\times0.5$): 569 in the core year and 2,667 in the city build. Each harms the slice it should: during a crowd eMBB keeps its promise in 22\% of intervals in the core instead of 70\%, during a storm mMTC in 34\% instead of 65\%. Because events cover only 0.16\% of the rows, yearly averages barely move. Study them row by row.

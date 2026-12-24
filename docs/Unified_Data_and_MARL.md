@@ -323,6 +323,19 @@ criteria committed before any of the 2,322 simulations ([Protocol_Other_Networks
 The correction is replicated on all three. Old measurements are worth little, and under bursts they are worse than none. The ranking of the learners is **not** replicated: every learner falls behind the stochastic MPC there, and the
 combined and distilled actors no longer lose to MAPPO. Statements about which learner is best at packet level therefore hold for the original network only.
 
+**Can the twin correct itself?** (`src/unified/self_correcting.py`) Instead of measuring on purpose, the MPC refits the same two numbers per slice after every interval to the last day of met/missed delay targets that it sees anyway.
+Questions and code were committed before the test ([Protocol_Self_Correcting_Twin.md](Protocol_Self_Correcting_Twin.md)). 32 unseen blocks:
+
+| | Original | Bursty traffic | 1 ms slots | Maximum-C/I scheduler |
+|---|---|---|---|---|
+| Self-correcting, share of the full model's gain, week | 99% | 96% | 92% | 94% |
+| 24 chosen points, same | 94% | 78% | 95% | 82% |
+| Afternoon after a sudden change to this network | | -18% | 25% | 86% |
+| The next day | | 91% | 86% | 95% |
+
+It is never worse than the plain twin on average while the network stays the same. After a change it pays for its memory: under bursts it is worse than the uncorrected twin for four hours. Exploring helps only with 1 ms slots.
+Limits: the verdicts come from the surfaces that also score it (with noise added), every slice's delay is assumed to be observed, and slow drift was not tested.
+
 **A defect in Simu5G 1.7.0.** The downlink scheduler reserves four header bytes per grant, fewer than NR segment headers need, so the last byte of a segmented packet can be left waiting for the
 user's next packet. This inflated delays at low load (eMBB on 8 blocks at 15% load: 78 ms instead of 2.8 ms). `src/digital_twin/simu5g_scenario/header_fix.patch` corrects it; all packet-level results use the corrected build.
 

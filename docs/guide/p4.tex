@@ -1,0 +1,118 @@
+\part{The papers and the thesis}
+\section{The technical paper}\label{sec:paper}
+\textbf{Title.} \emph{From Digital Twin to Packets: Which 6G Slicing Controllers Survive Outside the Model They Were Built On?} Written for IEEE Transactions on Network and Service Management. Source: \file{papers/technical/main.tex}; supplement: \file{supplement.tex}.
+
+\textbf{The argument in four sentences.} Studies train and test slicing controllers in the same model. We did so too, with stronger opponents than usual, and learners won by a hundredth. Then we replaced the model's answer by packet-level measurements, and the order at the top changed. A few measurements repair the model, and that repair holds on networks it was not designed for.
+
+\begin{longtable}{@{}L{42mm}L{114mm}@{}}
+\toprule
+\textbf{Section} & \textbf{What it says, and where this guide explains it} \\
+\midrule
+\endhead
+I Introduction & The problem and six contributions: twin plus packet-level judge; what transfers; the cheap remedy; strong opponents; the value of a forecast by controller; an audit of the gate \\
+II Related work & Forecasting for slicing, MARL for slicing, cellular forecasting, twins in the loop. The novelty statement is deliberately modest: every component exists, the \emph{measurement} is new \\
+III The twin & Demand, capacity, delay, SLA, reward, calendar, and the packet-level network (Sections~\ref{sec:twin} and~\ref{sec:surface}) \\
+IV Methodology & Forecaster, rules, three MPCs, learners, gate, statistics (Part I) \\
+V-A Forecasting & Section~\ref{sec:forecast} \\
+V-B Value of prediction & Section~\ref{sec:value} \\
+V-C Learners against rules & Section~\ref{sec:main} \\
+V-D, V-E Size and city & Sections~\ref{sec:single} and~\ref{sec:city} \\
+V-F Packet level & Section~\ref{sec:exam}: the centre of the paper \\
+V-G Hedge or measure & Section~\ref{sec:remedies} \\
+V-H Other networks & Section~\ref{sec:others} \\
+\selfpaperrow
+Forecast as input & Section~\ref{sec:value}, second half \\
+Gate & Section~\ref{sec:gate} \\
+Delay curve and traffic mix & Section~\ref{sec:mix} \\
+What-if rehearsals & Section~\ref{sec:whatif} \\
+Combining the remedies & Section~\ref{sec:combined} \\
+Negative results & Section~\ref{sec:negative} \\
+VI Discussion & Threats to validity and deployment (Section~\ref{sec:limits}) \\
+\bottomrule
+\end{longtable}
+
+\textbf{How to read its main table.} Upper part: controllers exactly as designed on the twin. Lower part: controllers that were told about the packet-level network. The fair comparison is within a part. Bold marks the best of the upper part.
+
+\textbf{The supplement} holds what a reviewer may ask for: the full decision process, the forecaster's ablation and baselines, city details, calibrated margins, distillation, what the policy looks at, safe and residual actors, the correction's protocol with every budget, the other networks in full, and energy.
+
+\subsection{The key equations in words}
+\begin{description}[leftmargin=1.5em,style=nextline]
+\item[Demand] $d=\kappa_s a$: activity times one factor per slice.
+\item[Capacity] $C_i=C/(1+c\,\bar\ell)$: busy neighbours cost capacity.
+\item[Reward] promises kept, plus traffic carried, minus needless change.
+\item[Headroom rule] $x_u=d_u/(\eta_u C)$: give URLLC so much that its load is $\eta_u$.
+\item[Share of the oracle gap] $G=(R_{fc}-R_{cur})/(R_{orc}-R_{cur})$: how much of what a perfect forecast would bring does a real one bring?
+\item[Stochastic MPC] choose the split with the best \emph{average} score over eight possible demands.
+\item[Gate] approve if the twin predicts at least the fallback's reward.
+\item[Corrected twin] read the delay curve at $k u(1+c/n)$ instead of $u$.
+\end{description}
+
+\section{The survey}\label{sec:survey}
+\textbf{Title.} \emph{Digital Twin-Assisted Network Slicing for 6G Using Self-Supervised Learning, Temporal Graph Neural Networks and Multi-Agent Reinforcement Learning: A Survey.} Written for IEEE Communications Surveys \& Tutorials, 30 pages.
+
+\textbf{Purpose.} Each ingredient has its own surveys. The interfaces between them, which decide whether the loop works, had none. The survey also checks how the evidence in the field is produced.
+
+\subsection{How the literature was found}
+Six search strings on arXiv and Crossref returned 14,779 records from 2017 to 2026. An automatic filter and duplicate removal left 583, screening 559. Of these, 180 combine slicing with one of our pillars; 91 were read and coded field by field (74 from full text, 17 from abstracts). The flow follows PRISMA 2020 and the scripts and coding sheet are released, so every count can be recomputed.
+
+\subsection{The five layers}
+\begin{center}
+\begin{tikzpicture}[node distance=6mm,b/.style={draw=ink!60,rounded corners=2pt,fill=pale,align=center,font=\small,minimum height=12mm,text width=26mm},a/.style={-{Latex},thick,ink!70}]
+\node[b](l1){\textbf{L1 Represent}\\SSL, foundation models};
+\node[b,right=of l1](l2){\textbf{L2 Predict}\\TGNNs, forecasters};
+\node[b,right=of l2](l4){\textbf{L4 Allocate}\\MARL, rules, MPC};
+\node[b,right=of l4](l3){\textbf{L3 Twin}\\train, verify, forecast};
+\draw[a](l1)--(l2);\draw[a](l2)--(l4);\draw[a](l4)--(l3);
+\draw[a](l3.south)-- ++(0,-5mm) -| node[pos=0.25,below,font=\small]{\textbf{L5 Couple}: how the stages exchange information}(l1.south);
+\end{tikzpicture}
+\end{center}
+Coupling has five patterns: the forecast as an input (P1), as a size or limit (P2), inside the critic or model (P3), the twin in the loop (P4), and training end to end on the decision's cost (P5). P1 is the most common, although learners often ignore the input. P3 and P5 are nearly unexplored.
+
+\subsection{What the audit found}
+\begin{center}\small
+\begin{tabular}{@{}lr@{\hspace{12mm}}lr@{}}
+\toprule
+\textbf{Of 74 studies read in full} & & & \\
+\midrule
+Generate their own data & 68\% & Release code & 14\% \\
+Use real cellular traffic & 7\% & Compare with an optimiser or oracle & 16\% \\
+Report no variation over runs & 64\% & Compare with an MPC-style controller & 2 studies \\
+Report intervals or tests & 3\% & Give the twin a role & 18\% \\
+\bottomrule
+\end{tabular}
+\end{center}
+Of 559 screened records, none combines a digital twin, several agents and a graph neural network, and one learns a self-supervised representation for a slicing decision. This is why the technical paper uses real traffic, ten seeds, tuned rules, an MPC and released code.
+
+\subsection{Section by section}
+\begin{longtable}{@{}L{36mm}L{120mm}@{}}
+\toprule
+\textbf{Section} & \textbf{Content} \\
+\midrule
+\endhead
+I--II & Comparison with 25 earlier surveys; five research questions; search, screening, coding, threats \\
+III Background & What an SLA contains in 3GPP and GSMA documents; time scales in O-RAN; twins in ITU-T Y.3090, IRTF, 3GPP, ETSI; the taxonomy \\
+IV Tutorial & SSL, temporal GNNs, MARL, constraints and safety, from prediction to decision \\
+V L1 & Traffic foundation models: strong headline numbers, weakened by leakage and payload shortcuts; SSL for slicing is almost empty \\
+VI L2 & From grid models to graph forecasters; what the Milan benchmark does not tell; GNNs as fast network simulators \\
+VII L4 & Who is an agent, what is decided, which algorithms, safety, and how strong the evidence is: well-tuned rules are often level \\
+VIII L3, L5 & Four roles of a twin, fidelity, the five coupling patterns, what a forecast is worth \\
+IX Audit & The table above \\
+X Data & Datasets and testbeds by stage; a ladder of baselines; a reproducibility checklist; the specification of a unified dataset \\
+XI Trust & Attacks, privacy, compute cost, trust before action \\
+XII Case study & Our own project as an example of the recommended practice \\
+XIII Challenges & Decision-aware prediction; verifiable twins; learners that earn their place; open data; deployable loops \\
+\bottomrule
+\end{longtable}
+
+\section{The thesis}\label{sec:thesis}
+The thesis in \file{thesis/} is the version submitted in October 2026 and has not been changed since. Its chapters: introduction (1), literature (2), datasets (3), the system and the unified environment (4), SSL (5), forecasting (6), MARL (7), forecast, city, dataset, what-if, gate and simulator check together (8), the Slice Twin application (9), conclusion (10), with the dataset's columns and the training settings in the appendix.
+
+The work went on afterwards. \file{thesis/ADDENDUM.md} lists what is newer. The points to know in a viva:
+\begin{itemize}
+\item Three seeds became ten, and a second test window was added. MAPPO and IPPO keep their gain of 0.009; the small gain reported for the off-policy learner did not hold.
+\item The strongest opponent is now the stochastic MPC, not the tuned rule.
+\item Controllers were judged at packet level only in December.
+\item The Simu5G rank correlation of 0.93 became \simuRho{} after correcting the simulator.
+\end{itemize}
+If a number in the thesis differs from one in the paper, the paper is right.
+\clearpage

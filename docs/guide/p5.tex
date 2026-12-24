@@ -1,0 +1,193 @@
+\part{Using, defending and extending the work}
+\section{What did not work}\label{sec:negative}
+\begin{longtable}{@{}L{68mm}L{88mm}@{}}
+\toprule
+\textbf{We expected} & \textbf{We found} \\
+\midrule
+\endhead
+SSL makes learning cheaper & No gain at any label budget, none for forecasting \\
+The graph is what makes the forecaster good & It adds little at ten minutes \\
+Our forecaster is the best & Graph WaveNet is better at every horizon \\
+A better forecast improves the learner & Even a perfect one is worth 0.003 \\
+Planning further ahead helps & No, the reward is almost decided within one step \\
+More training helps MAPPO & Four times the budget: less than 0.001 \\
+A stronger base gives a stronger residual & The weaker, systematically wrong rule is the better base \\
+The best actor on the twin is the best outside & It lost to plain MAPPO at packet level \\
+MAPPO's lead at packet level is general & Only on the block it was trained on \\
+Training on many twins gives robustness & Level or worse \\
+Learners' order at packet level is stable & It changes with the network \\
+Old measurements are better than none & Not under bursty traffic \\
+\selfnegrow
+\bottomrule
+\end{longtable}
+These are results, not failures: each one saves somebody else the detour. A committee will trust the positive findings more because this list exists.
+
+\section{Mistakes we found in our own work}
+\begin{itemize}
+\item \textbf{Wrong agents (October).} Slice numbers in the B5G data restart for each slice type, so rewards were given to the wrong agents. All earlier MARL numbers were withdrawn; a test guards against it.
+\item \textbf{Leakage in 5G-NIDD.} Duplicates across training and test, and row numbers as features.
+\item \textbf{A split that left one class out of the test.} The flow file is sorted by attack; a sequential split tested on almost one class only.
+\item \textbf{A forecaster that failed outside the centre.} Fixed with a scale per cell and training on the whole city.
+\item \textbf{A simulator defect.} Fixed, released as a patch, everything repeated.
+\item \textbf{An MPC that saw the wrong forecast} in the event tests. Fixed on 13 December, results recomputed.
+\end{itemize}
+
+\section{Limits}\label{sec:limits}
+\begin{enumerate}
+\item Slice demand, capacity, interference strength and reward weights are assumptions.
+\item One city, one winter, traffic from 2013.
+\item The packet-level networks simulate one slice partition at a time, with static users in good coverage: no mobility, and interference only as lost capacity. The controllers were not run in a closed loop inside Simu5G.
+\item The $10^{-5}$ loss target of URLLC cannot be tested with runs of a few thousand packets, so the packet-level SLA covers delay and carried traffic.
+\item The measurements that correct the twin come from the network that then judges it. That is the intended use, but a real network would be noisier and would drift.
+\item The 32 blocks lie in one city and share the same days; $p$-values over them describe consistency across places.
+\item The packet-level networks were chosen by us, even though the protocol was public.
+\end{enumerate}
+
+\section{The software}
+\subsection{Repository map}
+\begin{longtable}{@{}L{66mm}L{90mm}@{}}
+\toprule
+\textbf{Path} & \textbf{Content} \\
+\midrule
+\endhead
+\file{src/unified/env.py}, \file{data.py} & The twin: demand, capacity, quality, reward \\
+\file{src/unified/forecast_*.py} & City forecaster, baselines, transformers \\
+\file{src/unified/mpc_baseline.py}, \file{smpc.py} & Optimisers \\
+\file{src/unified/marl_v2*.py} & All learners \\
+\file{src/unified/smpc_distill.py}, \file{smpc_mix.py}, \file{combined.py} & Learning from the optimiser \\
+\file{src/unified/gate_eval.py}, \file{whatif.py}, \file{energy.py} & Gate, rehearsals, energy \\
+\file{src/unified/packet_surface.py} & The packet-level examiner \\
+\file{src/unified/robust_twin.py} & Hedging and correcting \\
+\file{src/unified/other_networks.py} & The three other networks \\
+\file{src/unified/self_correcting.py} & The twin that corrects itself \\
+\file{src/unified/paper_numbers.py} & Turns results into the papers' numbers, tables and figures \\
+\file{src/ssl}, \file{src/tgnn}, \file{src/marl}, \file{src/digital_twin} & The first-semester modules, the simulator scenarios and the scheduler patch \\
+\file{reports/unified/} & Results as JSON files \\
+\file{docs/} & Datasheets, protocols, architecture, team logs \\
+\bottomrule
+\end{longtable}
+
+\subsection{Programs to show}
+\begin{itemize}
+\item \textbf{Slice Twin} (\file{app/slice_twin}, on the website): one real day, 100 cells or the whole city, three controllers, injected incidents, in the style of Cisco Packet Tracer.
+\item \textbf{Interactive twin} (\file{demo/index.html}): the city's demand, forecast and error by the hour, and the 25 cells decision by decision under seven controllers, including MAPPO with and without the gate.
+\item \textbf{Results dashboard and brief} on \url{https://fyp-a09.github.io/6G/}.
+\end{itemize}
+\begin{center}\includegraphics[width=0.86\linewidth]{slice_twin_city_dark.png}\captionof{figure}{Slice Twin, city view.}\end{center}
+
+\subsection{Reproducing the results}
+\begin{verbatim}
+pip install torch==2.8.0 --index-url https://download.pytorch.org/whl/cpu
+pip install -r requirements.txt
+python reproduce.py --list      # every stage, its cost, whether it is done
+python reproduce.py             # rebuild results, tables, figures, PDFs
+python reproduce.py --train     # also retrain everything (CPU-days)
+python -m pytest tests          # the tests
+\end{verbatim}
+No number in the papers is typed by hand: experiments write JSON files, \file{paper_numbers.py} turns them into LaTeX commands, and the text uses those commands. GitHub runs the tests and compiles both papers after every push.
+
+\subsection{Training settings}
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}l Y@{}}
+\toprule
+\textbf{Model} & \textbf{Settings} \\
+\midrule
+City TGNN & 2 GraphSAGE layers + GRU, 64 units; window 6; patches $32\times32$; 20 epochs $\times$ 1,500 steps; Adam $10^{-3}$, cosine; smooth-$L_1$ loss \\
+Actor & $17\to128\to128\to4$, softmax; 19,332 parameters \\
+MADDPG & 4,000 episodes of 36 steps; learning rates $3\cdot10^{-4}$ (actor), $10^{-3}$ (critic); $\tau=0.01$; $\gamma=0.9$; buffer 50,000; noise $1.0\to0.1$ \\
+IPPO, MAPPO & 8,000 episodes; $\gamma=0.9$, $\lambda=0.95$; clip 0.2; 4 epochs per 10 episodes; entropy 0.003 \\
+Fine-tuning & 4,000 episodes from the trained actor, initial log standard deviation $-1.5$ \\
+Distillation & 20 days by the teacher, twice 10 days by the student with the teacher's labels; then 4,000 episodes \\
+Stochastic MPC & 861 candidates, \smS{} scenarios, spread \smKappa, one step \\
+Twin correction & 41 values of $k$ from 0.4 to 2, 21 values of $c$ from 0 to 4, per slice \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{What may be claimed}
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}Y Y@{}}
+\toprule
+\textbf{Supported by the evidence} & \textbf{Do not say} \\
+\midrule
+Shared-parameter MARL scales from 25 to 10,000 cells without retraining & ``MARL is always better than a central controller'' \\
+MAPPO beats a 36-target tuned rule by 0.009 on every seed, on the twin & ``Our AI improves the network by X\%'' \\
+On other networks a stochastic MPC is ahead of every learner & ``Our method is state of the art'' \\
+24 measurements recover \onBuActShareWeek{} to \onSlActShareWeek\% of a perfect model's value on four simulated networks & ``The twin equals the real network'' \\
+SSL did not help on these data & ``SSL is useless'' or, equally wrong, ``SSL improves the system'' \\
+Tested on real traffic with simulated radio & ``Tested on a real 6G network'' \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{Questions you may be asked}
+\qa{Why do you need a digital twin?}{To train where mistakes are free, to check decisions before they are applied, and to rehearse events. We also measured how far each use can be trusted.}
+\qa{Is this a real digital twin, or just a simulator?}{It replays recorded data of a real city, it is not connected to a live network. The self-correction study adds the return path, from observed outcomes back into the model, in simulation.}
+\qa{Why many agents and not one?}{A central agent's input and output grow with the network; ours scored below an equal split from 9 cells on. Shared agents keep 19,332 parameters at any size and transfer from 25 to 10,000 cells. And a cell can decide from its own and its neighbours' measurements.}
+\qa{If the cells share one actor, is it still multi-agent?}{Yes. Each cell observes, acts and is rewarded on its own, and influences its neighbours through interference. Sharing parameters is a training choice that is standard for identical agents.}
+\qa{Why is the gain so small?}{Because the opponents are strong. Against the untuned rule it is ten times larger. We chose to report the honest comparison, and about a third of the distance from the best rule to perfect information is closed.}
+\qa{Then why use learning at all?}{No tuning of 36 numbers, no network model at decision time, a decision for the whole city in \infCity{} ms, and it can learn things a one-step optimiser cannot, such as saving energy. Where a good model and computing time are available, our own results favour the optimiser.}
+\qa{SSL is in your title. What did it contribute?}{It was built, tested on cleaned data and found not to help. Reporting that is part of the contribution; claiming otherwise would be false.}
+\qa{Does the forecast help?}{It gives rules $\fvGainWeek$, a fifth of what a perfect one would. Learners use it as a measure of the level of demand and gain almost nothing from better accuracy.}
+\qa{Your forecaster is not the best. Why keep it?}{Graph WaveNet inside the loop changed MAPPO by $\gcMappoGainWeek$. Ours also works on cells it has never seen.}
+\qa{How can you compare rewards of two networks?}{We do not. The SLA test differs, so only the order within one network is compared.}
+\qa{Is a difference of 0.004 worth anything?}{A reward of 0.01 corresponds, for example, to URLLC keeping its promise in about 3 more of 100 intervals. Whether that pays is a business question. What we can say is that the difference is systematic and not luck.}
+\qa{What is significance over blocks worth if they are in the same city?}{It shows that the effect is not due to a few places. It does not prove anything about other cities.}
+\qa{Why does training on many twins fail when it works in robotics?}{Random errors in both directions make a policy cautious. Our twin's error had one main direction, and it was already caution.}
+\qa{Why only yes/no verdicts to correct the twin?}{The SLA is a yes/no question, and a verdict is robust: it needs no exact delay values and no shape of the curve.}
+\qa{Did you cheat by testing on the network that supplied the points?}{Measuring the network you want to control is the intended use. But we had seen it when we chose the method, so we repeated the test on three new networks with the protocol published first.}
+\qa{What about real hardware?}{The next step. An OpenAirInterface or srsRAN testbed can replay one cell's traffic and supply real verdicts.}
+\qa{How do we know that the results were not made up?}{Code, results, protocols with dates, and tests are public. One command rebuilds the tables from the trained models.}
+\qa{What is new, compared with existing work?}{Not a new algorithm. The measured gap between twin and packets for a whole family of controllers on real traffic, a cheap and replicated remedy, and an audit of how the field produces its evidence.}
+
+\section{What could come next}
+\begin{itemize}
+\item A closed loop inside a packet-level simulator with mobility, then a testbed with real radio.
+\item Another city. A first candidate is the Trentino part of the same open dataset.
+\item Probabilistic forecasts whose uncertainty the learner can use.
+\item A self-correcting twin that notices a change and forgets faster, tested on slow drift.
+\item Measurements that choose the slice as well as the operating point.
+\end{itemize}
+
+\input{p6}
+\section{Glossary}
+\begin{longtable}{@{}L{36mm}L{120mm}@{}}
+\toprule
+\endhead
+Actor, critic & The part that decides; the part that judges while training \\
+Block (city) & 25 neighbouring cells, $5\times5$; the unit of the replication tests \\
+Block (radio) & Resource block, the smallest piece of capacity a slice can own; 51 per cell here \\
+Checkpoint & A saved state of a model; the best one on validation days is kept \\
+Churn & Changing the split from one interval to the next \\
+Conformal & Using the percentiles of past errors as a margin \\
+CVaR$_{0.9}$, tail miss & The average failure rate in the worst tenth of cases \\
+DAgger & Imitation in which the student acts and the teacher corrects \\
+Fidelity & How true a twin's answers are \\
+Held-out & Kept away from training and tuning \\
+Holm correction & Stricter significance when several things are tested \\
+Informed MPC & An MPC that plans with the packet-level model \\
+Lagrangian & A price on breaking a constraint, raised until it is kept \\
+Mean field & Summarising many neighbours by their average \\
+MSE & Mean squared error \\
+Oracle & A reference that knows the true future \\
+Persistence & Forecasting that nothing changes \\
+Protocol & The plan of a test, written before it is run \\
+rApp, xApp & Programs in the slow and in the fast controller of O-RAN \\
+Residual & Learning a correction to something instead of the thing itself \\
+Seed & The random start of a training run \\
+SLA & The promise made to a slice \\
+Surrogate & The twin's simple formula that stands for the real network's response \\
+Zero-shot & Used in a new place without any retraining \\
+\bottomrule
+\end{longtable}
+
+\needspace{12\baselineskip}
+\section{Where each result is stored}
+\begin{longtable}{@{}L{56mm}L{100mm}@{}}
+\toprule
+\textbf{Topic} & \textbf{Files in} \file{reports/unified/} \textbf{or} \file{docs/} \\
+\midrule
+\endhead
+\tabinput{filetable.tex}
+\bottomrule
+\end{longtable}

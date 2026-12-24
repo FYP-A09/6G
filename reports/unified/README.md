@@ -20,6 +20,7 @@
 |---|---|
 | Remedies for the twin's error: ensembles of twins, and a twin corrected with a few measurements | `robust_block.json` (training block), `robust_centre.json` and `robust_measure.json` (32 unseen blocks) |
 | The correction on three other packet-level networks (`docs/Protocol_Other_Networks.md`) | `packet_surface_{burst,slot,maxci}.json` (surfaces), `other_networks_{base,burst,slot,maxci}.json` (scores; `base` is the check on the original network) |
+| The twin that corrects itself in operation (`docs/Protocol_Self_Correcting_Twin.md`) | `self_correcting.json` (`stay`: four networks, 16 days; `change`: a new network from noon of day 48) |
 | Packet-level network and re-scoring of every controller | `packet_surface.json`, `packet_control.json`, `packet_centre.json`, `packet_gate.json`, `packet_why.json`; `simu5g_sweep.json` (`rows_header_fix` = corrected simulator build) |
 | Ten-seed comparison and statistics | `paper_stats.json`, `stats_extra.json`, `budget.json` |
 | Optimisers | `mpc_baseline.json`, `uq_mpc.json`, `smpc.json`, `smpc_city.json` |

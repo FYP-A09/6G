@@ -109,6 +109,22 @@ def main():
     <div class="note">The fix passed on all three. The measurements must come from the network being controlled: old ones are worth little, and under bursts they are worse than none (a negative share is a loss). The ranking of the learned controllers did not pass. Every one of them falls behind the optimiser on these networks, and the combined and distilled actors no longer lose to MAPPO.</div>
     <p class="cap">Stochastic MPC on 32 unseen city blocks, held-out week. All eight questions and answers: docs/Protocol_Other_Networks.md. Files: other_networks_burst.json, other_networks_slot.json, other_networks_maxci.json.</p>
   </section>"""
+    sc = J("self_correcting.json")
+    nn = {"base": "Original", "burst": "Bursty traffic", "slot": "1 ms slots", "maxci": "Maximum-C/I scheduler"}
+    pct = lambda x: f"{100 * x:.0f}%"
+    ss = [[L] + [f4(sc["stay"][n]["week"]["reward"][g]) for g in ("smpc", "careful", "smpc_informed")] + [pct(sc["stay"][n]["week"]["share"][g]) for g in ("careful", "act:24")] for n, L in nn.items()]
+    dg = lambda n, i: pct(sc["change"][n]["gain_by_day"]["self"][i] / sc["change"][n]["gain_by_day"]["smpc_informed"][i])
+    sd = [[L, dg(n, 0), dg(n, 1)] for n, L in nn.items() if n != "base"]
+    c1 += f"""
+
+  <section class="card">
+    <div><h2>A twin that corrects itself</h2><p class="cap">No measurement campaign: after every ten minutes the twin is refitted to whether each slice met its delay target during the last day. The questions were published before the test.</p></div>
+    {table(["Network", "Twin as it is", "Self-correcting twin", "Full packet-level model", "Share recovered", "Share with 24 measurements"], ss, {(i, 4) for i in range(4)})}
+    <p class="cap">The network then changes at noon without warning. Share of the full model's gain recovered by the learner:</p>
+    {table(["Original network becomes", "That afternoon", "The next day"], sd, set())}
+    <div class="note">It beat the uncorrected twin on all four networks and was never worse on average while the network stayed the same. The memory of one day has a price: after the change to bursty traffic it does worse than an uncorrected twin for four hours (a negative share is a loss).</div>
+    <p class="cap">Stochastic MPC on 32 unseen city blocks. What the twin observes comes from the same simulated network that scores it, with noise added. Questions and answers: docs/Protocol_Self_Correcting_Twin.md. File: self_correcting.json.</p>
+  </section>"""
     q = ps["controllers"]
     lab = {"maddpg_shared": "Shared MADDPG (off-policy)", "ippo": "IPPO", "mappo": "MAPPO"}
     rich = {w: np.mean(ps["rules"][w]["rich_tuned_forecast"]["per_day"]) for w in ("week", "holiday")}

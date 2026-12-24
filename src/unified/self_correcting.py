@@ -312,9 +312,13 @@ def report():
         mv = [_load("move", net, "careful", s)[0] for s in range(3)]
         half["self"] = np.mean([r[CHANGE_DAY] for r in mv], axis=0)
         tab["self"] = np.mean([np.tensordot(w, np.array([r[CHANGE_DAY][CHANGE_STEP:].mean(axis=0)] + [r[d].mean(axis=0) for d in late]), 1) for r in mv], axis=0)
+        gain = {g: np.array([v[CHANGE_STEP:].mean() - half["smpc"][CHANGE_STEP:].mean()] + [np.mean([r[d].mean() for r in src]) - fixed["smpc"][d].mean() for d in late])
+                for g, v in half.items() if g != "smpc" for src in [mv if g == "self" else [fixed[k] for k in groups[g]]]}
         out["change"][net] = {"reward": {k: round(float(v.mean()), 4) for k, v in tab.items()},
                               "comparisons": rt.compare(tab, [("self", b) for b in ("stale", "smpc", "fresh", "smpc_informed")] + [("fresh", "stale"), ("stale", "smpc")]),
-                              "hourly_day48": {k: v.mean(axis=1).reshape(-1, HOUR).mean(axis=1).round(5).tolist() for k, v in half.items()}, "per_block": {k: v.round(5).tolist() for k, v in tab.items()}}
+                              "hourly_day48": {k: v.mean(axis=1).reshape(-1, HOUR).mean(axis=1).round(5).tolist() for k, v in half.items()}, "per_block": {k: v.round(5).tolist() for k, v in tab.items()},
+                              # described only, not among the questions of the protocol: the afternoon of the change, then days 49 to 51
+                              "gain_by_day": {g: v.round(5).tolist() for g, v in gain.items()}}
     out["holm"] = {"stay_week_vs_plain": _holm({n: out["stay"][n]["week"]["comparisons"]["careful-smpc"]["p"] for n in TEST}),
                    "change_vs_stale": _holm({n: out["change"][n]["comparisons"]["self-stale"]["p"] for n in TEST[1:]})}
     (ps.REP / "self_correcting.json").write_text(json.dumps(out, indent=1), encoding="utf-8")
