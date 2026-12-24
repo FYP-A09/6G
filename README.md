@@ -102,6 +102,10 @@ every number is in `reports/unified/` (`paper_stats.json` for the 25-cell compar
     Two numbers per slice are fitted to operating points measured in Simu5G, each chosen where the candidate models disagree most. On the 32 unseen blocks the stochastic MPC then
     scores 0.9774 on the week, 94% of the gain of the full model (70% from 12 points, 52% from 24 random ones), and beats MAPPO in 32/32 blocks.
     MAPPO trained further on such a twin scores 0.9595 on the training block (10/10 seeds above MAPPO) and beats MAPPO in 27/32 unseen blocks.
+  - **The correction was then tested on three other packet-level networks under a protocol published before they were simulated** ([docs/Protocol_Other_Networks.md](docs/Protocol_Other_Networks.md);
+    `other_networks.py`; 2,322 further Simu5G runs). It is replicated on all three: 78% of the full model's gain with bursty traffic, 95% with 1 ms slots, 82% with a maximum-C/I scheduler.
+    Measurements have to come from the network at hand: points from the original network recover 29% and 34% on two networks and are worse than none under bursts. Single simulation runs are good enough.
+    **The ranking of the learners is not replicated**: all of them fall behind the stochastic MPC, and the combined and distilled actors no longer lose to MAPPO.
   - **Hedging instead of measuring does not work.** MAPPO trained on ensembles of randomly perturbed twins loses 0.0043 to 0.0077 on the training block (0/10 seeds above MAPPO)
     and is level with it on the unseen blocks; an MPC that plans over an ensemble loses 0.0045.
   - The gate judged by packets: false approvals stay below 1% of decisions, but with poor proposals 27% of all decisions are wrong rejections (2% with the packet-level model).

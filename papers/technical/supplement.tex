@@ -16,10 +16,10 @@
 \usetikzlibrary{positioning,arrows.meta,fit,calc}
 \usepackage{xr-hyper}
 \usepackage[hidelinks]{hyperref}
+\input{generated/numbers.tex}
 \externaldocument{main}
 \usepackage[caption=false,font=normalsize,labelfont=sf,textfont=sf]{subfig}
 
-\input{generated/numbers.tex}
 % expandable input, so a generated file may start with \midrule inside a tabular
 \makeatletter\newcommand\tabinput[1]{\@@input #1 }\makeatother
 
@@ -257,6 +257,30 @@ Packet-level model & \pcSmpcInfWeek & 100 & \pcSmpcInfHol & 100 \\
 \\[2pt]
 \footnotesize Gain: share of the difference between the MPC with the packet-level model and the MPC with the twin.
 \end{table}
+
+\section{The Correction on Other Networks}
+\label{sec:otherssup}
+
+Table~\ref{tab:others} gives the values behind Section~\ref{sec:others} of the main paper. The protocol, \texttt{docs/Protocol\_Other\_Networks.md} in the repository, was committed before the networks were simulated and lists eight questions with the rule that decides each; it also lists the two departures from the plan (the learner was trained on all three networks instead of one, and the simulations were interrupted once and completed with the same seeds). Before it was used, the scoring code was run on the original network and reproduced the published scores block by block. Two answers beyond those in the main paper are worth stating. Rounding to whole blocks alone, without any measurement, recovers \onSlZeroShareWeek{} to \onBuZeroShareWeek\% of the gain on the week, so most of the correction's value is owed to the measurements. And the ratio is unstable on the holiday window under bursts and maximum-C/I, because the informed gain that it divides by is only $\onBuInfVsSmpcHol$ and $\onMxInfVsSmpcHol$.
+
+\begin{table*}[t]
+\caption{Three Networks the Correction Was Not Designed On: Mean Daily Reward on \pcTiles{} Unseen Blocks}
+\label{tab:others}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{lccccccccc}
+\toprule
+ & \multicolumn{3}{c}{\textbf{Bursty arrivals}} & \multicolumn{3}{c}{\textbf{1~ms slots}} & \multicolumn{3}{c}{\textbf{Maximum-C/I scheduler}} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(lr){8-10}
+ & \textbf{Week} & \textbf{Gain (\%)} & \textbf{Holiday} & \textbf{Week} & \textbf{Gain (\%)} & \textbf{Holiday} & \textbf{Week} & \textbf{Gain (\%)} & \textbf{Holiday} \\
+\midrule
+\tabinput{generated/tab_other.tex}
+\bottomrule
+\end{tabular}
+\\[2pt]
+\footnotesize Upper two parts: the stochastic MPC, by the model it plans with. Gain: share, on the week, of the difference between the MPC with the packet-level model and the MPC with the plain twin. Corrected twins: mean of three draws. Learners: mean over ten seeds; the last row is trained for 4{,}000 further episodes on the corrected twin.
+\end{table*}
 
 \section{Energy-Aware Slicing}
 \label{sec:energy}

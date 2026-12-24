@@ -97,6 +97,18 @@ def main():
     <div class="note">With 24 measurements the optimiser is level with one that knows the whole packet-level network, and ahead of MAPPO in {cw['smpc_act:24-mappo']['blocks_above']} of {me['tiles']} blocks. MAPPO trained further on a corrected twin beats plain MAPPO on {bl['cal']['week']['seeds_above_mappo']} of 10 seeds and in {cw['cal-mappo']['blocks_above']} of {me['tiles']} blocks. Training on many randomly altered twins did not help: it teaches caution, and this twin is already too cautious.</div>
     <p class="cap">The measurements come from the same simulated network that judges the controllers, so this shows how little needs measuring, not how it would go with noisy field data. Files: robust_measure.json, robust_block.json, robust_centre.json.</p>
   </section>"""
+    on = {n: J(f"other_networks_{n}.json") for n in ("burst", "slot", "maxci")}
+    osh = lambda n, g: f"{100 * on[n]['summary']['week'][g]['share_of_informed_gain']:.0f}%"
+    ot = [[L] + [osh(n, g) for n in on] for g, L in (("act:24", "24 measurements of this network, chosen"), ("one:24", "The same, one simulation run each"), ("cal:24", "24 measurements of this network, random"),
+                                                    ("xfer:24", "24 measurements from the original network"), ("cal:0", "No measurement, whole resource blocks only"))]
+    c1 += f"""
+
+  <section class="card">
+    <div><h2>Tested again on three networks it was not designed on</h2><p class="cap">The questions and the pass mark were published in the repository before any of these networks was simulated. Shown: how much of the full packet-level model's value the optimiser gets from a twin corrected in each way.</p></div>
+    {table(["The twin is corrected with", "Bursty traffic", "1 ms slots", "Maximum-C/I scheduler"], ot, {(0, 1), (0, 2), (0, 3)})}
+    <div class="note">The fix passed on all three. The measurements must come from the network being controlled: old ones are worth little, and under bursts they are worse than none (a negative share is a loss). The ranking of the learned controllers did not pass. Every one of them falls behind the optimiser on these networks, and the combined and distilled actors no longer lose to MAPPO.</div>
+    <p class="cap">Stochastic MPC on 32 unseen city blocks, held-out week. All eight questions and answers: docs/Protocol_Other_Networks.md. Files: other_networks_burst.json, other_networks_slot.json, other_networks_maxci.json.</p>
+  </section>"""
     q = ps["controllers"]
     lab = {"maddpg_shared": "Shared MADDPG (off-policy)", "ippo": "IPPO", "mappo": "MAPPO"}
     rich = {w: np.mean(ps["rules"][w]["rich_tuned_forecast"]["per_day"]) for w in ("week", "holiday")}
@@ -120,12 +132,12 @@ def main():
     sh24 = sh("smpc_act:24")
     k = f"""  <div class="stats">
     <div class="stat"><b>{f3(pc['mappo']['week']['reward'])} vs {f3(pc['smpc']['week']['reward'])}</b><span>MAPPO against the best optimiser on its 25 training cells, when the network answers with simulated packets. On 32 other blocks the optimiser is level or ahead</span></div>
-    <div class="stat"><b>{sh24}</b><span>of the value of a full packet-level model, from correcting the twin with only 24 measurements (best optimiser, city blocks never used for tuning)</span></div>
+    <div class="stat"><b>{sh24}</b><span>of the value of a full packet-level model, from correcting the twin with only 24 measurements (best optimiser, city blocks never used for tuning). {osh('burst', 'act:24')}, {osh('slot', 'act:24')} and {osh('maxci', 'act:24')} on three other networks</span></div>
     <div class="stat"><b>10,000 cells</b><span>controlled by one actor trained on 25, within 0.001 of an optimiser that needs about 500 times the computation</span></div>
     <div class="stat"><b>{100 * en['res_e']['saving']['mean']:.0f}%</b><span>of the city's radio power saved at almost unchanged service, in the twin's power model</span></div>
     <div class="stat"><b>+18% / +33% / +31%</b><span>city forecaster over persistence on all 10,000 cells (eMBB / URLLC / mMTC)</span></div>
   </div>
-  <p style="color:var(--ink2);margin-top:18px">What did not work, reported as such: controllers that were best on the twin were not best at packet level; MAPPO's lead over the optimiser did not carry over to other parts of the city; training on many altered twins did not make a controller more robust; a better forecast hardly helps a learner or an optimiser; learned controllers are fragile around events far worse than any they trained on, unless the twin's gate or a sound rule backs them; self-supervised pretraining gave no reliable gain; and Graph WaveNet forecasts better than our own TGNN.</p>"""
+  <p style="color:var(--ink2);margin-top:18px">What did not work, reported as such: controllers that were best on the twin were not best at packet level; MAPPO's lead over the optimiser did not carry over to other parts of the city; the order of the learned controllers changed on other networks; training on many altered twins did not make a controller more robust; a better forecast hardly helps a learner or an optimiser; learned controllers are fragile around events far worse than any they trained on, unless the twin's gate or a sound rule backs them; self-supervised pretraining gave no reliable gain; and Graph WaveNet forecasts better than our own TGNN.</p>"""
     fill(ROOT / "site" / "index.html", k)
     print("site updated")
 

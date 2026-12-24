@@ -66,7 +66,7 @@ svg .axis { stroke: var(--axis); stroke-width: 1; }
 <main>
   <header style="display:flex;flex-direction:column;gap:6px">
     <h1>FYP-A09 Results</h1>
-    <p class="sub">Digital Twin assisted network slicing (SSL, TGNN, MARL). Every number is from a run on real data, tested on data the model never saw, and compared with a baseline. Negative results are included. Updated 23 Dec 2026; the two sections below are new, the rest is the October study.</p>
+    <p class="sub">Digital Twin assisted network slicing (SSL, TGNN, MARL). Every number is from a run on real data, tested on data the model never saw, and compared with a baseline. Negative results are included. Updated 24 Dec 2026; the first four sections are new, the rest is the October study.</p>
   </header>
 
 <!-- dec:start -->
@@ -84,6 +84,13 @@ svg .axis { stroke: var(--axis); stroke-width: 1; }
     <div class="tablewrap"><table><thead><tr><th>What the stochastic MPC plans with</th><th class=n>32 unseen city blocks, week</th><th class=n>Share of the full model's gain</th></tr></thead><tbody><tr><td>The twin as it is</td><td class=n>0.9738</td><td class=n>0%</td></tr><tr><td>Planning over eight altered twins</td><td class=n>0.9692</td><td class=n>worse</td></tr><tr><td>Twin corrected with 6 measurements, chosen</td><td class=n>0.9740</td><td class=n>6%</td></tr><tr><td>Twin corrected with 12 measurements, chosen</td><td class=n>0.9764</td><td class=n>70%</td></tr><tr><td>Twin corrected with 24 measurements, chosen</td><td class=n><b>0.9774</b></td><td class=n><b>94%</b></td></tr><tr><td>Twin corrected with 24 measurements, random</td><td class=n>0.9757</td><td class=n>52%</td></tr><tr><td>Twin corrected with 48 measurements, random</td><td class=n>0.9770</td><td class=n>84%</td></tr><tr><td>The full packet-level model</td><td class=n>0.9776</td><td class=n>100%</td></tr></tbody></table></div>
     <div class="note">With 24 measurements the optimiser is level with one that knows the whole packet-level network, and ahead of MAPPO in 32 of 32 blocks. MAPPO trained further on a corrected twin beats plain MAPPO on 10 of 10 seeds and in 27 of 32 blocks. Training on many randomly altered twins did not help: it teaches caution, and this twin is already too cautious.</div>
     <p class="cap">The measurements come from the same simulated network that judges the controllers, so this shows how little needs measuring, not how it would go with noisy field data. Files: robust_measure.json, robust_block.json, robust_centre.json.</p>
+  </section>
+
+  <section class="card">
+    <div><h2>Tested again on three networks it was not designed on</h2><p class="cap">The questions and the pass mark were published in the repository before any of these networks was simulated. Shown: how much of the full packet-level model's value the optimiser gets from a twin corrected in each way.</p></div>
+    <div class="tablewrap"><table><thead><tr><th>The twin is corrected with</th><th class=n>Bursty traffic</th><th class=n>1 ms slots</th><th class=n>Maximum-C/I scheduler</th></tr></thead><tbody><tr><td>24 measurements of this network, chosen</td><td class=n><b>78%</b></td><td class=n><b>95%</b></td><td class=n><b>82%</b></td></tr><tr><td>The same, one simulation run each</td><td class=n>68%</td><td class=n>91%</td><td class=n>70%</td></tr><tr><td>24 measurements of this network, random</td><td class=n>58%</td><td class=n>70%</td><td class=n>72%</td></tr><tr><td>24 measurements from the original network</td><td class=n>-191%</td><td class=n>29%</td><td class=n>34%</td></tr><tr><td>No measurement, whole resource blocks only</td><td class=n>23%</td><td class=n>13%</td><td class=n>14%</td></tr></tbody></table></div>
+    <div class="note">The fix passed on all three. The measurements must come from the network being controlled: old ones are worth little, and under bursts they are worse than none (a negative share is a loss). The ranking of the learned controllers did not pass. Every one of them falls behind the optimiser on these networks, and the combined and distilled actors no longer lose to MAPPO.</div>
+    <p class="cap">Stochastic MPC on 32 unseen city blocks, held-out week. All eight questions and answers: docs/Protocol_Other_Networks.md. Files: other_networks_burst.json, other_networks_slot.json, other_networks_maxci.json.</p>
   </section>
 
   <section class="card">

@@ -74,17 +74,18 @@ ol.steps span { color: var(--muted); }
   <header>
     <span class="kicker">FYP-A09 · Review discussion</span>
     <h1>Digital Twin Assisted Network Slicing for 6G</h1>
-    <p class="sub">SSL, TGNN and MARL inside a Digital Twin. Written for the review of 22 Oct 2026, with an update of 23 Dec at the top. Includes our answers to the four review comments of 12 Oct and what we found when we retrained everything properly.</p>
+    <p class="sub">SSL, TGNN and MARL inside a Digital Twin. Written for the review of 22 Oct 2026, with an update of 24 Dec at the top. Includes our answers to the four review comments of 12 Oct and what we found when we retrained everything properly.</p>
   </header>
 
   <section>
-    <h2>Update, 23 December 2026</h2>
+    <h2>Update, 24 December 2026</h2>
     <p class="note"><b>All four steps planned in October are done.</b> The sections below are the October text; where they differ, this update holds.</p>
     <ul style="margin-top:12px">
       <li><b>Stronger evidence.</b> Ten seeds per learner, IPPO and MAPPO, a rule with 36 tuned targets, two optimisers (MPC) and a second test window. MAPPO beats the tuned rule on every seed, by about 0.01 of reward. A stochastic MPC comes within 0.001 of it.</li>
       <li><b>Digital Twin gate.</b> Built and audited: it recovers the fallback's reward when proposals are poor, and protects a learner around events it never trained on.</li>
       <li><b>Independent check in Simu5G.</b> All controllers were re-scored with delays measured packet by packet. The actors that were best on the twin then fall behind plain MAPPO; they lose ground to it in all 32 city blocks we tested. MAPPO leads the best optimiser on the cells it was trained on, but not on the others. On the way we found and corrected a scheduler defect in Simu5G 1.7.0.</li>
       <li><b>A cheap fix for the twin's error.</b> Correcting the twin with 24 well-chosen Simu5G measurements gives the best optimiser 94% of what the full packet-level model is worth, on city blocks it was never tuned on. Training on many randomly altered twins, the usual advice, did not help.</li>
+      <li><b>Tested again on three other networks.</b> We published the test plan first, then simulated networks with bursty traffic, longer time slots and a different scheduler. The fix recovered 78%, 95% and 82%. Measurements taken on the old network did not help much on a new one, and under bursts they did harm. The order of the learned controllers changed from network to network.</li>
       <li><b>City scale.</b> The actor trained on 25 cells controls all 10,000 without retraining.</li>
       <li><b>Papers.</b> A technical paper with a supplement and a survey are written and compile from the repository.</li>
     </ul>

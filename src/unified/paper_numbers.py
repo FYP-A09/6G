@@ -25,6 +25,7 @@ OUT = ROOT / "papers" / "technical" / "generated"
 FIG = ROOT / "papers" / "technical" / "figures"
 J = lambda name: json.loads((REP / name).read_text(encoding="utf-8"))
 F3 = lambda x: f"{x:.3f}"
+F4 = lambda x: f"{x:.4f}"
 
 
 def ci(x):
@@ -240,6 +241,90 @@ def robust_section():
     for x in ax:
         x.grid(lw=0.3, alpha=0.5)
     fig.tight_layout(); fig.savefig(FIG / "robust_twin.pdf"); plt.close(fig)
+    return mac
+
+
+OTHER_NETS = (("burst", "Bu", "Bursty arrivals"), ("slot", "Sl", "1 ms slots"), ("maxci", "Mx", "Max-C/I scheduler"))
+OTHER_ROWS = [("smpc", "Twin as it is"), ("cal:0", "Twin, whole blocks"), ("xfer:24", "24 points of the original network"), None,
+              ("act:6", "6 points, chosen"), ("act:12", "12 points, chosen"), ("act:24", "24 points, chosen"), ("cal:24", "24 points, random"), ("one:24", "24 points, one run each"),
+              ("smpc_informed", "Packet-level model"), None,
+              ("mappo", "MAPPO (10)"), ("res", "Residual on tuned rule (10)"), ("mixft", "Distilled, random mixes (10)"), ("one", "Combined actor (10)"), ("calnet", "MAPPO, 24 points, chosen (10)")]
+
+
+def other_section():
+    """Macros, table and figure for other_networks.py: the same correction on three networks it was not designed on."""
+    W = {"week": "Week", "holiday": "Hol"}
+    sg, pv = lambda x, d=4: f"{x:+.{d}f}", lambda p: "<0.001" if p < 0.001 else (f"={p:.3f}" if p < 0.1 else f"={p:.2f}")
+    D = {n: J(f"other_networks_{n}.json") for n, _, _ in OTHER_NETS}
+    mac, nm = "", {"smpc": "Smpc", "cal:0": "Zero", "xfer:24": "Old", "act:6": "ActSix", "act:12": "ActTwelve", "act:24": "Act", "cal:24": "Rnd", "one:24": "Single",
+                   "smpc_informed": "Inf", "mappo": "Mappo", "res": "Res", "mixft": "Mix", "one": "One", "calnet": "Cal", "mpc": "Mpc"}
+    raw = {n: D[n]["comparisons"]["week"]["act:24-smpc"]["p"] for n in D}
+    holm, top = {}, 0.0
+    for i, n in enumerate(sorted(raw, key=raw.get)):
+        top = max(top, min(1.0, (len(raw) - i) * raw[n])); holm[n] = top
+    for n, k, _ in OTHER_NETS:
+        mac += macro(f"on{k}Holm", pv(holm[n])) + macro(f"on{k}MetU", str(D[n]["targets_met"][1])) + macro(f"on{k}PointsU", str(D[n]["points_available"][1]))
+        for w, wk in W.items():
+            S, C = D[n]["summary"][w], D[n]["comparisons"][w]
+            for g, G in nm.items():
+                mac += macro(f"on{k}{G}{wk}", f"{S[g]['reward']:.4f}") + macro(f"on{k}{G}Sla{wk}", f"{100 * S[g]['sla'][1]:.1f}")
+                if "share_of_informed_gain" in S[g]:
+                    mac += macro(f"on{k}{G}Share{wk}", f"{100 * S[g]['share_of_informed_gain']:.0f}")
+            for c, v in C.items():
+                a, b = c.rsplit("-", 1)
+                if a in nm and b in nm:
+                    mac += macro(f"on{k}{nm[a]}Vs{nm[b]}{wk}", sg(v["mean"])) + macro(f"on{k}{nm[a]}Vs{nm[b]}{wk}Tiles", f"{v['blocks_above']}/{D[n]['blocks']}") + macro(f"on{k}{nm[a]}Vs{nm[b]}{wk}P", pv(v["p"]))
+    mac += macro("onRuns", f"{sum(c['runs'] for n in D for c in J(f'packet_surface_{n}.json')['classes'].values()):,}".replace(",", "{,}"))
+    gain = lambda n, w, g: D[n]["summary"][w][g].get("share_of_informed_gain")
+    lines = []
+    for r in OTHER_ROWS:
+        if r is None:
+            lines.append("\\midrule"); continue
+        cells = []
+        for n in D:
+            x = gain(n, "week", r[0])
+            cells += [F4(D[n]["summary"]["week"][r[0]]["reward"]), {"smpc": "0", "smpc_informed": "100"}.get(r[0], "--" if x is None else f"${100 * x:.0f}$"), F4(D[n]["summary"]["holiday"][r[0]]["reward"])]
+        lines.append(" & ".join([r[1]] + cells) + " \\\\")
+    (OUT / "tab_other.tex").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    plt.rcParams.update({"font.size": 8, "font.family": "serif"})
+    fig, ax = plt.subplots(1, 2, figsize=(7.0, 2.75), gridspec_kw={"width_ratios": [1, 1.2]})
+    base, me, pc = J("other_networks_base.json"), J("robust_measure.json"), J("packet_centre.json")
+    cols = [("base", "original", base)] + [(n, lab, D[n]) for (n, _, _), lab in zip(OTHER_NETS, ("bursty\narrivals", "1 ms\nslots", "max-C/I\nscheduler"))]
+    low = -60
+    for g, lab, col, mk, dx in (("act:24", "24 points, chosen", "#C44E52", "o", -0.24), ("one:24", "same, one run each", "#DD8452", "D", -0.12), ("cal:24", "24 points, random", "#8C8C8C", "s", 0.0),
+                                ("cal:0", "no measurement", "k", "x", 0.12), ("xfer:24", "24 old points", "#4C72B0", "v", 0.24)):
+        first = True
+        for i, (_, _, d) in enumerate(cols):
+            v = (me["summary"]["week"]["smpc_cal:0"] if (i, g) == (0, "cal:0") else d["summary"]["week"].get(g, {})).get("share_of_informed_gain")
+            if v is None:
+                continue
+            y = 100 * v
+            ax[0].plot(i + dx, max(y, low + 5), mk, color=col, ms=4.5, label=lab if first else None); first = False
+            if y < low:
+                ax[0].annotate(f"${y:.0f}$", (i + dx, low + 5), xytext=(5, -1), textcoords="offset points", fontsize=7, color=col)
+    ax[0].axhline(0, color="k", lw=0.7, ls=":"); ax[0].axhline(100, color="k", lw=0.7, ls="--"); ax[0].set_ylim(low, 178); ax[0].set_yticks([-50, 0, 50, 100])
+    ax[0].set_ylabel("Share of informed gain (%)"); ax[0].legend(fontsize=6.3, frameon=False, loc="upper left", ncol=2, labelspacing=0.3, columnspacing=0.8, handletextpad=0.3)
+    ax[0].set_title("(a) Stochastic MPC on the corrected twin", fontsize=8)
+    ref = lambda t: 1e3 * (np.mean(t[0]) - np.mean(t[1]))
+    for g, lab, col, mk, dx in (("act:24", "MPC, 24 points", "#C44E52", "o", -0.25), ("calnet", "MAPPO, 24 points", "#C44E52", "^", -0.15), ("mappo", "MAPPO", "k", "s", -0.05),
+                                ("mixft", "distilled", "#4C72B0", "P", 0.05), ("one", "combined", "#55A868", "X", 0.15), ("res", "residual", "#8172B2", "d", 0.25)):
+        ys = []
+        for n, _, d in cols:
+            t = d["per_block"]["week"]
+            ys.append(ref((me["per_tile"]["week"]["cal"] if (n, g) == ("base", "calnet") else t[g], t["smpc"])))
+        ax[1].plot(np.arange(4) + dx, ys, mk, color=col, ms=4.5, label=lab)
+    ax[1].set_yscale("symlog", linthresh=1, linscale=0.5); ax[1].set_ylim(-300, 900); ax[1].set_yticks([-100, -10, -1, 0, 1, 10, 100]); ax[1].set_yticklabels(["$-100$", "$-10$", "$-1$", "0", "1", "10", "100"])
+    ax[1].axhline(0, color="k", lw=0.7, ls=":"); ax[1].set_ylabel("Reward minus plain MPC's ($10^{-3}$)")
+    ax[1].legend(fontsize=6.3, frameon=False, loc="upper left", ncol=3, labelspacing=0.3, columnspacing=0.8, handletextpad=0.3); ax[1].set_title("(b) Controllers on each network", fontsize=8)
+    for x in ax:
+        x.set_xticks(range(4)); x.set_xticklabels([c[1] for c in cols], fontsize=7); x.grid(lw=0.3, alpha=0.5, axis="y")
+        for v in (0.5, 1.5, 2.5):
+            x.axvline(v, color="0.85", lw=0.6)
+    fig.tight_layout(); fig.savefig(FIG / "other_networks.pdf"); plt.close(fig)
     return mac
 
 
@@ -1034,7 +1119,7 @@ def main():
     mac += macro("simuKnee", f"{100 * sw['knee_header_fix']:.0f}")          # the sweep repeated on the corrected simulator build
     mac += macro("surrKnee", f"{100 * sw['knee_p95_doubles_at_utilisation']['surrogate']:.0f}")
     mac += macro("simuRho", f"{sw['spearman_header_fix']:.2f}")
-    mac += packet_section() + robust_section()
+    mac += packet_section() + robust_section() + other_section()
     (OUT / "numbers.tex").write_text("% generated by src/unified/paper_numbers.py -- do not edit\n" + mac, encoding="utf-8")
     survey = ROOT / "papers" / "survey" / "generated"
     survey.mkdir(parents=True, exist_ok=True)

@@ -307,7 +307,21 @@ on the week (0.9738 against 0.9732) and ahead on the holiday window (0.9933 agai
 | ... trained further on the packet-level network | 0.9759 | 100% |
 
 Random perturbations teach caution, and this twin is already too cautious. A few measurements tell the controller which way the twin is wrong. The gain comes from the busier half of the blocks; in quiet cells the twin's error hardly matters.
-Limits: the measured points come from the same simulated network that judges the controllers, the correction's form was chosen after we had seen that network, and real measurements would be noisy.
+Limits: the measured points come from the same simulated network that judges the controllers, and real measurements would be noisy.
+
+**Does it hold on other networks?** (`src/unified/other_networks.py`) The correction's form was chosen after we had seen that network. So the test was repeated on three networks it was not designed on, with the questions and
+criteria committed before any of the 2,322 simulations ([Protocol_Other_Networks.md](Protocol_Other_Networks.md)). Stochastic MPC, 32 unseen blocks, held-out week, share of the full model's gain:
+
+| The MPC plans with a twin corrected by | Bursty traffic | 1 ms slots | Maximum-C/I scheduler |
+|---|---|---|---|
+| 24 chosen points of this network | 78% | 95% | 82% |
+| ... one simulation run each | 68% | 91% | 70% |
+| 24 random points | 58% | 70% | 72% |
+| 24 points of the original network | -191% | 29% | 34% |
+| no measurement (whole blocks only) | 23% | 13% | 14% |
+
+The correction is replicated on all three. Old measurements are worth little, and under bursts they are worse than none. The ranking of the learners is **not** replicated: every learner falls behind the stochastic MPC there, and the
+combined and distilled actors no longer lose to MAPPO. Statements about which learner is best at packet level therefore hold for the original network only.
 
 **A defect in Simu5G 1.7.0.** The downlink scheduler reserves four header bytes per grant, fewer than NR segment headers need, so the last byte of a segmented packet can be left waiting for the
 user's next packet. This inflated delays at low load (eMBB on 8 blocks at 15% load: 78 ms instead of 2.8 ms). `src/digital_twin/simu5g_scenario/header_fix.patch` corrects it; all packet-level results use the corrected build.
