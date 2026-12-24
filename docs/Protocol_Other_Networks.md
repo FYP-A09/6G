@@ -57,3 +57,11 @@ All answers are reported, whichever way they come out.
 A handful of runs were made to check that each variant works: what a saturated block carries, and one or two mid-load points for
 the slices. They showed half the rate per block on `slot`, and that the burst source had to have its pauses lengthened to keep the
 mean load. No surface was built, no correction fitted and no controller scored.
+
+## Results
+
+### Departures from the plan
+
+- The learner (question 8) is trained on all three networks, not only on `slot`: a seed takes five minutes, less than assumed.
+  Decided after the surfaces were built and before any controller was scored on them.
+- The simulations stopped once, when the disk ran low. The missing runs of `slot` and `maxci` were done afterwards with the same seeds; no run was repeated or dropped.
