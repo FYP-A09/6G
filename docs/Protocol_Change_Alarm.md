@@ -49,3 +49,26 @@ Unit: the block (32); two-sided Wilcoxon signed-rank test; Holm's correction ove
 All answers are reported, whichever way they come out.
 
 ## Results
+
+Run on 25 December 2026, all jobs as planned, no departures. File: `reports/unified/change_alarm.json`. "Share" is the part of the informed MPC's gain over the plain twin.
+
+| First four hours after a sudden change | Plain twin | `memory` | `alarm` | `short` | Informed | `alarm` - `memory` | p (Holm) |
+|---|---|---|---|---|---|---|---|
+| base to burst | 0.9314 | 0.9241 | 0.9326 | 0.9337 | 0.9357 | +0.0085 | <0.001 |
+| base to slot | 0.8216 | 0.8360 | 0.9065 | 0.8684 | 0.9263 | +0.0705 | <0.001 |
+| base to maxci | 0.9328 | 0.9370 | 0.9377 | 0.9383 | 0.9391 | +0.0007 | 0.40 |
+| burst to base | 0.9337 | 0.9387 | 0.9388 | 0.9396 | 0.9425 | +0.0001 | 1 |
+| slot to base | 0.9337 | 0.9262 | 0.9347 | 0.9350 | 0.9421 | +0.0085 | 0.001 |
+| maxci to base | 0.9337 | 0.9407 | 0.9408 | 0.9408 | 0.9424 | +0.0000 | 1 |
+
+1. **Main question: the pass mark is not met.** `alarm` beats `memory` significantly after three of the six changes; four were required. It is worse in none. The three are the changes to and from long slots and the one to bursts.
+2. **Is the harm gone? Yes, on average.** `alarm` is at least level with the plain twin after all six changes, whereas `memory` is worse after two (-0.0073 to bursts, -0.0075 from long slots back to the original). After the change to bursts the lead of `alarm` over the plain twin
+   (+0.0011) is not significant (10 of 32 blocks).
+3. **Its price is small.** Without a change `alarm` keeps 99.8%, 99%, 98% and 98% of what `memory` gains (`base`, `burst`, `slot`, `maxci`). False alarms per block and day: 0.02, 0.11, 2.44 and 0.07; with long slots the alarm is not reliable, and it costs 0.0013 there (p < 0.001).
+4. **Is an alarm needed? Hardly.** (a) From the change to the end of day 50 it beats `short` significantly only after the change to long slots (+0.0022, Holm p < 0.001) and is level after the other five; in the first four hours after the change to bursts `short` is even better (0.0011, Holm p = 0.015).
+   (b) Without a change the two are level on three networks and `short` is slightly better with long slots (0.0004, p = 0.04, not corrected). `short` recovers 91%, 92%, 90% and 92% of the informed gain, `memory` 99%, 96%, 92% and 94%.
+5. **Slow drift.** All three learners beat the plain twin on all three drifts. `alarm` beats `memory` only on the drift to long slots (+0.0028, Holm p < 0.001) and is not better than `short` on any.
+
+In short: the harm after a change comes from remembering for too long. Forgetting after three hours removes it almost as well as an alarm does, for one to eight points of the gain in stable operation. The alarm pays off only when the network changes drastically.
+
+Limits: as in the earlier study; in addition, one noise seed, and the drift is an interpolation between two simulated networks, not a simulated process.
