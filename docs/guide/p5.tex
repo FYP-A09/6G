@@ -71,6 +71,7 @@ These are results, not failures: each one saves somebody else the detour. A comm
 \begin{itemize}
 \item \textbf{Slice Twin} (\file{app/slice_twin}, on the website): one real day, 100 cells or the whole city, three controllers, injected incidents, in the style of Cisco Packet Tracer.
 \item \textbf{Interactive twin} (\file{demo/index.html}): the city's demand, forecast and error by the hour, and the 25 cells decision by decision under seven controllers, including MAPPO with and without the gate.
+\item \textbf{Watch the twin correct itself} (\file{demo/self_twin/index.html}): the network changes at noon; belief against truth, every ten minutes.
 \item \textbf{Results dashboard and brief} on \url{https://fyp-a09.github.io/6G/}.
 \end{itemize}
 \begin{center}\includegraphics[width=0.86\linewidth]{slice_twin_city_dark.png}\captionof{figure}{Slice Twin, city view.}\end{center}
@@ -145,7 +146,7 @@ Tested on real traffic with simulated radio & ``Tested on a real 6G network'' \\
 \item A closed loop inside a packet-level simulator with mobility, then a testbed with real radio.
 \item Another city. A first candidate is the Trentino part of the same open dataset.
 \item Probabilistic forecasts whose uncertainty the learner can use.
-\item A self-correcting twin that notices a change and forgets faster, tested on slow drift.
+\item The self-correcting twin on live measurements.
 \item Measurements that choose the slice as well as the operating point.
 \end{itemize}
 

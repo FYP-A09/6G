@@ -397,6 +397,97 @@ def self_section():
     return mac
 
 
+def alarm_section():
+    """Macros, table and figure for change_alarm.py (a learner that notices a change) and macros for surface_check.py (is the table right?)."""
+    D, C = J("change_alarm.json"), J("surface_check.json")
+    sg, pv = lambda x, d=4: f"{x:+.{d}f}", lambda p: "<0.001" if p < 0.001 else (f"={p:.3f}" if p < 0.1 else f"={p:.2f}")
+    nk = {"base": "Ba", "burst": "Bu", "slot": "Sl", "maxci": "Mx"}
+    nm = {"memory": "Mem", "alarm": "Al", "short": "Sh", "plain": "Pl", "informed": "Inf", "smpc": "Pl", "smpc_informed": "Inf"}
+    mac = macro("caTau", D["tau"]) + macro("caShort", D["short"])
+    for n, x in D["stay"].items():
+        for g, v in x["reward"].items():
+            mac += macro(f"ca{nk[n]}{nm[g]}", f"{v:.4f}")
+        for g, v in x["share"].items():
+            mac += macro(f"ca{nk[n]}{nm[g]}Share", f"{100 * v:.0f}")
+        for c, v in x["comparisons"].items():
+            a, b = c.split("-")
+            mac += macro(f"ca{nk[n]}{nm[a]}Vs{nm[b]}", sg(v["mean"])) + macro(f"ca{nk[n]}{nm[a]}Vs{nm[b]}Tiles", f"{v['blocks_above']}/32") + macro(f"ca{nk[n]}{nm[a]}Vs{nm[b]}P", pv(v["p"]))
+        mac += macro(f"ca{nk[n]}Rate", f"{x['alarms_per_block_day']:.2f}")
+    rows, lab = [], {"base": "Original", "burst": "Bursty", "slot": "1~ms slots", "maxci": "Max-C/I"}
+    for c, x in D["change"].items():
+        kind, a, b = c.split("_")
+        k = ("S" if kind == "sudden" else "D") + nk[a] + nk[b]
+        for w, W in (("first_4h", "Four"), ("all", "All")):
+            for g, v in x[w]["reward"].items():
+                mac += macro(f"ca{k}{nm[g]}{W}", F4(v))
+            for q, v in x[w]["comparisons"].items():
+                i, j = q.split("-")
+                mac += macro(f"ca{k}{nm[i]}Vs{nm[j]}{W}", sg(v["mean"])) + macro(f"ca{k}{nm[i]}Vs{nm[j]}{W}Tiles", f"{v['blocks_above']}/32")
+            for q in ("alarm-memory", "alarm-short"):
+                h = D["holm"].get(f"{kind}_{w}_{q}", {})
+                if c in h:
+                    mac += macro(f"ca{k}{nm[q.split('-')[0]]}Vs{nm[q.split('-')[1]]}{W}Holm", pv(h[c]))
+        f = [i for i in x["intervals_to_first_alarm"] if i is not None]
+        mac += macro(f"ca{k}Heard", len(f)) + macro(f"ca{k}Delay", f"{10 * np.median(f):.0f}" if f else "--")
+        head = f"{lab[a]} to {lab[b][0].lower() + lab[b][1:] if b != 'maxci' else lab[b]}"
+        rows.append(" & ".join(["Drift: " + head[0].lower() + head[1:] if kind == "drift" else head] + ([F4(x["first_4h"]["reward"][g]) for g in ("plain", "memory", "short", "alarm", "informed")] if kind == "sudden" else ["--"] * 5)
+                               + [F4(x["all"]["reward"][g]) for g in ("plain", "memory", "short", "alarm", "informed")]) + " \\\\" + ("\n\\midrule" if c == "sudden_maxci_base" else ""))
+    (OUT / "tab_alarm.tex").write_text("\n".join(rows) + "\n", encoding="utf-8")
+    pc = lambda v: f"{100 * v:.1f}"
+    for k, x in (("All", C["all"]), ("E", C["class"]["embb"]), ("U", C["class"]["urllc"]), ("M", C["class"]["mmtc"]), ("Plain", C["controller"]["smpc"]), ("Corr", C["controller"]["corrected"]), ("Mappo", C["controller"]["mappo"])):
+        mac += macro(f"ck{k}", pc(x["agree"])) + macro(f"ck{k}N", x["decisions"]) + macro(f"ck{k}Kind", x["too_kind"]) + macro(f"ck{k}Strict", x["too_strict"]) + macro(f"ck{k}Err", pc(x["median_abs_error"])) \
+            + macro(f"ck{k}Bias", f"{100 * x['bias']:+.1f}") + macro(f"ck{k}Single", pc(x["single_run_agrees_with_the_others"]))
+
+    # the harder cases of surface_check.py, and full_verdict.py: the learner told whether the traffic was carried, too
+    X, V = J("surface_check_edge.json"), J("full_verdict.json")
+    b = X["band"]
+    mac += macro("ceN", X["all"]["decisions"]) + macro("ceAgree", f"{100 * X['all']['agree']:.0f}") + macro("ceSingle", f"{100 * X['all']['single_run_agrees_with_the_others']:.0f}") \
+        + macro("ceKind", X["all"]["too_kind"]) + macro("ceStrict", X["all"]["too_strict"]) + macro("ceErr", f"{100 * X['all']['median_abs_error']:.0f}")
+    for c, C1 in (("embb", "E"), ("urllc", "U"), ("mmtc", "M")):
+        mac += macro(f"ce{C1}Agree", f"{100 * X['class'][c]['agree']:.0f}") + macro(f"ce{C1}Band", f"{100 * sum(s['share_of_all_decisions'] for s in b[c].values()):.1f}") \
+            + macro(f"ce{C1}Changed", f"{100 * sum(s['verdicts_changed'] for s in b[c].values()):.2f}")
+    from unified.env import ModelConfig
+    cfg = ModelConfig()                                             # what the changed verdicts are worth: SLA weight times slice weight times share of verdicts
+    worth = cfg.w_sla * sum(w * sum(s["verdicts_changed"] for s in b[c].values()) for w, c in zip(cfg.slice_weight, ("embb", "urllc", "mmtc")))
+    mac += macro("ceWorth", f"{worth:.4f}") + macro("ceUAbove", f"{b['urllc']['above']['disagree']} of {b['urllc']['above']['decisions']}")
+    top = np.array([max(r["new_ms"] / {"embb": 50, "urllc": 5, "mmtc": 100}[r["cls"]] for r in C["rows"])])
+    mac += macro("ckTop", f"{100 * top[0]:.0f}")
+    for n in ("base", "burst", "slot", "maxci"):
+        x = V[n]["week"]; d = x["comparisons"]["full-delay"]
+        mac += macro(f"fv{nk[n]}Old", f"{100 * x['share']['delay']:.0f}") + macro(f"fv{nk[n]}New", f"{100 * x['share']['full']:.0f}") + macro(f"fv{nk[n]}Diff", sg(d["mean"], 5)) \
+            + macro(f"fv{nk[n]}Tiles", d["blocks_above"]) + macro(f"fv{nk[n]}Holm", pv(V["holm_week"][n]))
+
+    for a, A in (("delay", "Old"), ("full", "New")):
+        z = V["belief"][a]
+        mac += macro(f"fvBusy{A}", f"{100 * z['busiest_block']:.0f}") + macro(f"fvOver{A}", f"{100 * z['share_over_by_5_points']:.0f}" if z["share_over_by_5_points"] >= 0.01 else "$<$1")
+    mac += macro("fvTruth", f"{100 * V['belief']['truth']:.0f}")
+
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    plt.rcParams.update({"font.size": 8, "font.family": "serif"})
+    fig, ax = plt.subplots(1, 3, figsize=(7.2, 2.35), gridspec_kw={"width_ratios": [1.5, 1, 1]})
+    sud = [c for c in D["change"] if c.startswith("sudden")]
+    st = {"memory": ("one day of memory", "#C44E52", "o", "-"), "short": ("3 h of memory", "#DD8452", "D", "-."), "alarm": ("alarm", "#4C72B0", "s", "-"), "informed": ("informed", "0.5", "_", "--")}
+    for i, (g, (l, col, mk, _)) in enumerate(st.items()):
+        ax[0].plot(np.arange(6) + 0.18 * (i - 1.5), [1e3 * (D["change"][c]["first_4h"]["reward"][g] - D["change"][c]["first_4h"]["reward"]["plain"]) for c in sud], mk, color=col, ms=4 if mk != "_" else 7, mew=1.6 if mk == "_" else 0.5)
+    ax[0].axhline(0, color="k", lw=0.7, ls=":"); ax[0].set_yscale("symlog", linthresh=5, linscale=0.8); ax[0].set_yticks([-20, -5, 0, 5, 20, 100]); ax[0].set_yticklabels(["-20", "-5", "0", "5", "20", "100"]); ax[0].set_ylim(-20, 160); ax[0].minorticks_off()
+    sh = {"base": "orig.", "burst": "bursty", "slot": "1 ms", "maxci": "C/I"}
+    ax[0].set_xticks(range(6)); ax[0].set_xticklabels([f"{sh[c.split('_')[1]]}\nto {sh[c.split('_')[2]]}" for c in sud]); ax[0].set_ylabel("Gain over plain twin ($10^{-3}$)", fontsize=7)
+    ax[0].set_title("(a) First four hours after a change", fontsize=8)
+    for a, c, ti in ((ax[1], "sudden_base_burst", "(b) To bursty, noon of day 48"), (ax[2], "sudden_base_slot", "(c) To 1 ms slots")):
+        h = D["change"][c]["hourly"]
+        for g, (l, col, _, ls) in st.items():
+            a.plot(np.arange(36) + 0.5, 1e3 * (np.array(h[g]) - np.array(h["plain"]))[:36], color=col, ls=ls, lw=1.1, label=l)
+        a.axvline(12, color="k", lw=0.6); a.axhline(0, color="k", lw=0.6, ls=":"); a.set_xticks([0, 12, 24, 36]); a.set_xlabel("Hours since the start of day 48", fontsize=7); a.set_title(ti, fontsize=8)
+    for x in ax:
+        x.grid(lw=0.3, alpha=0.5, axis="y"); x.tick_params(labelsize=6.5)
+    fig.subplots_adjust(left=0.07, right=0.995, top=0.9, bottom=0.31, wspace=0.24)
+    fig.legend(*ax[1].get_legend_handles_labels(), ncol=4, fontsize=6.5, frameon=False, loc="lower center", bbox_to_anchor=(0.5, -0.02))
+    fig.savefig(FIG / "change_alarm.pdf"); plt.close(fig)
+    return mac
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     FIG.mkdir(parents=True, exist_ok=True)
@@ -1188,7 +1279,7 @@ def main():
     mac += macro("simuKnee", f"{100 * sw['knee_header_fix']:.0f}")          # the sweep repeated on the corrected simulator build
     mac += macro("surrKnee", f"{100 * sw['knee_p95_doubles_at_utilisation']['surrogate']:.0f}")
     mac += macro("simuRho", f"{sw['spearman_header_fix']:.2f}")
-    mac += packet_section() + robust_section() + other_section() + self_section()
+    mac += packet_section() + robust_section() + other_section() + self_section() + alarm_section()
     (OUT / "numbers.tex").write_text("% generated by src/unified/paper_numbers.py -- do not edit\n" + mac, encoding="utf-8")
     survey = ROOT / "papers" / "survey" / "generated"
     survey.mkdir(parents=True, exist_ok=True)

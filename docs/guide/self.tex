@@ -38,5 +38,44 @@ Better than the plain twin on all four networks (Holm-corrected $p\scBaHolm$, $\
 \end{enumerate}
 
 \begin{warn}[The price of memory]
-After the change to bursts the learner is \emph{worse than an uncorrected twin} for four hours ($\smBuFirstHour$ in the first), because it still believes a day of old evidence. By the next day it is back at \smBuSelfShareOne\%, \smSlSelfShareOne\% and \smMxSelfShareOne\% of the gain. The verdicts also come from the same simulated network that scores the controller. A live network, and slow drift, are untested.
+After the change to bursts the learner is \emph{worse than an uncorrected twin} for four hours ($\smBuFirstHour$ in the first), because it still believes a day of old evidence. By the next day it is back at \smBuSelfShareOne\%, \smSlSelfShareOne\% and \smMxSelfShareOne\% of the gain. The verdicts also come from the same simulated network that scores the controller. A live network is untested.
 \end{warn}
+
+\subsection{Can it notice the change?}
+\textbf{The idea.} Those four bad hours come from trusting yesterday's evidence. Two remedies were tested, again with the plan published first. The \textbf{alarm} asks after every interval whether the last few verdicts contradict the current belief; if so, it throws away everything older. The \textbf{short memory} is what an engineer would try first: remember three hours instead of a day.
+
+\begin{center}\small
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+\textbf{First four hours after} & \textbf{Uncorrected} & \textbf{One day} & \textbf{Three hours} & \textbf{Alarm} & \textbf{Perfect model} \\
+\midrule
+original to bursts & \caSBaBuPlFour & \caSBaBuMemFour & \caSBaBuShFour & \caSBaBuAlFour & \caSBaBuInfFour \\
+original to 1 ms slots & \caSBaSlPlFour & \caSBaSlMemFour & \caSBaSlShFour & \caSBaSlAlFour & \caSBaSlInfFour \\
+original to max C/I & \caSBaMxPlFour & \caSBaMxMemFour & \caSBaMxShFour & \caSBaMxAlFour & \caSBaMxInfFour \\
+bursts to original & \caSBuBaPlFour & \caSBuBaMemFour & \caSBuBaShFour & \caSBuBaAlFour & \caSBuBaInfFour \\
+1 ms slots to original & \caSSlBaPlFour & \caSSlBaMemFour & \caSSlBaShFour & \caSSlBaAlFour & \caSSlBaInfFour \\
+max C/I to original & \caSMxBaPlFour & \caSMxBaMemFour & \caSMxBaShFour & \caSMxBaAlFour & \caSMxBaInfFour \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{warn}[The alarm failed its own test]
+It had to beat one day of memory clearly after four of the six changes. It did after three. It does remove the harm on average, but so does the short memory, which is simpler. The alarm is clearly ahead only after the change to 1 ms slots.
+\end{warn}
+
+\textbf{What we learned.} The problem was remembering for too long, not the missing detector. Three hours of memory cost a little in quiet times (\caBaShShare\%, \caBuShShare\%, \caSlShShare\% and \caMxShShare\% of the gain instead of \caBaMemShare\%, \caBuMemShare\%, \caSlMemShare\% and \caMxMemShare\%). Slow drift is followed by all three.
+
+\subsection{Was it told enough?}
+Building the demo page turned up something odd. With the max C/I scheduler, the twin of the busiest area believed that an mMTC slice is safe up to \fvBusyOld\% load. The truth is \fvTruth\%. The cause: the twin was told only whether the \emph{delay} target was met, not whether the traffic was \emph{carried}. Packets that never arrive have no delay, so everything looked fine.
+
+Told both, it believes \fvBusyNew\%. The score hardly changes ($\fvMxDiff$, not significant), because slices are seldom loaded that far. Because we found the gap in the test results, we report this as a follow-up and not as an independent test.
+
+\subsection{Is the judge right?}
+Every packet-level score reads a table: we simulated many slice sizes and loads, and look up what lies between them. So we checked the table against new simulations of decisions the controllers really made.
+\begin{itemize}
+\item \textbf{\ckAllN{} random decisions:} the table was right every time. But these were easy; no delay came above \ckTop\% of its target.
+\item \textbf{\ceN{} decisions close to the limit:} right in \ceAgree\%. A single run of the simulator gets \ceSingle\%, so the table missed the mark we had set. It is mostly too strict.
+\end{itemize}
+Only \ceUBand\% to \ceEBand\% of all decisions are that close. The error is worth about \ceWorth{} of reward, so \emph{do not read anything into packet-level differences that small}.
+
+\textbf{To show it live}, open \file{demo/self_twin/index.html} or \url{https://fyp-a09.github.io/6G/self-twin/}: choose a network, press play, and watch belief and truth move apart at noon.

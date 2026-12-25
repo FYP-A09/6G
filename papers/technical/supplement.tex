@@ -285,7 +285,7 @@ Table~\ref{tab:others} gives the values behind Section~\ref{sec:others} of the m
 \section{The Self-Correcting Twin}
 \label{sec:selfsup}
 
-Tables~\ref{tab:self} and~\ref{tab:selfchange} give the values behind Section~\ref{sec:self} of the main paper. The protocol, \texttt{docs/Protocol\_Self\_Correcting\_Twin.md} in the repository, was committed before any run on a test block or test day; the answers to its five questions are recorded below it, and there were no departures. The variant \emph{bold} breaks ties between equally good models toward the one that allows the most load, \emph{canary} does so in one cell of the block at a time, changing every hour. In the design runs on the training cells all three variants and memories of half a day, one day and three days came within 0.0012 of the informed MPC, so the simplest was made the main one. The learner runs with three noise seeds, the variants with one.
+Tables~\ref{tab:self} and~\ref{tab:selfchange} give the values behind Section~\ref{sec:self} of the main paper. The protocol, \texttt{docs/Protocol\_Self\_Correcting\_Twin.md} in the repository, was committed before any run on a test block or test day; the answers to its five questions are recorded below it, and there were no departures. The variant \emph{bold} breaks ties between equally good models toward the one that allows the most load, \emph{canary} does so in one cell of the block at a time, changing every hour. In the design runs on the training cells all three variants and memories of half a day, one day and three days came within 0.0012 of the informed MPC, so the simplest was made the main one. The learner runs with three noise seeds, the variants with one. The informed MPC is a reference, not a bound, since it plans one step ahead on forecast scenarios: on the first day on the original network the learner is 0.0003 ahead of it.
 
 \begin{table*}[t]
 \caption{A Twin Corrected From Its Own Operation: Mean Daily Reward on \pcTiles{} Unseen Blocks}
@@ -322,6 +322,37 @@ Tables~\ref{tab:self} and~\ref{tab:selfchange} give the values behind Section~\r
 \\[2pt]
 \footnotesize The last two are told of the change at once, the learner is not.
 \end{table}
+
+\section{A Learner That Notices a Change}
+\label{sec:alarmsup}
+
+The protocol, \texttt{docs/Protocol\_Change\_Alarm.md}, was committed before any run on a test block or test day, and there were no departures. The threshold (\caTau{}) is the smallest without a false alarm in 14 training days on the original network, and \caShort{} intervals is the best of four short memories under synthetic changes, made by reading the original surface at other loads; the three other networks were not used in the design. Table~\ref{tab:alarm} and Fig.~\ref{fig:alarm} give the results. The alarm sounds within \caSBaSlDelay~minutes (median) in \caSBaSlHeard{} of the \pcTiles{} blocks after the change to long slots, but only in \caSMxBaHeard{} blocks when the network turns from maximum-C/I to the original one: most blocks see no verdict that contradicts their model, and little is lost there. Without a change there are \caBaRate, \caBuRate, \caSlRate{} and \caMxRate{} false alarms per block and day on the original, bursty, long-slot and maximum-C/I networks. The high rate with long slots costs $\caSlAlVsMem$ against the day of memory. On the drift to long slots the alarm is ahead of the day of memory by $\caDBaSlAlVsMemAll$; on the other two drifts the three learners differ by less than 0.0003.
+
+\begin{table*}[t]
+\caption{Sudden Changes and Slow Drift: Mean Reward on \pcTiles{} Unseen Blocks, by What the Learner Remembers}
+\label{tab:alarm}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4.2pt}
+\begin{tabular}{lcccccccccc}
+\toprule
+ & \multicolumn{5}{c}{\textbf{First four hours}} & \multicolumn{5}{c}{\textbf{To the end of day 50}} \\
+\cmidrule(lr){2-6}\cmidrule(lr){7-11}
+\textbf{Change} & \textbf{Plain} & \textbf{One day} & \textbf{3 hours} & \textbf{Alarm} & \textbf{Informed} & \textbf{Plain} & \textbf{One day} & \textbf{3 hours} & \textbf{Alarm} & \textbf{Informed} \\
+\midrule
+\tabinput{generated/tab_alarm.tex}
+\bottomrule
+\end{tabular}
+\\[2pt]
+\footnotesize Sudden changes happen at noon of day 48; drifts run from the start of day 48 to the end of day 49 and are scored from the start of day 48.
+\end{table*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.94\textwidth]{figures/change_alarm.pdf}
+\caption{Gain over the MPC on the plain twin after a sudden change of network (symmetric logarithmic scale in (a)). (a) First four hours after each of the six changes. (b), (c) Hour by hour for two of them; the vertical line marks the change.}
+\label{fig:alarm}
+\end{figure*}
 
 \section{Energy-Aware Slicing}
 \label{sec:energy}

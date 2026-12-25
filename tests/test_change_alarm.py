@@ -39,6 +39,18 @@ def test_alarm_after_a_change_and_only_for_the_slice_that_changed():
     assert (L.err == np.sum([h.astype(int) for h in L.hist], axis=0)).all()     # the running count matches what is left
 
 
+def test_traffic_that_is_not_carried_counts_as_a_missed_verdict():
+    from unified import full_verdict as fv
+    a, b, rng = fv.Full(ONE, "careful"), sc.Learner(ONE, "careful"), np.random.default_rng(3)
+    for _ in range(30):
+        n, rho = rng.integers(2, 17, (25, 3)).astype(float), rng.uniform(0.4, 1.0, (25, 3))
+        # delays look fine at every load, but nothing above 80% is carried in full
+        info = {"allocated_blocks": n, "utilisation": rho, "latency_p95_ms": np.full((25, 3), 0.1), "demand_mbps": rho, "served": np.minimum(rho, 0.79)}
+        a.observe(info, CFG); b.observe(info, CFG)
+    top = lambda L: L.lim / (L.theta[0][0] * (1 + L.theta[1][0] / 10))
+    assert np.allclose(top(a), 0.79, atol=0.04) and (top(b) > 0.9).all()
+
+
 def test_blend_starts_and_ends_at_the_two_networks():
     a, b = ps.PacketQoS(), ca.Stretched((1.35, 1.35, 1.35))
     rng, cap = np.random.default_rng(0), np.full(25, 100.0)

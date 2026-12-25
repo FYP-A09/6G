@@ -21,6 +21,9 @@
 | Remedies for the twin's error: ensembles of twins, and a twin corrected with a few measurements | `robust_block.json` (training block), `robust_centre.json` and `robust_measure.json` (32 unseen blocks) |
 | The correction on three other packet-level networks (`docs/Protocol_Other_Networks.md`) | `packet_surface_{burst,slot,maxci}.json` (surfaces), `other_networks_{base,burst,slot,maxci}.json` (scores; `base` is the check on the original network) |
 | The twin that corrects itself in operation (`docs/Protocol_Self_Correcting_Twin.md`) | `self_correcting.json` (`stay`: four networks, 16 days; `change`: a new network from noon of day 48) |
+| An alarm or a shorter memory for that twin (`docs/Protocol_Change_Alarm.md`) | `change_alarm.json` (`stay`: no change; `change`: six sudden changes and three drifts) |
+| The same twin told the whole SLA verdict, delay and carried traffic (`full_verdict.py`, follow-up) | `full_verdict.json` |
+| The packet-level table checked on 270 decisions of the controllers (`surface_check.py`) | `surface_check.json`; near the limit: `surface_check_edge.json`; the decisions: `surface_check*_points.json` |
 | Packet-level network and re-scoring of every controller | `packet_surface.json`, `packet_control.json`, `packet_centre.json`, `packet_gate.json`, `packet_why.json`; `simu5g_sweep.json` (`rows_header_fix` = corrected simulator build) |
 | Ten-seed comparison and statistics | `paper_stats.json`, `stats_extra.json`, `budget.json` |
 | Optimisers | `mpc_baseline.json`, `uq_mpc.json`, `smpc.json`, `smpc_city.json` |

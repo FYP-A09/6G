@@ -123,7 +123,31 @@ def main():
     <p class="cap">The network then changes at noon without warning. Share of the full model's gain recovered by the learner:</p>
     {table(["Original network becomes", "That afternoon", "The next day"], sd, set())}
     <div class="note">It beat the uncorrected twin on all four networks and was never worse on average while the network stayed the same. The memory of one day has a price: after the change to bursty traffic it does worse than an uncorrected twin for four hours (a negative share is a loss).</div>
-    <p class="cap">Stochastic MPC on 32 unseen city blocks. What the twin observes comes from the same simulated network that scores it, with noise added. Questions and answers: docs/Protocol_Self_Correcting_Twin.md. File: self_correcting.json.</p>
+    <p class="cap">Stochastic MPC on 32 unseen city blocks. What the twin observes comes from the same simulated network that scores it, with noise added. Questions and answers: docs/Protocol_Self_Correcting_Twin.md. File: self_correcting.json. <a href="../self-twin/">Watch it hour by hour</a></p>
+  </section>"""
+    ca, cn = J("change_alarm.json")["change"], {"base": "original", "burst": "bursty", "slot": "1 ms slots", "maxci": "maximum-C/I"}
+    cr = []
+    for c, x in ca.items():
+        kind, a, b = c.split("_")
+        if kind == "sudden":
+            r = x["first_4h"]["reward"]
+            cr.append([f"{cn[a][0].upper() + cn[a][1:]} to {cn[b]}"] + [f"{1e3 * (r[g] - r['plain']):+.1f}" for g in ("memory", "short", "alarm", "informed")])
+    c1 += f"""
+
+  <section class="card">
+    <div><h2>Can it notice a change? The alarm failed its own test</h2><p class="cap">After a sudden change the twin trusts old evidence. We compared an alarm that drops outdated evidence with simply remembering three hours instead of a day. Shown: gain over the uncorrected twin in the first four hours, in thousandths of reward.</p></div>
+    {table(["Sudden change", "One day of memory", "Three hours of memory", "Alarm", "Full packet-level model"], cr, set())}
+    <div class="note">The alarm had to beat one day of memory clearly after four of the six changes. It did after three. On average both remedies remove the loss, and the short memory is simpler. The alarm is clearly ahead only when the network turns to 1 ms slots.</div>
+    <p class="cap">Stochastic MPC on 32 unseen city blocks. Questions, pass mark and answers: docs/Protocol_Change_Alarm.md. File: change_alarm.json.</p>
+  </section>"""
+    ck, ce = J("surface_check.json")["all"], J("surface_check_edge.json")["all"]
+    c1 += f"""
+
+  <section class="card">
+    <div><h2>Is the packet-level judge right?</h2><p class="cap">Packet-level scores read a table of simulations and look up what lies in between. We simulated decisions the controllers really made, with new random seeds, and compared the verdicts.</p></div>
+    {table(["Decisions", "Number", "Table right", "One simulator run right", "Mark set beforehand"], [["Random", ck["decisions"], f"{100 * ck['agree']:.0f}%", f"{100 * ck['single_run_agrees_with_the_others']:.0f}%", "95%: met"], ["Within 10% of the limit", ce["decisions"], f"{100 * ce['agree']:.0f}%", f"{100 * ce['single_run_agrees_with_the_others']:.0f}%", "at most 5 points behind one run: missed"]], set())}
+    <div class="note">The random cases were easy: no delay came above 65% of its target. Close to the limit the table is mostly too strict. Under 2% of decisions are that close, so the effect is about 0.0005 of reward, and we do not interpret differences that small.</div>
+    <p class="cap">Original network, day 47. Files: surface_check.json, surface_check_edge.json.</p>
   </section>"""
     q = ps["controllers"]
     lab = {"maddpg_shared": "Shared MADDPG (off-policy)", "ippo": "IPPO", "mappo": "MAPPO"}

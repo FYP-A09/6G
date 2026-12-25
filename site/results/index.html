@@ -99,7 +99,21 @@ svg .axis { stroke: var(--axis); stroke-width: 1; }
     <p class="cap">The network then changes at noon without warning. Share of the full model's gain recovered by the learner:</p>
     <div class="tablewrap"><table><thead><tr><th>Original network becomes</th><th class=n>That afternoon</th><th class=n>The next day</th></tr></thead><tbody><tr><td>Bursty traffic</td><td class=n>-18%</td><td class=n>91%</td></tr><tr><td>1 ms slots</td><td class=n>25%</td><td class=n>86%</td></tr><tr><td>Maximum-C/I scheduler</td><td class=n>86%</td><td class=n>95%</td></tr></tbody></table></div>
     <div class="note">It beat the uncorrected twin on all four networks and was never worse on average while the network stayed the same. The memory of one day has a price: after the change to bursty traffic it does worse than an uncorrected twin for four hours (a negative share is a loss).</div>
-    <p class="cap">Stochastic MPC on 32 unseen city blocks. What the twin observes comes from the same simulated network that scores it, with noise added. Questions and answers: docs/Protocol_Self_Correcting_Twin.md. File: self_correcting.json.</p>
+    <p class="cap">Stochastic MPC on 32 unseen city blocks. What the twin observes comes from the same simulated network that scores it, with noise added. Questions and answers: docs/Protocol_Self_Correcting_Twin.md. File: self_correcting.json. <a href="../self-twin/">Watch it hour by hour</a></p>
+  </section>
+
+  <section class="card">
+    <div><h2>Can it notice a change? The alarm failed its own test</h2><p class="cap">After a sudden change the twin trusts old evidence. We compared an alarm that drops outdated evidence with simply remembering three hours instead of a day. Shown: gain over the uncorrected twin in the first four hours, in thousandths of reward.</p></div>
+    <div class="tablewrap"><table><thead><tr><th>Sudden change</th><th class=n>One day of memory</th><th class=n>Three hours of memory</th><th class=n>Alarm</th><th class=n>Full packet-level model</th></tr></thead><tbody><tr><td>Original to bursty</td><td class=n>-7.3</td><td class=n>+2.2</td><td class=n>+1.1</td><td class=n>+4.3</td></tr><tr><td>Original to 1 ms slots</td><td class=n>+14.5</td><td class=n>+46.9</td><td class=n>+85.0</td><td class=n>+104.7</td></tr><tr><td>Original to maximum-C/I</td><td class=n>+4.3</td><td class=n>+5.5</td><td class=n>+5.0</td><td class=n>+6.4</td></tr><tr><td>Bursty to original</td><td class=n>+5.0</td><td class=n>+5.9</td><td class=n>+5.1</td><td class=n>+8.8</td></tr><tr><td>1 ms slots to original</td><td class=n>-7.5</td><td class=n>+1.2</td><td class=n>+1.0</td><td class=n>+8.3</td></tr><tr><td>Maximum-C/I to original</td><td class=n>+7.0</td><td class=n>+7.1</td><td class=n>+7.0</td><td class=n>+8.7</td></tr></tbody></table></div>
+    <div class="note">The alarm had to beat one day of memory clearly after four of the six changes. It did after three. On average both remedies remove the loss, and the short memory is simpler. The alarm is clearly ahead only when the network turns to 1 ms slots.</div>
+    <p class="cap">Stochastic MPC on 32 unseen city blocks. Questions, pass mark and answers: docs/Protocol_Change_Alarm.md. File: change_alarm.json.</p>
+  </section>
+
+  <section class="card">
+    <div><h2>Is the packet-level judge right?</h2><p class="cap">Packet-level scores read a table of simulations and look up what lies in between. We simulated decisions the controllers really made, with new random seeds, and compared the verdicts.</p></div>
+    <div class="tablewrap"><table><thead><tr><th>Decisions</th><th class=n>Number</th><th class=n>Table right</th><th class=n>One simulator run right</th><th class=n>Mark set beforehand</th></tr></thead><tbody><tr><td>Random</td><td class=n>270</td><td class=n>100%</td><td class=n>100%</td><td class=n>95%: met</td></tr><tr><td>Within 10% of the limit</td><td class=n>96</td><td class=n>86%</td><td class=n>94%</td><td class=n>at most 5 points behind one run: missed</td></tr></tbody></table></div>
+    <div class="note">The random cases were easy: no delay came above 65% of its target. Close to the limit the table is mostly too strict. Under 2% of decisions are that close, so the effect is about 0.0005 of reward, and we do not interpret differences that small.</div>
+    <p class="cap">Original network, day 47. Files: surface_check.json, surface_check_edge.json.</p>
   </section>
 
   <section class="card">

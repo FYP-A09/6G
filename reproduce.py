@@ -158,6 +158,7 @@ STAGES = [
     Stage("selfcorrect", "The twin that corrects itself in operation, on four networks and through a change (docs/Protocol_Self_Correcting_Twin.md)",
           [py("self_correcting.py", "test", 4)], [REP + "self_correcting.json"], hours=0.8),
     Stage("alarm", "The self-correcting twin that notices a change (docs/Protocol_Change_Alarm.md)", [py("change_alarm.py", "test", 4)], [REP + "change_alarm.json"], hours=0.3),
+    Stage("fullverdict", "The same twin told the whole SLA verdict (follow-up)", [py("full_verdict.py", "test", 4)], [REP + "full_verdict.json"], hours=0.2),
     Stage("selfdemo", "Data for the page that shows the twin correcting itself", [py("self_demo_export.py")], ["demo/self_twin/data.js"], hours=0.05),
     Stage("numbers", "Paper tables, macros and figures from the JSON reports", [py("paper_numbers.py")],
           ["papers/technical/generated/numbers.tex"], hours=0.05),

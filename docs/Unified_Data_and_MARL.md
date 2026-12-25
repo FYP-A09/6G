@@ -334,7 +334,35 @@ Questions and code were committed before the test ([Protocol_Self_Correcting_Twi
 | The next day | | 91% | 86% | 95% |
 
 It is never worse than the plain twin on average while the network stays the same. After a change it pays for its memory: under bursts it is worse than the uncorrected twin for four hours. Exploring helps only with 1 ms slots.
-Limits: the verdicts come from the surfaces that also score it (with noise added), every slice's delay is assumed to be observed, and slow drift was not tested.
+Limits: the verdicts come from the surfaces that also score it (with noise added), and every slice's delay is assumed to be observed.
+
+**Can it notice a change?** (`src/unified/change_alarm.py`, [Protocol_Change_Alarm.md](Protocol_Change_Alarm.md)) Two remedies for the bad hours, six sudden changes and three slow drifts. Gain over the uncorrected twin in the first four hours (10^-3):
+
+| Change | One day of memory | Three hours of memory | Alarm | Informed |
+|---|---|---|---|---|
+| original to bursty | -7.3 | +2.2 | +1.1 | +4.3 |
+| original to 1 ms slots | +14.5 | +46.9 | +85.0 | +104.7 |
+| original to maximum-C/I | +4.3 | +5.5 | +5.0 | +6.4 |
+| bursty to original | +5.0 | +5.9 | +5.1 | +8.8 |
+| 1 ms slots to original | -7.5 | +1.2 | +1.0 | +8.3 |
+| maximum-C/I to original | +7.0 | +7.1 | +7.0 | +8.7 |
+
+The alarm failed its published pass mark (significantly better than one day of memory after three changes; four were required), but both remedies remove the harm on average. A three-hour memory is simpler and about as good. In stable operation it recovers
+90% to 92% of the gain, one day of memory 92% to 99%.
+
+**Is it told enough?** (`src/unified/full_verdict.py`, `full_verdict.json`) The learner sees only whether the delay target was met. The SLA also asks that 99% of the demand is carried. With a maximum-C/I scheduler the busiest block's learner believed that an mMTC slice of 13 blocks is safe up to 93% load; it stops carrying its demand at 79%.
+Told both, it believes 80%, and models more than five points too bold fall from 24% to 1% of blocks and days. The share of the informed gain on the week goes from 99/96/92/94% to 99/96/92/96% (original, bursty, 1 ms slots, maximum-C/I): no loss, and no significant gain either (Holm p = 0.41).
+The gap was found in the test results (on the demo page), so this is a follow-up, not an independent test.
+
+**Is the judge right?** (`src/unified/surface_check.py`, pass marks written down before the simulations) Every packet-level score reads a table of simulated points and interpolates between them. We simulated partitions that the stochastic MPC on the plain twin, the same on the corrected twin and MAPPO had chosen on day 47 (original network, three new seeds each).
+
+| Sample | Decisions | Table right | One simulator run right | Mark | Outcome |
+|---|---|---|---|---|---|
+| Random | 270 | 100% | 100% | 95% | met, but easy: no delay above 65% of its target |
+| Load within 10% of the table's limit | 96 | 86% | 94% | at most 5 points behind a single run | **missed** |
+
+Of the 13 wrong verdicts 11 are too strict, 9 of them for URLLC just above its limit. Decisions this close to the limit are 1.7% (eMBB), 0.5% (URLLC) and 0.5% (mMTC) of all, so 0.03% to 0.09% of the verdicts would change, worth about 0.0005 of reward.
+Packet-level differences of that size or smaller should not be interpreted. Files: `surface_check.json`, `surface_check_edge.json`. The three other networks were not checked this way.
 
 **A defect in Simu5G 1.7.0.** The downlink scheduler reserves four header bytes per grant, fewer than NR segment headers need, so the last byte of a segmented packet can be left waiting for the
 user's next packet. This inflated delays at low load (eMBB on 8 blocks at 15% load: 78 ms instead of 2.8 ms). `src/digital_twin/simu5g_scenario/header_fix.patch` corrects it; all packet-level results use the corrected build.

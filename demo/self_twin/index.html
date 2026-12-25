@@ -145,7 +145,8 @@ code{overflow-wrap:anywhere}
         <li><b>No live test.</b> The network is simulated. Only the traffic pattern is real (Milan, December 2013).</li>
         <li><b>The noise is added.</b> The learner sees delays with random noise (<span id="noise"></span>). The score is noise-free.</li>
         <li><b>One simulator does both jobs.</b> The same packet-level results judge the slices and score the controllers.</li>
-        <li><b>The change is sudden and it stays.</b> Slow drift was not tested.</li>
+        <li><b>The change is sudden and it stays.</b> Slow drift, and a learner that forgets faster, were tested separately and are not shown here.</li>
+        <li><b>The learner is told about delay only, not whether the traffic was carried.</b> With the maximum-C/I scheduler it therefore trusts too much mMTC load in the busiest area. Told both, it gets this right, and the score hardly changes.</li>
         <li><b>Every delay is seen.</b> The learner gets a verdict for each slice in each interval.</li>
         <li><b>The curves on the right are one area and one noise seed.</b> The gains are means over 32 areas, and over three noise seeds for the learner.</li>
       </ul>

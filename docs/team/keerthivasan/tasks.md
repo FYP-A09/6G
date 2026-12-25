@@ -126,6 +126,10 @@ Full list and files: main `README.md`, "Final results".
 - Twin correction (`src/unified/robust_twin.py`): 24 chosen Simu5G operating points give the stochastic MPC 94% of the full model's gain on the 32 unseen blocks. Ensembles of perturbed twins did not help.
 - Same correction on three other networks (`src/unified/other_networks.py`, protocol committed beforehand): 78% / 95% / 82% of the gain with bursty traffic / 1 ms slots / a maximum-C/I scheduler. Points measured on the original network do harm under bursts.
 - Self-correcting twin (`src/unified/self_correcting.py`, protocol committed beforehand): refitted from the delay verdicts of normal operation it recovers 92% to 99% of the gain on four networks and follows a change of network within about a day.
+- Change alarm (`src/unified/change_alarm.py`, protocol committed beforehand): removes the loss after a sudden change on average, but misses its pass mark (3 of 6 changes, 4 required); a three-hour memory is about as good.
+- Packet-level table checked against 1,098 new simulations of real decisions (`src/unified/surface_check.py`): right on easy cases, 86% near the limit.
+- The self-correcting twin told the whole SLA verdict (`src/unified/full_verdict.py`): corrects a wrong belief, no measurable gain in reward.
+- Interactive page of the self-correcting twin: `demo/self_twin/index.html`.
 - In-depth guide to the whole project: `docs/guide/guide.pdf`.
 - Simu5G 1.7.0 needed a scheduler correction (`src/digital_twin/simu5g_scenario/header_fix.patch`).
 - Still open: a closed loop inside the simulator, and our own 19-gNodeB scenario.
