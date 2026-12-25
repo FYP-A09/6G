@@ -29,6 +29,8 @@ python src/unified/demo_export.py                         # writes demo/twin_dat
 python -m http.server 8765 --directory demo               # or simply open demo/index.html in a browser
 ```
 
+A second page, `demo/self_twin/index.html` (online: <https://fyp-a09.github.io/6G/self-twin/>), shows the twin correcting itself while the network changes under it: gain over the uncorrected twin, and what it believes against what is true, every ten minutes. `python src/unified/self_demo_export.py` regenerates its data.
+
 ## Reproduce everything
 
 ```

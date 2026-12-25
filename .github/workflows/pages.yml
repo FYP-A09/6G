@@ -29,6 +29,8 @@ jobs:
           rm -f _site/slice-twin/README.md
           mkdir -p _site/twin-demo
           cp demo/index.html demo/twin_data.js _site/twin-demo/
+          mkdir -p _site/self-twin
+          cp demo/self_twin/index.html demo/self_twin/data.js _site/self-twin/
           touch _site/.nojekyll
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5

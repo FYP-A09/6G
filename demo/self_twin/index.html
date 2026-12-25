@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Watch the twin correct itself</title>
+<link rel="icon" href="data:,">
+<style>
+/* Same family as ../index.html: plum ground, white ink, rose for the learner. Series colours were checked for colour-blind separation on both
+   card colours; every series also has its own dash pattern and a name. No web fonts, no requests: the page works from the file system. */
+:root{color-scheme:light;--bg:#f8f5f9;--panel:#fff;--line:#ded5e3;--grid:#ebe5ee;--ink:#21142a;--mute:#65586e;--self:#d6336c;--new:#2370cd;--old:#b87800;--zero:#7a6d84;--sunk:#f1ecf4;--btn:#b8235a;--btnink:#fff}
+:root[data-theme=dark]{color-scheme:dark;--bg:#1a0f1f;--panel:#24162b;--line:#4a3a55;--grid:#35243e;--ink:#fbf7fc;--mute:#b7a9c2;--self:#f0628a;--new:#3f8fe8;--old:#c08410;--zero:#a294ad;--sunk:#1d1224;--btn:#ff8fa3;--btnink:#2a0d16}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:130px}
+@media(min-width:1700px){html{font-size:20px}.wrap{max-width:1780px!important}}   /* projector */
+body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+.wrap{max-width:1360px;margin:0 auto;padding:0 max(2.4vw,16px)}
+h1{font-weight:300;font-size:clamp(1.7rem,3vw,2.5rem);line-height:1.1;letter-spacing:-.02em;margin:0}
+h1 b{font-weight:700}
+h2{font-weight:600;font-size:1.1875rem;line-height:1.25;margin:0 0 4px}
+h3{font-weight:600;font-size:0.9375rem;margin:0}
+p{margin:0 0 8px;max-width:78ch}
+.small{font-size:0.875rem;color:var(--mute);max-width:none}
+header{padding:14px 0 8px}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:16px}
+.lede{margin:6px 0 10px;color:var(--mute);max-width:none}
+.seg{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.seg>span{font-size:0.875rem;color:var(--mute);margin-right:4px}
+button{font:500 .94rem/1.2 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;min-height:40px;padding:7px 13px;cursor:pointer}
+button:hover{border-color:var(--mute)}
+:focus-visible{outline:3px solid var(--new);outline-offset:2px}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.bar{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding:8px 0}
+.bar .wrap{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}
+#play{min-width:86px;background:var(--btn);color:var(--btnink);border-color:var(--btn);font-weight:600}
+.clock{font-size:1.5rem;font-weight:600;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap;min-width:9.2em}
+#t{flex:1 1 220px;height:40px;margin:0;accent-color:var(--btn)}
+.main{display:grid;grid-template-columns:minmax(0,13fr) minmax(0,8fr);gap:14px;margin:12px 0}
+.col{display:grid;gap:14px;align-content:start}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 16px}
+.read{max-width:88ch}
+#cap{min-height:12.8em}
+#cap p{margin:0;font-size:1.0625rem}
+.mem{margin-top:6px}
+.mem .track{display:flex;height:12px;border-radius:6px;overflow:hidden;background:var(--sunk);border:1px solid var(--line)}
+.mem i{display:block;height:100%}
+#m0{background:var(--mute)}#m1{background:repeating-linear-gradient(135deg,var(--self) 0 6px,var(--panel) 6px 8px)}
+svg{display:block;width:100%;overflow:visible}
+svg text{font-size:0.8125rem;fill:var(--mute)}
+svg text.lab{fill:var(--ink)}
+#gain{touch-action:pan-y;cursor:ew-resize}
+.s{fill:none;stroke-width:2;stroke-linejoin:round}
+.self{stroke:var(--self);stroke-width:3.5}.old{stroke:var(--old);stroke-dasharray:3 3}.new{stroke:var(--new);stroke-dasharray:9 4}.full{stroke:var(--ink);stroke-width:1.6}.plain{stroke:var(--zero);stroke-width:1.6;stroke-dasharray:1.5 4;stroke-linecap:round}
+.faint{opacity:.22}
+.grid{stroke:var(--grid)}.axis{stroke:var(--line)}
+.head{stroke:var(--ink);stroke-width:1.5}
+.chg{stroke:var(--ink);stroke-width:1.5;stroke-dasharray:6 4}
+.wide{fill:var(--sunk)}
+.keys{display:grid;grid-template-columns:repeat(auto-fit,minmax(13.4rem,1fr));gap:2px 18px;margin:8px 0 0;padding:0;list-style:none;font-size:0.9375rem}
+.keys li{display:flex;align-items:center;gap:8px}
+.keys svg{width:34px;height:10px;flex:none}
+.keys b{margin-left:auto;font-variant-numeric:tabular-nums;font-weight:600}
+.lim{display:grid;gap:10px}
+.lim>div{border-radius:8px}
+.lim .row{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 10px;font-size:0.875rem}
+.lim .row span{color:var(--mute);font-variant-numeric:tabular-nums}
+.lim svg{cursor:crosshair;touch-action:pan-y}
+.met{fill:none;stroke:var(--mute);opacity:.75}.miss{stroke:var(--mute);stroke-width:1.4;opacity:.75}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-bottom:16px}
+table{width:100%;border-collapse:collapse;font-size:0.9375rem;font-variant-numeric:tabular-nums}
+th,td{padding:6px 6px;border-bottom:1px solid var(--line);text-align:right;font-weight:400}
+thead th{color:var(--mute);font-size:0.875rem;vertical-align:bottom}
+th:first-child{text-align:left}
+.pc{display:grid;grid-template-columns:minmax(0,1fr) 3em;gap:8px;align-items:center}
+.pc i{display:block;height:10px;border-radius:0 4px 4px 0}
+ul.lims{margin:6px 0 0;padding-left:20px}
+ul.lims li{margin:4px 0}
+#week{table-layout:fixed}
+details{margin-top:10px}
+summary{cursor:pointer;min-height:32px;font-weight:500}
+code{overflow-wrap:anywhere}
+@media(min-width:1700px){#cap{min-height:10.4em}}
+@media(max-width:900px){.main,.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.clock{font-size:1.25rem;min-width:0}#t{flex-basis:100%;order:9;height:30px}.card{padding:12px}#cap{min-height:21em}#cap p{font-size:1rem}table{font-size:0.875rem}th,td{padding:6px 3px}button{padding:7px 10px}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div class="top"><h1>Watch the twin <b>correct itself</b></h1><button id="theme" type="button">Dark</button></div>
+  <p class="lede">Every ten minutes a controller splits each cell's 51 resource blocks between three slices: eMBB, URLLC and mMTC. It asks a digital twin how much load a slice can carry. The twin is wrong. The learner corrects it from what the network shows in normal operation: was the delay target met, or missed?</p>
+  <div class="seg" id="nets" role="group" aria-label="Network"><span>At noon of day 48 the network:</span></div>
+</div></header>
+
+<div class="bar"><div class="wrap">
+  <button id="play" type="button">Play</button>
+  <button id="speed" type="button" aria-label="Playing speed">1×</button>
+  <span class="clock" id="clock"></span>
+  <input type="range" id="t" min="0" max="1008" step="1" value="0" aria-label="Time, in steps of ten minutes">
+</div></div>
+
+<main class="wrap">
+  <div class="main">
+    <div class="col">
+      <section class="card" id="cap" aria-label="What is happening">
+        <div class="seg" id="jump" role="group" aria-label="Jump to" style="margin-bottom:8px"></div>
+        <div aria-live="polite"><h2 id="capt"></h2><p id="capx"></p></div>
+      </section>
+      <section class="card">
+        <h2>Gain over the uncorrected twin</h2>
+        <p class="small" id="gsub">Above the zero line is better. Mean of 32 areas with 25 cells each. The shaded day 48 is drawn wider, with one value per hour. Other days have one value per day.</p>
+        <svg id="gain" role="img"></svg>
+        <p class="small" style="margin:8px 0 0" id="when"></p>
+        <ul class="keys" id="keys"></ul>
+      </section>
+      <section class="card">
+        <h2>What the learner remembers</h2>
+        <div class="mem"><div class="track" aria-hidden="true"><i id="m0"></i><i id="m1"></i></div><p class="small" id="memt" style="margin:4px 0 0"></p></div>
+      </section>
+    </div>
+    <section class="card" aria-label="What the twin believes">
+      <h2>How much load is safe?</h2>
+      <p class="small">Highest safe load of a slice against its size. Learner above the truth: too bold. Below the truth: too careful.</p>
+      <div class="seg" id="blocks" role="group" aria-label="Area shown" style="margin:0 0 8px"><span>Area:</span></div>
+      <ul class="keys" style="margin:0 0 8px;grid-template-columns:repeat(auto-fit,minmax(11.4rem,1fr));font-size:.875rem">
+        <li><svg><path class="s self" d="M0 5H34"/></svg>Learner's belief</li>
+        <li><svg><path class="s full" d="M0 5H34"/></svg><span id="truthname"></span></li>
+        <li><svg><path class="s plain" d="M1 5H34"/></svg>Uncorrected twin</li>
+        <li><svg viewBox="0 0 34 10"><circle class="met" cx="8" cy="5" r="3"/><path class="miss" d="M22 2l6 6m0-6l-6 6"/></svg>Simulated: met, missed</li>
+      </ul>
+      <div class="lim" id="lim"></div>
+      <p class="small" id="areat" style="margin:8px 0 0"></p>
+    </section>
+  </div>
+
+  <div class="two">
+    <section class="card">
+      <h2>If the network stays the same</h2>
+      <p class="small">Test week, days 45 to 51, learning from zero on day 45. The bars show the share of the full-knowledge controller's gain.</p>
+      <table id="week"></table>
+      <p class="small" id="weekt" style="margin-top:8px"></p>
+    </section>
+    <section class="card">
+      <h2>What this does not show</h2>
+      <ul class="lims">
+        <li><b>No live test.</b> The network is simulated. Only the traffic pattern is real (Milan, December 2013).</li>
+        <li><b>The noise is added.</b> The learner sees delays with random noise (<span id="noise"></span>). The score is noise-free.</li>
+        <li><b>One simulator does both jobs.</b> The same packet-level results judge the slices and score the controllers.</li>
+        <li><b>The change is sudden and it stays.</b> Slow drift was not tested.</li>
+        <li><b>Every delay is seen.</b> The learner gets a verdict for each slice in each interval.</li>
+        <li><b>The curves on the right are one area and one noise seed.</b> The gains are means over 32 areas, and over three noise seeds for the learner.</li>
+      </ul>
+    </section>
+  </div>
+  <section class="card" style="margin-bottom:24px">
+    <h2>Score and numbers</h2>
+    <p class="small read" style="margin:0">The score of a cell is at most 1. It adds up delay targets met (70%) and traffic carried (30%), and takes off a little for changing the split. "24 points" are 24 packet-level simulations chosen in advance: old points were made on the original network, new points on the changed one. The full-knowledge controller plans with the packet-level results themselves and is told about the change at once. It has a perfect network model but not a perfect traffic forecast, so the learner can end up level with it or slightly ahead. Between the simulated points the truth is interpolated.</p>
+    <details><summary>All values in the gain chart, as a table</summary><table id="vals"></table></details>
+    <p class="small" style="margin:10px 0 0">Keys: space plays and pauses, arrow keys move the time slider when it has the focus. Source: <code>reports/unified/self_correcting.json</code> and a replay of the test runs, written by <code>src/unified/self_demo_export.py</code>.</p>
+  </section>
+</main>
+<noscript><p class="wrap">This page needs JavaScript.</p></noscript>
+<script src="data.js"></script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id), D = window.SELF;
+if (!D) { $("capt").textContent = "data.js is missing"; $("capx").textContent = "Run: python src/unified/self_demo_export.py"; throw new Error("data.js is missing"); }
+const DAY = D.steps_per_day, D0 = D.day0, CH = D.change, END = 7 * DAY, NOON = CH, D48 = 3 * DAY, N = 51;
+const NETS = [["base", "does not change"], ["burst", "gets bursty traffic"], ["slot", "gets 1 ms slots"], ["maxci", "gets a maximum-C/I scheduler"]];
+const TRUTH = {base: "original network", burst: "bursty traffic", slot: "1 ms slots", maxci: "maximum C/I"};
+const SER = [["old", "24 old points"], ["new", "24 new points"], ["full", "Full knowledge"], ["self", "Learner"]];
+const SLICE = ["eMBB", "URLLC", "mMTC"];
+const S = {net: "burst", t: 0, block: 0, size: [null, null, null], speed: 1, playing: false};
+
+/* ---------- small helpers ---------- */
+const Z = () => innerWidth >= 1700 ? 1.25 : 1;                                             // as the root font size in the style sheet
+const NS = "http://www.w3.org/2000/svg";
+const el = (p, tag, a = {}, txt) => { const e = document.createElementNS(tag === "li" || tag === "button" ? "http://www.w3.org/1999/xhtml" : NS, tag); for (const k in a) e.setAttribute(k, a[k]); if (txt != null) e.textContent = txt; p.appendChild(e); return e; };
+const sg = (x, d = 3) => (x < 0 ? "−" : "+") + Math.abs(x).toFixed(d);
+const pct = x => (x < 0 ? "−" : "") + Math.abs(Math.round(100 * x)) + "%";
+const hm = s => String(Math.floor(s / 6)).padStart(2, "0") + ":" + String(s % 6 * 10).padStart(2, "0");
+const dayOf = t => Math.min(Math.floor(t / DAY), 6);
+const rows = () => D.gain[S.net], rowAt = t => rows().find(r => t < r[1]) || rows()[rows().length - 1];
+const g = (day, k) => rows().find(r => r[0] === (day - D0) * DAY && r[1] - r[0] === DAY)[2][k];
+const hour = (h, k) => rows().find(r => r[0] === D48 + 6 * h)[2][k];
+const half = k => { let s = 0; for (let h = 12; h < 24; h++) s += hour(h, k); return s / 12; };
+const kc = (slice, t) => { const e = D.blocks[S.block].twin[S.net][slice]; let i = e.length - 1; while (e[i][0] > t) i--; return [e[i][1], e[i][2]]; };
+const believed = (slice, n, k, c) => Math.min(1, D.plain_limit[slice] / (k * (1 + c / n)));
+const truthNet = t => t >= CH ? S.net : "base";
+
+const busy = (s, t) => { const e = D.blocks[0].twin[S.net][s].filter(x => x[0] <= t).pop(); return pct(believed(s, D.blocks[0].size[s], e[1], e[2])); };      // busiest area, at its usual size
+
+/* ---------- captions: every number is read from the data ---------- */
+function phases() {
+  const n = S.net, out = [];
+  const start = [0, "Day 45", "Day 45: learning from zero", () => `At midnight the learner knows nothing. It uses the twin as it is. After every ten minutes it sees which delay targets were met and refits two numbers per slice. Over this first day it gains ${sg(g(45, "self"), 4)}. The controller with full knowledge gains ${sg(g(45, "full"), 4)}.`];
+  const mem = [DAY, "Day 46", "Days 46 and 47: one day of memory", () => `The memory is full: ${D.window} intervals, one day. From now on the oldest verdicts drop out. The learner stays close to full knowledge: ${sg(g(46, "self"), 4)} against ${sg(g(46, "full"), 4)} on day 46.`];
+  out.push(start, mem);
+  if (n === "base") {
+    out.push([D48, "Day 48", "Days 48 to 51: nothing changes", () => `The network stays as it was. The gain differs from day to day, for full knowledge as well. Over the week the learner gets ${pct(D.week.base.self)} of the gain of full knowledge. 24 chosen measurements get ${pct(D.week.base.new)}. The curves still move a little, because the data are noisy and the memory is short.`]);
+    return out;
+  }
+  out.push([D48, "Day 48", "Day 48, morning: before the change", () => `Nothing has changed yet. With the learner, the 24 old points or full knowledge, no hour is worse than with the uncorrected twin. The 24 new points do not exist yet.`]);
+  if (n === "burst") {
+    out.push([NOON, "Noon", "Noon: packets now come in bursts. For four hours the learner is worse than the uncorrected twin", () => `Nobody tells the learner. Its memory is still full of the old network, so it trusts loads that are no longer safe. In the first hour it scores ${sg(hour(12, "self"))} against the uncorrected twin, and it stays below zero until 16:00. The 24 old points do worse still: ${sg(hour(12, "old"))}.`]);
+    out.push([NOON + 24, "16:00", "From 16:00: ahead again", () => `The learner is better than the uncorrected twin again. But from noon to midnight it is a loss: ${sg(half("self"), 4)} on average, against ${sg(half("new"), 4)} with 24 new points. The belief moves slowly. In the busiest area the safe load for URLLC goes from ${busy(1, NOON)} at noon to ${busy(1, D48 + DAY)} at midnight and ${busy(1, NOON + DAY)} at noon of day 49. The truth is ${pct(D.truth.burst.limit[1][D.blocks[0].size[1] - 1])}.`]);
+    out.push([D48 + DAY, "Day 49", "Day 49: the old network leaves the memory", () => `At noon the last old verdict drops out. The learner gains ${sg(g(49, "self"), 4)}, which is ${pct(g(49, "self") / g(49, "full"))} of the gain of full knowledge. The 24 old points are still used and still do harm: ${sg(g(49, "old"), 4)}.`]);
+    out.push([D48 + 2 * DAY, "Day 50", "Days 50 and 51: settled", () => `On day 51 the learner gains ${sg(g(51, "self"), 4)} and full knowledge ${sg(g(51, "full"), 4)}. The 24 old points are still below zero. No one had to measure anything again.`]);
+  } else if (n === "slot") {
+    out.push([NOON, "Noon", "Noon: slots are now twice as long. The learner starts slowly", () => `URLLC is hit hardest: small partitions can now carry almost nothing in time. The learner is better than the uncorrected twin from the first hour (${sg(hour(12, "self"))}). But from noon to midnight it gets only ${pct(half("self") / half("full"))} of the gain of full knowledge. 24 new points get ${pct(half("new") / half("full"))} at once.`]);
+    out.push([D48 + DAY, "Day 49", "Day 49: catching up", () => `At noon the last old verdict drops out. The learner reaches ${pct(g(49, "self") / g(49, "full"))} of the gain of full knowledge. The 24 new points are still better, at ${pct(g(49, "new") / g(49, "full"))}. The 24 old points help a little, but far less: ${pct(g(49, "old") / g(49, "full"))}.`]);
+    out.push([D48 + 2 * DAY, "Day 50", "Days 50 and 51: close, but 24 chosen measurements stay better", () => `The learner gains ${sg(g(50, "self"), 4)} on day 50 and ${sg(g(51, "self"), 4)} on day 51. The 24 new points gain ${sg(g(50, "new"), 4)} and ${sg(g(51, "new"), 4)}. On this network, measuring on purpose is still worth it.`]);
+  } else {
+    out.push([NOON, "Noon", "Noon: a new scheduler. The change is small", () => `The safe loads move less than with bursts or 1 ms slots. In the first hour the learner gains ${sg(hour(12, "self"), 4)} and full knowledge ${sg(hour(12, "full"), 4)}. The 24 old points are worse than the uncorrected twin: ${sg(hour(12, "old"), 4)}. From noon to midnight the learner gets ${pct(half("self") / half("full"))} of the gain of full knowledge.`]);
+    out.push([D48 + DAY, "Day 49", "Day 49: level with the new measurements", () => `At noon the last old verdict drops out. The learner gains ${sg(g(49, "self"), 4)}, the 24 new points ${sg(g(49, "new"), 4)}.`]);
+    out.push([D48 + 2 * DAY, "Day 50", "Days 50 and 51: settled", () => `On day 51 the learner gains ${sg(g(51, "self"), 4)} and full knowledge ${sg(g(51, "full"), 4)}. The 24 old points gain ${sg(g(51, "old"), 4)}. On this network the learner's lead over old measurements is small.`]);
+  }
+  return out;
+}
+
+/* ---------- gain chart ---------- */
+const W = [1.5, 1.5, 1.5, 8, 1.5, 1.5, 1.5], CUM = W.reduce((a, w) => [...a, a[a.length - 1] + w], [0]), TOT = CUM[7];
+const frac = t => { const d = dayOf(t); return (CUM[d] + W[d] * (t / DAY - d)) / TOT; };            // time -> position on the axis, 0..1
+const unfrac = f => { f = Math.min(Math.max(f, 0), 1) * TOT; let d = 0; while (d < 6 && CUM[d + 1] <= f) d++; return DAY * (d + (f - CUM[d]) / W[d]); };
+let G = {};
+function drawGain() {
+  const svg = $("gain"), w = Math.max(svg.clientWidth || svg.parentNode.clientWidth - 32, 200), z = Z(), wide = w > 620, h = wide ? 300 * z : 270, L = 50 * z, R = wide ? 122 * z : 8, T = 24 * z, B = 40 * z;
+  svg.replaceChildren(); svg.setAttribute("viewBox", `0 0 ${w} ${h}`); svg.style.height = h + "px";
+  const vals = rows().flatMap(r => Object.values(r[2])).concat(0), lo0 = Math.min(...vals), hi0 = Math.max(...vals);
+  const st = [.001, .002, .005, .01, .02, .05].find(s => (hi0 - lo0) / s <= 7), lo = Math.floor(lo0 / st) * st, hi = Math.ceil(hi0 / st) * st;
+  const X = t => L + (w - L - R) * frac(t), Y = v => T + (h - T - B) * (hi - v) / (hi - lo);
+  el(svg, "rect", {class: "wide", x: X(D48), y: T, width: X(D48 + DAY) - X(D48), height: h - T - B});
+  for (let v = lo; v <= hi + 1e-9; v += st) { el(svg, "line", {class: "grid", x1: L, x2: w - R, y1: Y(v), y2: Y(v)}); el(svg, "text", {x: L - 6, y: Y(v) + 4, "text-anchor": "end"}, Math.abs(v) < 1e-9 ? "0" : sg(v, st < .01 ? 3 : 2)); }
+  for (let d = 0; d < 7; d++) {
+    if (d) el(svg, "line", {class: "axis", x1: X(d * DAY), x2: X(d * DAY), y1: T, y2: h - B + 5});
+    el(svg, "text", {x: X((d + .5) * DAY), y: h - 4, "text-anchor": "middle", class: d === 3 ? "lab" : ""}, d === 3 ? "day 48" : w < 480 ? D0 + d : (d ? "" : "day ") + (D0 + d));
+  }
+  for (const k of [6, 12, 18]) el(svg, "text", {x: X(D48 + 6 * k), y: h - B + 16 * z, "text-anchor": "middle"}, wide ? hm(6 * k) : k + "h");
+  el(svg, "line", {class: "s plain", x1: L, x2: w - R, y1: Y(0), y2: Y(0)});
+  if (S.net !== "base") {
+    el(svg, "line", {class: "chg", x1: X(CH), x2: X(CH), y1: T - 6, y2: h - B});
+    el(svg, "text", {x: X(CH), y: T - 11, "text-anchor": "middle", class: "lab"}, "network changes");
+  }
+  const cp = el(el(svg, "defs"), "clipPath", {id: "past"}); G.clip = el(cp, "rect", {x: 0, y: 0, width: 0, height: h});
+  const faint = el(svg, "g", {class: "faint"}), past = el(svg, "g", {"clip-path": "url(#past)"}), ends = [];
+  for (const [k, name] of SER) {
+    let d = "", prev = null;
+    for (const r of rows()) if (k in r[2]) { d += `${prev === r[0] ? "V" + Y(r[2][k]).toFixed(1) : `M${X(r[0]).toFixed(1)} ${Y(r[2][k]).toFixed(1)}`}H${X(r[1]).toFixed(1)}`; prev = r[1]; }
+    if (!d) continue;
+    for (const p of [faint, past]) el(p, "path", {class: "s " + k, d});
+    ends.push([Y(rows()[rows().length - 1][2][k]), name]);
+  }
+  if (wide) {
+    ends.push([Y(0), "Uncorrected"]); ends.sort((a, b) => a[0] - b[0]);
+    const y = ends.map(e => e[0]); for (let i = 1; i < y.length; i++) y[i] = Math.max(y[i], y[i - 1] + 16 * z);
+    for (let i = y.length - 1, top = h - B + 4; i >= 0; i--, top -= 16 * z) y[i] = Math.min(y[i], top);
+    ends.forEach((e, i) => { el(svg, "path", {class: "axis", fill: "none", d: `M${w - R + 2} ${e[0]}L${w - R + 13} ${y[i]}`}); el(svg, "text", {x: w - R + 17, y: y[i] + 4, class: "lab"}, e[1]); });
+  }
+  G.head = el(svg, "line", {class: "head", y1: T, y2: h - B}); G.knob = el(svg, "circle", {r: 5, cy: h - B, fill: "var(--ink)"});
+  Object.assign(G, {X, L, R, w});
+}
+$("gain").addEventListener("pointerdown", e => { G.drag = true; $("gain").setPointerCapture(e.pointerId); scrub(e); });
+$("gain").addEventListener("pointermove", e => G.drag && scrub(e));
+for (const k of ["pointerup", "pointercancel"]) $("gain").addEventListener(k, () => G.drag = false);
+const scrub = e => { stop(); const b = $("gain").getBoundingClientRect(); seek(unfrac((e.clientX - b.left - G.L) / (G.w - G.L - G.R))); };
+
+/* ---------- limit panels ---------- */
+const P = SLICE.map((s, i) => {
+  const box = document.createElement("div"), row = document.createElement("div"), h3 = document.createElement("h3"), read = document.createElement("span"), svg = document.createElementNS(NS, "svg");
+  row.className = "row"; h3.textContent = s; row.append(h3, read); box.append(row, svg); $("lim").append(box);
+  svg.setAttribute("tabindex", "0"); svg.setAttribute("role", "slider"); svg.setAttribute("aria-label", s + ": partition size to read off"); svg.setAttribute("aria-valuemin", i ? 1 : 2); svg.setAttribute("aria-valuemax", N);
+  const set = n => { S.size[i] = Math.min(Math.max(n, i ? 1 : 2), N); drawLimits(); };
+  svg.addEventListener("keydown", e => { const d = {ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1}[e.key]; if (d) { set(size(i) + d); e.preventDefault(); } });
+  const at = e => { const b = svg.getBoundingClientRect(), q = P[i]; set(Math.round(Math.exp((e.clientX - b.left - q.L) / (q.w - q.L - q.R) * Math.log(N)))); };
+  svg.addEventListener("pointermove", at); svg.addEventListener("pointerdown", at);
+  svg.addEventListener("pointerleave", () => { S.size[i] = null; drawLimits(); });
+  return {svg, read};
+});
+const size = i => S.size[i] ?? Math.max(D.blocks[S.block].size[i], i ? 1 : 2);
+function framePanels() {
+  P.forEach((q, i) => {
+    const w = Math.max(q.svg.clientWidth, 200), z = Z(), h = 132 * z, L = 40 * z, R = 8, T = 6, B = (i === 2 ? 34 : 18) * z, svg = q.svg; svg.replaceChildren();
+    const H = h + (i === 2 ? 16 * z : 0); svg.setAttribute("viewBox", `0 0 ${w} ${H}`); svg.style.height = H + "px";
+    const X = n => L + (w - L - R) * Math.log(n) / Math.log(N), Y = v => T + (H - T - B) * (1 - v);
+    for (const v of [0, .5, 1]) { el(svg, "line", {class: "grid", x1: L, x2: w - R, y1: Y(v), y2: Y(v)}); el(svg, "text", {x: L - 5, y: Y(v) + 4, "text-anchor": "end"}, 100 * v + "%"); }
+    for (const n of [1, 2, 4, 9, 19, 51]) el(svg, "text", {x: X(n), y: H - B + 14 * z, "text-anchor": "middle"}, n);
+    if (i === 2) el(svg, "text", {x: (L + w - R) / 2, y: H - 3, "text-anchor": "middle"}, "resource blocks of the slice");
+    const pl = Math.min(D.plain_limit[i], 1);
+    q.pts = el(svg, "g"); el(svg, "path", {class: "s plain", d: `M${X(1)} ${Y(pl)}H${X(N)}`});
+    q.truth = el(svg, "path", {class: "s full"}); q.bel = el(svg, "path", {class: "s self"});
+    q.mark = el(svg, "line", {class: "axis", y1: T, y2: H - B}); q.dt = el(svg, "circle", {r: 4, fill: "var(--ink)", stroke: "var(--panel)", "stroke-width": 2}); q.db = el(svg, "circle", {r: 5, fill: "var(--self)", stroke: "var(--panel)", "stroke-width": 2});
+    Object.assign(q, {X, Y, L, R, w, shown: null});
+  });
+}
+function areaNote() {
+  const b = D.blocks[S.block];
+  $("areat").textContent = `The ${b.id === "middle" ? "area in the middle of the ranking" : b.id + " area"} of the 32: ${b.load} Mbps per cell on average. Dots mark a slice's usual size there. ` + (S.block ? "Where the uncorrected twin already explains what is seen, the belief stays where it started." : "Point at a chart to read another size.");
+}
+function drawLimits() {
+  const t = Math.floor(S.t), net = truthNet(t);
+  $("truthname").textContent = "Truth: " + TRUTH[net];
+  P.forEach((q, i) => {
+    const [k, c] = kc(i, t), tr = D.truth[net].limit[i], path = f => { let d = ""; for (let n = 1; n <= N; n++) { const v = f(n); if (v != null) d += (d ? "L" : "M") + q.X(n).toFixed(1) + " " + q.Y(v).toFixed(1); } return d; };
+    if (q.shown !== net) {
+      q.shown = net; q.truth.setAttribute("d", path(n => tr[n - 1])); q.pts.replaceChildren();
+      for (const [n, r, ok] of D.truth[net].points[i]) { const x = q.X(n), y = q.Y(r); ok ? el(q.pts, "circle", {class: "met", cx: x, cy: y, r: 2.4}) : el(q.pts, "path", {class: "miss", d: `M${x - 2.4} ${y - 2.4}l4.8 4.8m0-4.8l-4.8 4.8`}); }
+    }
+    q.bel.setAttribute("d", path(n => believed(i, n, k, c)));
+    const n = size(i), b = believed(i, n, k, c), v = tr[n - 1];
+    q.mark.setAttribute("x1", q.X(n)); q.mark.setAttribute("x2", q.X(n));
+    for (const [e, y] of [[q.db, b], [q.dt, v]]) { e.setAttribute("cx", q.X(n)); e.setAttribute("cy", q.Y(y)); }
+    const txt = `at ${n} block${n > 1 ? "s" : ""}: belief ${pct(b)}, truth ${pct(v)}`;
+    q.read.textContent = txt; q.svg.setAttribute("aria-valuenow", n); q.svg.setAttribute("aria-valuetext", txt);
+  });
+}
+
+/* ---------- state ---------- */
+let PH = [], ph = -1;
+function update() {
+  const t = Math.floor(S.t), d = dayOf(t), r = rowAt(t), hourly = r[1] - r[0] < DAY;
+  $("clock").textContent = `Day ${D0 + d}, ${hm(t - d * DAY)}`;
+  $("t").value = t; $("t").setAttribute("aria-valuetext", $("clock").textContent);
+  G.head.setAttribute("x1", G.X(S.t)); G.head.setAttribute("x2", G.X(S.t)); G.knob.setAttribute("cx", G.X(S.t)); G.clip.setAttribute("width", G.X(S.t));
+  $("when").textContent = hourly ? `Average from ${hm(r[0] - D48)} to ${hm(r[1] - D48)} on day 48:` : `Average of the whole of day ${D0 + r[0] / DAY}:`;
+  for (const [k] of SER) { const b = $("v-" + k); if (b) b.textContent = k in r[2] ? sg(r[2][k], 4) : "not yet"; }
+  const all = Math.min(t, D.window), fresh = S.net === "base" ? 0 : Math.max(0, Math.min(t - CH, D.window));
+  $("m0").style.width = 100 * (all - fresh) / D.window + "%"; $("m1").style.width = 100 * fresh / D.window + "%";
+  $("memt").textContent = `Memory: ${all} of ${D.window} intervals` + (S.net !== "base" && t >= CH ? `, ${all - fresh} from the old network and ${fresh} from the new one` : "") + ".";
+  drawLimits();
+  let i = PH.length - 1; while (PH[i][0] > t) i--;
+  if (i !== ph) { ph = i; $("capt").textContent = PH[i][2]; $("capx").textContent = PH[i][3](); [...$("jump").children].forEach((b, j) => b.setAttribute("aria-pressed", j === i)); }
+}
+function seek(t) { S.t = Math.min(Math.max(t, 0), END); update(); }
+function setNet() {
+  [...$("nets").querySelectorAll("button")].forEach(b => b.setAttribute("aria-pressed", b.dataset.k === S.net));
+  PH = phases(); ph = -1; $("jump").replaceChildren();
+  PH.forEach(p => { el($("jump"), "button", {type: "button"}, p[1]).onclick = () => { stop(); seek(p[0]); }; });
+  $("keys").replaceChildren();
+  for (const [k, name] of [SER[3], SER[0], SER[1], SER[2]]) if (rows().some(r => k in r[2])) {
+    const li = el($("keys"), "li"), s = el(li, "svg"); el(s, "path", {class: "s " + k, d: "M0 5H34"});
+    li.append(S.net === "base" && k === "old" ? "24 points" : name); const b = document.createElement("b"); b.id = "v-" + k; li.append(b);
+  }
+  $("gain").setAttribute("aria-label", "Gain over the uncorrected twin from day 45 to day 51. The network " + NETS.find(n => n[0] === S.net)[1] + ". All values are in the table at the end of the page.");
+  const t = $("vals"); t.replaceChildren(); const ks = [SER[3], SER[0], SER[1], SER[2]].filter(([k]) => rows().some(r => k in r[2])), hd = t.createTHead().insertRow(), tb = t.createTBody();
+  for (const x of ["Time", ...ks.map(k => S.net === "base" && k[0] === "old" ? "24 points" : k[1])]) { const h = document.createElement("th"); h.scope = "col"; h.textContent = x; hd.append(h); }
+  for (const r of rows()) { const tr = tb.insertRow(), h = document.createElement("th"); h.scope = "row"; h.textContent = r[1] - r[0] < DAY ? `48, ${hm(r[0] - D48)}` : `Day ${D0 + r[0] / DAY}`; tr.append(h); for (const [k] of ks) tr.insertCell().textContent = k in r[2] ? sg(r[2][k], 4) : "–"; }
+  drawGain(); P.forEach(q => q.shown = null); update();
+}
+function stop() { S.playing = false; $("play").textContent = "Play"; }
+let last = 0;
+function tick(now) {
+  if (!S.playing) return;
+  const f = frac(S.t) + (now - last) / 1000 * S.speed / 50; last = now;                   // the whole axis in 50 s at normal speed
+  if (f >= 1) { seek(END); stop(); return; }
+  seek(unfrac(f)); requestAnimationFrame(tick);
+}
+function toggle() { if (S.playing) return stop(); if (S.t >= END) S.t = 0; S.playing = true; $("play").textContent = "Pause"; last = performance.now(); requestAnimationFrame(tick); }
+
+/* ---------- controls ---------- */
+for (const [k, name] of NETS) { const b = el($("nets"), "button", {type: "button", "data-k": k}, name); b.onclick = () => { S.net = k; setNet(); }; }
+D.blocks.forEach((b, i) => { const e = el($("blocks"), "button", {type: "button", "aria-pressed": i === 0}, b.id); e.onclick = () => { S.block = i; [...$("blocks").querySelectorAll("button")].forEach((x, j) => x.setAttribute("aria-pressed", j === i)); areaNote(); drawLimits(); }; });
+$("play").onclick = toggle;
+$("speed").onclick = () => { S.speed = {1: 2, 2: .5, .5: 1}[S.speed]; $("speed").textContent = (S.speed === .5 ? "½" : S.speed) + "×"; $("speed").setAttribute("aria-label", "Playing speed, now " + S.speed); };
+$("t").addEventListener("input", () => { stop(); seek(+$("t").value); });
+document.addEventListener("keydown", e => { if (e.key === " " && !e.target.closest("button,summary")) { e.preventDefault(); toggle(); } });
+function theme(x) { document.documentElement.dataset.theme = x; $("theme").textContent = x === "dark" ? "Light" : "Dark"; $("theme").setAttribute("aria-label", `Switch to the ${x === "dark" ? "light" : "dark"} theme`); }
+const mq = matchMedia("(prefers-color-scheme: dark)"); mq.addEventListener("change", e => theme(e.matches ? "dark" : "light"));
+$("theme").onclick = () => theme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
+
+/* ---------- fixed parts ---------- */
+$("noise").textContent = `log-normal, standard deviation ${D.noise}`;
+(() => {
+  const t = $("week"), hd = t.createTHead().insertRow(), tb = t.createTBody();
+  for (const x of ["Network", "Learner", "24 points of that network"]) { const h = document.createElement("th"); h.scope = "col"; h.textContent = x; h.style.textAlign = "left"; hd.append(h); }
+  for (const [k] of NETS) {
+    const tr = tb.insertRow(), h = document.createElement("th"); h.scope = "row"; h.textContent = TRUTH[k][0].toUpperCase() + TRUTH[k].slice(1); tr.append(h);
+    for (const s of ["self", "new"]) { const c = document.createElement("div"), i = document.createElement("i"), n = document.createElement("span"); c.className = "pc"; i.style.cssText = `width:${100 * D.week[k][s]}%;background:var(--${s})`; n.textContent = pct(D.week[k][s]); const z = document.createElement("div"); z.append(i); c.append(z, n); tr.insertCell().append(c); }
+  }
+  const w = D.week, worst = Math.min(...Object.values(w).map(x => x.worst));
+  $("weekt").textContent = `The gain itself is small on three networks (${["base", "burst", "maxci"].map(k => sg(w[k].gain, 4)).join(", ")}) and large with 1 ms slots (${sg(w.slot.gain, 4)}). With 1 ms slots the 24 points are better than the learner. The worst single area loses ${Math.abs(worst).toFixed(4)} against the uncorrected twin.`;
+})();
+
+/* #net=slot&t=540&area=1&theme=dark opens the page in a given state */
+const q = new URLSearchParams(location.hash.slice(1));
+if (NETS.some(n => n[0] === q.get("net"))) S.net = q.get("net");
+if (+q.get("t") >= 0) S.t = Math.min(+q.get("t"), END);
+theme(["dark", "light"].includes(q.get("theme")) ? q.get("theme") : mq.matches ? "dark" : "light");
+framePanels(); areaNote(); setNet();
+if (D.blocks[+q.get("area")]) $("blocks").querySelectorAll("button")[+q.get("area")].click();
+let ww = innerWidth; addEventListener("resize", () => { if (innerWidth !== ww) { ww = innerWidth; framePanels(); drawGain(); update(); } });
+</script>
+</body>
+</html>
