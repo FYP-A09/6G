@@ -157,14 +157,14 @@ def main():
         g = {w: [x["gain_over_rich"] for x in q[w]["runs"][k]] for w in ("week", "holiday")}
         rr.append([L, f4(rich["week"] + np.mean(g["week"])), f4(rich["holiday"] + np.mean(g["holiday"])), f"{np.mean(g['week']):+.4f} ({sum(x > 0 for x in g['week'])}/10 seeds)", f"{np.mean(g['holiday']):+.4f} ({sum(x > 0 for x in g['holiday'])}/10)"])
     cc, en, wi = J("city_control.json")["summary"]["week"]["city_10000"], J("residual_plus_city.json")["summary"]["city_10000"], J("whatif_combined.json")
-    fs = J("forecast_seeds.json")
+    out = wi["results"]["outage"]["reactive"]["summary"]
     c2 = f"""  <section class="card">
     <div><h2>Learned controllers with ten seeds each</h2><p class="cap">25 cells, on the twin. The opponent is the strongest rule we could tune on the training days. This replaces the three-seed comparison further down.</p></div>
     {table(["Controller", "Held-out week", "Holiday window", "Gain over the rule, week", "Gain, holidays"], rr)}
     <div class="stats">
       <div class="stat"><b>{f4(cc['mappo']['mean'])}</b><span>MAPPO on all 10,000 cells, trained on 25 (MPC {f4(cc['mpc'])}, at about 500 times the computation)</span></div>
       <div class="stat"><b>{100 * en['res_e']['saving']['mean']:.0f}%</b><span>of the city's radio power saved by the residual actor on an energy rule, at reward {f4(en['res_e']['reward']['mean'])} (always-on MAPPO {f4(en['mappo']['reward']['mean'])})</span></div>
-      <div class="stat"><b>72% vs 90%</b><span>URLLC SLA around an unseen site outage: combined actor against the tuned rule. Learners still need the gate or a rule for extreme events</span></div>
+      <div class="stat"><b>{" vs ".join(f"{100 * (x['mean'] if isinstance(x, dict) else x):.0f}%" for x in (out["one"]["urllc_sla"], out["rule_tuned"]["urllc_sla"]))}</b><span>URLLC SLA around an unseen site outage: combined actor against the tuned rule. Learners still need the gate or a rule for extreme events</span></div>
     </div>
     <p class="cap">Forecasting, corrected: with three seeds per model, Graph WaveNet and two transformers beat our TGNN on the held-out week. The controllers barely depend on this, because only the default rule is sensitive to forecast accuracy. Full tables are in the technical paper in the repository.</p>
   </section>"""
@@ -175,7 +175,7 @@ def main():
     <div class="stat"><b>{sh24}</b><span>of the value of a full packet-level model, from correcting the twin with only 24 measurements (best optimiser, city blocks never used for tuning). {osh('burst', 'act:24')}, {osh('slot', 'act:24')} and {osh('maxci', 'act:24')} on three other networks</span></div>
     <div class="stat"><b>10,000 cells</b><span>controlled by one actor trained on 25, within 0.001 of an optimiser that needs about 500 times the computation</span></div>
     <div class="stat"><b>{100 * en['res_e']['saving']['mean']:.0f}%</b><span>of the city's radio power saved at almost unchanged service, in the twin's power model</span></div>
-    <div class="stat"><b>+18% / +33% / +31%</b><span>city forecaster over persistence on all 10,000 cells (eMBB / URLLC / mMTC)</span></div>
+    <div class="stat"><b>{" / ".join(f"{100 * v:+.0f}%" for v in J("forecast_city_v2.json")["regions"]["city_10000"]["tgnn_v2"]["better_than_persistence"])}</b><span>city forecaster over persistence on all 10,000 cells (eMBB / URLLC / mMTC)</span></div>
   </div>
   <p style="color:var(--ink2);margin-top:18px">What did not work, reported as such: controllers that were best on the twin were not best at packet level; MAPPO's lead over the optimiser did not carry over to other parts of the city; the order of the learned controllers changed on other networks; training on many altered twins did not make a controller more robust; a better forecast hardly helps a learner or an optimiser; learned controllers are fragile around events far worse than any they trained on, unless the twin's gate or a sound rule backs them; self-supervised pretraining gave no reliable gain; and Graph WaveNet forecasts better than our own TGNN.</p>"""
     fill(ROOT / "site" / "index.html", k)

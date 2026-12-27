@@ -289,6 +289,8 @@ python src/unified/forecast_baselines.py  # seasonal, ridge, LightGBM, STID and 
 python src/unified/stats_extra.py         # IQM, bootstrap CIs, Cohen's d_z, Holm correction, actor inference time
 python src/unified/packet_surface.py report 5   # packet-level re-scoring; also: finetune <seed>, centre 5, gate 5, why 3
 python src/unified/robust_twin.py measure 4     # twin corrected with a few measurements; also: train <cont|ens|ens_s|cal> <seed>, block 4, centre 4
+python src/unified/other_region.py score outer 4   # the same controllers in other places (first: data outer); fetch, data trentino, score trentino for the second region
+python src/data/archive.py verify         # checks the git-ignored checkpoints and caches against data/MANIFEST.json
 python src/unified/paper_numbers.py       # writes papers/technical/generated/*.tex and the paper figures
 ```
 
@@ -325,6 +327,8 @@ pipeline stage (SSL / TGNN / MARL) each one is best suited for.
 ## Project docs
 
 - [`docs/Literature_Review_Notes.md`](docs/Literature_Review_Notes.md) — 16 papers reviewed across Digital Twin, SSL, GNN/TGNN, and MARL/DRL for slicing.
+- [`docs/Protocol_Other_Regions.md`](docs/Protocol_Other_Regions.md) — plan, committed before scoring, and results of the test in other places.
+- [`data/simulations/`](data/simulations/) — the result of every single Simu5G run behind the packet-level tables.
 - [`docs/Audit_2026-12.md`](docs/Audit_2026-12.md) — line-by-line audit of the evaluation code and of the paper's claims (27 December 2026).
 - [`docs/Progress_Notes.md`](docs/Progress_Notes.md) — running log of meetings and progress against the 11 Jul 2026 kickoff action items.
 - [`docs/Review1_Work_Split.md`](docs/Review1_Work_Split.md) — the 4-person work split for review 1, with per-person `docs/team/<person>/{requirements,design,tasks}.md`.

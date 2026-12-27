@@ -160,6 +160,8 @@ STAGES = [
     Stage("alarm", "The self-correcting twin that notices a change (docs/Protocol_Change_Alarm.md)", [py("change_alarm.py", "test", 4)], [REP + "change_alarm.json"], hours=0.3),
     Stage("fullverdict", "The same twin told the whole SLA verdict (follow-up)", [py("full_verdict.py", "test", 4)], [REP + "full_verdict.json"], hours=0.2),
     Stage("selfdemo", "Data for the page that shows the twin correcting itself", [py("self_demo_export.py")], ["demo/self_twin/data.js"], hours=0.05),
+    Stage("outer", "The results in other places: the 32 busiest blocks of Milan outside its centre (docs/Protocol_Other_Regions.md; needs FYP_TWIN_BASE)",
+          [py("other_region.py", "data", "outer"), py("other_region.py", "score", "outer", 4)], [REP + "other_region_outer.json"], hours=0.8),
     Stage("audit", "How much each known imperfection of the evaluation moves the results (docs/Audit_2026-12.md)", [py("audit_checks.py")], [REP + "audit_checks.json"], hours=0.1),
     Stage("numbers", "Paper tables, macros and figures from the JSON reports", [py("paper_numbers.py")],
           ["papers/technical/generated/numbers.tex"], hours=0.05),

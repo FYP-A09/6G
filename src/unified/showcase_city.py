@@ -188,7 +188,7 @@ def main(out_dir: str) -> None:
                         "demand_max_mbps": round(dmax, 2), "controllers": list(controllers),
                         "layout": "demand u8 [t, cell], then per controller load u8 (x250) and flags u8 (bit0-2 SLA, bit3 event, bit4 outage)",
                         "row0": "south", "forecaster_note": note, "source": "Real Telecom Italia Milan traffic on all 10,000 grid cells, Wed 6 Nov 2013 (held out), "
-                        "scripted events, calibrated QoS model; TGNN trained on the central 100 cells only."},
+                        "scripted events, calibrated QoS model; TGNN trained on the whole city, without this day."},
                "events": [{"id": i, "type": e["type"], "label": e["label"], "start": iod(*e["t0"]), "end": iod(*e["t1"]),
                            "cells": e["cells"], "description": e["description"], "scope": e["scope"]} for i, e in enumerate(events)],
                "landmarks": marks, "series": series, "summary": summary}
