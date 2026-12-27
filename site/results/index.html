@@ -110,6 +110,13 @@ svg .axis { stroke: var(--axis); stroke-width: 1; }
   </section>
 
   <section class="card">
+    <div><h2>Outside the city centre: one pass, one miss</h2><p class="cap">The 32 busiest city blocks outside the centre, with nothing about the controllers or corrections changed and the plan published first. Shown: gain over the uncorrected twin on the held-out week, and in how many blocks.</p></div>
+    <div class="tablewrap"><table><thead><tr><th>What the stochastic MPC plans with</th><th class=n>Radio capacity of the centre</th><th class=n>Capacity that fits the traffic</th></tr></thead><tbody><tr><td>24 measurements, chosen</td><td class=n>+0.0017 (17 of 32)</td><td class=n>+0.0090 (31 of 32)</td></tr><tr><td>Corrected in operation</td><td class=n>+0.0016 (14 of 32)</td><td class=n>+0.0093 (30 of 32)</td></tr><tr><td>Full packet-level model</td><td class=n>+0.0016 (13 of 32)</td><td class=n>+0.0094 (30 of 32)</td></tr></tbody></table></div>
+    <div class="note">Where the capacity fits the traffic, both corrections pass and recover 96% and 99% of the full model's gain. With the centre's capacity, too much for most of these blocks, both miss the mark we had set: the gain comes from the eight busiest blocks and the other 24 have nothing to repair. A better model of the network pays where the network is busy.</div>
+    <p class="cap">Same city and same days as before; a test in another region (Trentino) is prepared. The split into busy and quiet blocks was made after seeing the scores. Questions and answers: docs/Protocol_Other_Regions.md. File: other_region_outer.json.</p>
+  </section>
+
+  <section class="card">
     <div><h2>Is the packet-level judge right?</h2><p class="cap">Packet-level scores read a table of simulations and look up what lies in between. We simulated decisions the controllers really made, with new random seeds, and compared the verdicts.</p></div>
     <div class="tablewrap"><table><thead><tr><th>Decisions</th><th class=n>Number</th><th class=n>Table right</th><th class=n>One simulator run right</th><th class=n>Mark set beforehand</th></tr></thead><tbody><tr><td>Random</td><td class=n>270</td><td class=n>100%</td><td class=n>100%</td><td class=n>95%: met</td></tr><tr><td>Within 10% of the limit</td><td class=n>96</td><td class=n>86%</td><td class=n>94%</td><td class=n>at most 5 points behind one run: missed</td></tr></tbody></table></div>
     <div class="note">The random cases were easy: no delay came above 65% of its target. Close to the limit the table is mostly too strict. Under 2% of decisions are that close, so the effect is about 0.0005 of reward, and we do not interpret differences that small.</div>

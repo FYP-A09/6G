@@ -36,8 +36,8 @@ limits = "\\section{Further Limits}\n\\label{sec:limits}\n\n" + paragraph(MAIN, 
 
 ORDER = [sec["sec:mdp"], methods, up("sec:fc"), sec["sec:ablation"], sec["sec:fcdetail"], up("sec:value"), up("sec:learned"), sec["sec:margins"], sec["sec:distill"], sec["sec:explain"],
          up("sec:fcinput"), up("sec:sizes"), up("sec:city"), sec["sec:citydetail"], up("sec:gate"), up("sec:robust"), up("sec:whatif"), sec["sec:safe"], sec["sec:resplus"], up("sec:combined"),
-         sec["sec:correctsup"], sec["sec:otherssup"], sec["sec:selfsup"].rstrip() + "\n" + own, sec["sec:alarmsup"], sec["sec:energy"], up("sec:negative"), sec["sec:audit"], limits]
-assert len(sec) == 15 and all(any(v.strip()[:60] in o for o in ORDER) for v in sec.values()), "a section of the full supplement is missing here"
+         sec["sec:correctsup"], sec["sec:otherssup"], sec["sec:selfsup"].rstrip() + "\n" + own, sec["sec:placessup"], sec["sec:alarmsup"], sec["sec:energy"], up("sec:negative"), sec["sec:audit"], limits]
+assert len(sec) == 16 and all(any(v.strip()[:60] in o for o in ORDER) for v in sec.values()), "a section of the full supplement is missing here"
 
 intro = r"""This supplement gives the methods in full and the experiments that the paper summarises or leaves out. Sections, tables, figures and equations without the prefix ``S'' refer to the paper. Unless stated otherwise, rewards here are those of the twin's surrogate; Section~\ref{sec:packet} of the paper re-scores the main controllers at packet level.
 

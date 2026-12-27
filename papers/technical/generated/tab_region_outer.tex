@@ -1,0 +1,14 @@
+Tuned rule & 0.8221 & -- & 0.8022 & 0.8503 & -- & 0.8572 \\
+MPC & 0.9907 & -- & 0.9978 & 0.9623 & -- & 0.9823 \\
+\midrule
+Stochastic MPC, twin as it is & 0.9920 & 0 & 0.9986 & 0.9662 & 0 & 0.9864 \\
+\quad whole blocks only & 0.9923 & 19 & 0.9987 & 0.9673 & 11 & 0.9873 \\
+\quad 24 chosen points & 0.9936 & 104 & 0.9989 & 0.9752 & 96 & 0.9909 \\
+\quad corrected in operation & 0.9936 & 100 & 0.9988 & 0.9755 & 99 & 0.9907 \\
+\quad packet-level model & 0.9936 & 100 & 0.9988 & 0.9756 & 100 & 0.9907 \\
+\midrule
+MAPPO (10) & 0.9917 & -- & 0.9969 & 0.9680 & -- & 0.9836 \\
+\quad trained on the corrected twin (10) & 0.9930 & -- & 0.9978 & 0.9739 & -- & 0.9887 \\
+Residual on tuned rule (10) & 0.9905 & -- & 0.9959 & 0.9662 & -- & 0.9838 \\
+Distilled, random mixes (10) & 0.9898 & -- & 0.9962 & 0.9651 & -- & 0.9835 \\
+Combined actor (10) & 0.9902 & -- & 0.9963 & 0.9654 & -- & 0.9848 \\

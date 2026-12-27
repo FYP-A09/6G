@@ -524,6 +524,11 @@ def region_section():
                     mac += macro(k, f"{v['mean']:+.4f}") + macro(k + "Tiles", f"{v['blocks_above']}/{D['blocks']}") + macro(k + "P", pv(v["p"])) + macro(k + "Sq", pv(v["p_squares"]))
                     if "p_holm" in v:
                         mac += macro(k + "Holm", pv(v["p_holm"]))
+        top, t = np.argsort(load)[::-1][:8], {g: np.array(v) for g, v in S["same"]["week"]["per_block"].items()}
+        mac += macro(K + "BusyLoad", f"{np.array(load)[top].min():.0f}")
+        for g in ("act:24", "self"):                                 # a split made after the scores were known, and reported as such
+            d = t[g] - t["smpc"]
+            mac += macro(K + "Busy" + nm[g], f"{d[top].mean():+.4f}") + macro(K + "Busy" + nm[g] + "Tiles", f"{(d[top] > 0).sum()} of 8") + macro(K + "Quiet" + nm[g], f"{np.delete(d, top).mean():+.4f}")
         rows = []
         for g, name in lab:
             cells = [name]

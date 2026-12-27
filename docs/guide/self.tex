@@ -65,6 +65,27 @@ It had to beat one day of memory clearly after four of the six changes. It did a
 
 \textbf{What we learned.} The problem was remembering for too long, not the missing detector. Three hours of memory cost a little in quiet times (\caBaShShare\%, \caBuShShare\%, \caSlShShare\% and \caMxShShare\% of the gain instead of \caBaMemShare\%, \caBuMemShare\%, \caSlMemShare\% and \caMxMemShare\%). Slow drift is followed by all three.
 
+\subsection{Does it work outside the city centre?}
+\textbf{The idea.} All 32 test areas lay in the busy centre of Milan. So we took the 32 busiest areas \emph{outside} it, published the plan first, and ran everything again without changing anything. Each area was tested twice: with the same radio capacity as the centre, which is far too much for most of them, and with a capacity that fits its own traffic.
+
+\begin{center}\small
+\begin{tabular}{@{}lcc@{}}
+\toprule
+\textbf{Held-out week} & \textbf{Capacity of the centre} & \textbf{Capacity that fits} \\
+\midrule
+Gain from 24 measurements & $\orOSameActVsPlWeek$ (\orOSameActVsPlWeekTiles{} areas ahead) & $\orOSizedActVsPlWeek$ (\orOSizedActVsPlWeekTiles) \\
+Gain from learning in operation & $\orOSameSelfVsPlWeek$ (\orOSameSelfVsPlWeekTiles) & $\orOSizedSelfVsPlWeek$ (\orOSizedSelfVsPlWeekTiles) \\
+Gain of the perfect model & $\orOSameInfVsPlWeek$ (\orOSameInfVsPlWeekTiles) & $\orOSizedInfVsPlWeek$ (\orOSizedInfVsPlWeekTiles) \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{warn}[One pass, one miss]
+With a capacity that fits, both corrections pass and recover \orOSizedActWeekShare\% and \orOSizedSelfWeekShare\% of what a perfect model is worth. With the capacity of the centre both miss the mark: the average gain is there, but it comes from the eight busiest areas, and in the other 24 there is nothing to win. Even the perfect model is ahead in only \orOSameInfVsPlWeekTiles{} areas there.
+\end{warn}
+
+\textbf{What we learned.} Knowing the network well pays when the network is busy. In a half-empty network a rough model is good enough. The correction does no harm there on average.
+
 \subsection{Was it told enough?}
 Building the demo page turned up something odd. With the max C/I scheduler, the twin of the busiest area believed that an mMTC slice is safe up to \fvBusyOld\% load. The truth is \fvTruth\%. The cause: the twin was told only whether the \emph{delay} target was met, not whether the traffic was \emph{carried}. Packets that never arrive have no delay, so everything looked fine.
 

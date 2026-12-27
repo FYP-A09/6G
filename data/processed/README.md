@@ -13,8 +13,9 @@ Everything the result files in `reports/` were computed from and that is too lar
 ```bash
 python src/data/archive.py verify            # are the files here complete and unchanged?
 python src/data/archive.py make <folder>     # three zip files (1.4 GB) and a new manifest
+python src/data/archive.py add <folder>      # one more zip with files that are new since then; the earlier zips stay as they are
 python src/data/archive.py verify <folder>   # check a copy of those zip files on any disk
 ```
 
-A teammate can unpack the three archives in the repository's root and run every `report`/`score` step without training anything.
+A teammate can unpack all archives in the repository's root and run every `report`/`score` step without training anything.
 The result of each single packet-level simulation is small and is in the repository: `data/simulations/`.

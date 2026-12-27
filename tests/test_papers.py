@@ -15,7 +15,7 @@ def test_submission_supplement_is_up_to_date():
 
 def test_references_and_macros_are_defined():
     macros = set(re.findall(r"\\newcommand{\\(\w+)}", (PAPERS / "technical" / "generated" / "numbers.tex").read_text(encoding="utf-8")))
-    prefixes = ("rm", "rb", "rc", "on", "sc", "sm", "ca", "ck", "ce", "pk", "pc", "au", "cb", "cw", "wi", "fv", "gc", "sd", "mx")
+    prefixes = ("or", "rm", "rb", "rc", "on", "sc", "sm", "ca", "ck", "ce", "pk", "pc", "au", "cb", "cw", "wi", "fv", "gc", "sd", "mx")
     for folder in ("technical", "tnsm"):
         text = "\n".join((PAPERS / folder / f).read_text(encoding="utf-8") for f in ("main.tex", "supplement.tex"))
         labels = re.findall(r"\\label{(.*?)}", text)

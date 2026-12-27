@@ -35,7 +35,7 @@ These are results, not failures: each one saves somebody else the detour. A comm
 \section{Limits}\label{sec:limits}
 \begin{enumerate}
 \item Slice demand, capacity, interference strength and reward weights are assumptions.
-\item One city, one winter, traffic from 2013.
+\item One city, one winter, traffic from 2013. The blocks outside the centre are new places, but in the same city and on the same days.
 \item The packet-level networks simulate one slice partition at a time, with static users in good coverage: no mobility, and interference only as lost capacity. The controllers were not run in a closed loop inside Simu5G.
 \item The $10^{-5}$ loss target of URLLC cannot be tested with runs of a few thousand packets, so the packet-level SLA covers delay and carried traffic.
 \item The measurements that correct the twin come from the network that then judges it. That is the intended use, but a real network would be noisier and would drift.
@@ -144,7 +144,7 @@ Tested on real traffic with simulated radio & ``Tested on a real 6G network'' \\
 \section{What could come next}
 \begin{itemize}
 \item A closed loop inside a packet-level simulator with mobility, then a testbed with real radio.
-\item Another city. A first candidate is the Trentino part of the same open dataset.
+\item Another region. The test on the Trentino part of the same open dataset is written and its plan is published; its server was offline when we wanted to run it.
 \item Probabilistic forecasts whose uncertainty the learner can use.
 \item The self-correcting twin on live measurements.
 \item Measurements that choose the slice as well as the operating point.

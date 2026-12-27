@@ -35,7 +35,8 @@
 \begin{document}
 
 \title{Supplementary Material: From Digital Twin to Packets: Which 6G Slicing Controllers Survive Outside the Model They Were Built On?}
-\author{Sundaresan Sabapathy, Keerthivasan~S~V, Krish~S, Sriranjana~C, Thrishala~S~N}
+\author{Sundaresan Sabapathy, Keerthivasan S V, Krish S, Sriranjana C, Thrishala S N
+\thanks{The authors are with the Department of Artificial Intelligence, Amrita School of Artificial Intelligence, Coimbatore-641112, Amrita Vishwa Vidyapeetham, India.}}
 \maketitle
 
 This supplement gives the methods in full and the experiments that the paper summarises or leaves out. Sections, tables, figures and equations without the prefix ``S'' refer to the paper. Unless stated otherwise, rewards here are those of the twin's surrogate; Section~\ref{sec:packet} of the paper re-scores the main controllers at packet level.
@@ -674,7 +675,7 @@ Packet-level model & \pcSmpcInfWeek & 100 & \pcSmpcInfHol & 100 \\
 \section{The Correction on Other Networks}
 \label{sec:otherssup}
 
-Table~\ref{tab:others} gives the values behind Section~\ref{sec:others} of the paper. The protocol, \texttt{docs/Protocol\_Other\_Networks.md} in the repository, was committed before the networks were simulated and lists eight questions with the rule that decides each; it also lists the two departures from the plan (the learner was trained on all three networks instead of one, and the simulations were interrupted once and completed with the same seeds). Before it was used, the scoring code was run on the original network and reproduced the published scores block by block. Two answers beyond those in the main paper are worth stating. Rounding to whole blocks alone, without any measurement, recovers \onSlZeroShareWeek{} to \onBuZeroShareWeek\% of the gain on the week, so most of the correction's value is owed to the measurements. And the ratio is unstable on the holiday window under bursts and maximum-C/I, because the informed gain that it divides by is only $\onBuInfVsSmpcHol$ and $\onMxInfVsSmpcHol$.
+Table~\ref{tab:others} gives the values behind Section~\ref{sec:others} of the paper. The protocol, \texttt{docs/Protocol\_Other\_Networks.md} in the repository, was committed before the networks were simulated and lists eight questions with the rule that decides each; it also lists the two departures from the plan (the learner was trained on all three networks instead of one, and the simulations were interrupted once and completed with the same seeds). Before it was used, the scoring code was run on the original network and reproduced the published scores block by block, except for the informed MPC: its solver breaks ties in another order there, which raises its reward by 0.00003. Against this second scoring the 24 chosen points recover \rmActAgain\% of the gain instead of \rmActTwentyFourShareWeek\%. Two answers beyond those in the main paper are worth stating. Rounding to whole blocks alone, without any measurement, recovers \onSlZeroShareWeek{} to \onBuZeroShareWeek\% of the gain on the week, so most of the correction's value is owed to the measurements. And the ratio is unstable on the holiday window under bursts and maximum-C/I, because the informed gain that it divides by is only $\onBuInfVsSmpcHol$ and $\onMxInfVsSmpcHol$.
 
 \begin{table*}[t]
 \caption{Three Networks the Correction Was Not Designed On: Mean Daily Reward on \pcTiles{} Unseen Blocks}
@@ -742,6 +743,33 @@ Tables~\ref{tab:self} and~\ref{tab:selfchange} give the values behind Section~\r
 \textbf{It need not explore.} We expected a learner that never tries higher loads to miss gains in quiet blocks. It does not. A variant that breaks ties toward the highest load is worse on three networks, if only by about $\scBuBoldVsCarefulWeek$ on the week, and one that does so in a single cell of each block is level there; both gain only with long slots ($\scSlBoldVsCarefulWeek$ and $\scSlCanaryVsCarefulWeek$). The variation of real traffic explores enough. Tables~\ref{tab:self} and~\ref{tab:selfchange} give all values.
 
 
+\section{Outside the City Centre}
+\label{sec:placessup}
+
+Table~\ref{tab:places} gives the values behind Section~\ref{sec:places} of the paper. The protocol, \texttt{docs/Protocol\_Other\_Regions.md}, was committed before any controller was scored outside the centre. The grid is cut into 5$\times$5 tiles; of those outside the central 30$\times$30 cells, the 32 with the most traffic on the training days are the blocks. One ring of neighbouring cells is simulated with them and not scored, so that the edges of a block see interference. For the dimensioned carrier each slice's traffic in a block is multiplied by one constant (median \orOFactor{}), which makes its 95th percentile over the first five days equal to that of the training block. The residual quantiles of the stochastic MPC are those of the centre. The forecaster's error in these blocks is \orOFc\% below persistence (eMBB/URLLC/mMTC). Before it was used, the code was run on the centre and reproduced the published scores.
+
+There were no departures from the design. The \orOSquares{} squares of 10$\times$10 cells in which the blocks lie give the same answers: with the dimensioned carrier both corrections gain in all \orOSquares{}, and with the centre's carrier neither gain is significant ($p\orOSameActVsPlWeekSq$ and $p\orOSameSelfVsPlWeekSq$). The split into the eight busiest blocks and the others was made after the scores were known. The same protocol covers a second region, the province of Trentino, whose data could not be downloaded at the time of writing.
+
+\begin{table*}[t]
+\caption{Outside the City Centre: Mean Daily Reward on the 32 Busiest Blocks}
+\label{tab:places}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{tabular}{lcccccc}
+\toprule
+ & \multicolumn{3}{c}{\textbf{Carrier of the centre}} & \multicolumn{3}{c}{\textbf{Dimensioned carrier}} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+ & \textbf{Week} & \textbf{Gain (\%)} & \textbf{Holiday} & \textbf{Week} & \textbf{Gain (\%)} & \textbf{Holiday} \\
+\midrule
+\tabinput{../technical/generated/tab_region_outer.tex}
+\bottomrule
+\end{tabular}
+\\[2pt]
+\footnotesize Original packet-level network. Gain: share, on the week, of the difference between the stochastic MPC with the packet-level model and the one with the plain twin. Points: three draws; operation: three noise seeds; learners: ten seeds.
+\end{table*}
+
+
 \section{A Learner That Notices a Change}
 \label{sec:alarmsup}
 
@@ -798,6 +826,7 @@ We collect the results that did not support the original hypotheses.
 \item \textbf{Nor does a lead at one site.} MAPPO's packet-level lead over the stochastic MPC on the training block disappears on \pcTiles{} unseen blocks (Section~\ref{sec:packet}).
 \item \textbf{Nor does an order found on one network.} On three other packet-level networks the distilled and combined actors no longer lose to MAPPO, and every learner falls behind the stochastic MPC (Section~\ref{sec:others}).
 \item \textbf{Measurements age.} Under bursty traffic a twin corrected with measurements from the original network is worse than the uncorrected twin, and choosing the points beats drawing them clearly only where the twin is far off (Section~\ref{sec:others}). A twin that corrects itself also pays for old data: after a change to bursty traffic it is worse than the uncorrected twin for four hours. An alarm that detects the change misses the mark we had set for it and is hardly better than a memory of three hours (Section~\ref{sec:self}).
+\item \textbf{A correct model does not pay everywhere.} Outside the city centre, with the centre's carrier, neither correction of the twin meets the criterion set beforehand, and the complete packet-level model is ahead of the plain twin in only \orOSameInfVsPlWeekTiles{} blocks (Section~\ref{sec:places}).
 \item \textbf{Hedging against the twin's error does not help.} Training MAPPO on ensembles of perturbed twins, or planning over one, is level with or worse than using the plain twin on the held-out week (Section~\ref{sec:correct}).
 \item \textbf{Forecasts barely help optimisers and learners.} Even the true next demand raises the learned controllers' reward by about 0.003 and the tuned MPC's not at all (Section~\ref{sec:fcinput}).
 \item \textbf{Looking ahead does not help.} A multi-step MPC is no better than a one-step one, with or without perfect information (Section~\ref{sec:learned}).

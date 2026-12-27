@@ -295,15 +295,17 @@ def score(region, workers=4):
     from scipy.stats import wilcoxon
     t0, path, acc = time.time(), cache(region), {}
     if path.exists():
-        z = np.load(path)
-        acc = {k: z[k] for k in z.files}
+        with np.load(path) as z:                                 # closed again, or Windows would not let it be replaced
+            acc = {k: z[k] for k in z.files}
     days = list(range(*ps.CENTRE_DAYS))
     jobs = [(n, m, days) for n in NAMES for m in MODES if f"{n}|{m}" not in acc]
     jobs.sort(key=lambda j: (j[0][:4] != "self", j[0].split(":")[0] not in ("smpc", "smpc_informed", "act") and j[0] != "cal:0:0"))
     with Pool(workers, initializer=_init, initargs=(region,)) as pool:
         for i, (n, m, R, U) in enumerate(pool.imap_unordered(_job, jobs)):
             acc[f"{n}|{m}"] = np.concatenate([R, U], axis=1)
-            np.savez(path, **acc)
+            tmp = path.with_suffix(".tmp.npz")                      # a run that stops while writing must not damage the finished scores
+            np.savez(tmp, **acc)
+            tmp.replace(path)
             print(f"{i + 1}/{len(jobs)} {n} {m} {time.time() - t0:.0f}s", flush=True)
     z = np.load(cache(region + "_data"))
     square = [tuple(p) for p in (z["rc"][z["blocks"][:, 12]] // 10).tolist()]

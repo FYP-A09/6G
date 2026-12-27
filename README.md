@@ -117,6 +117,10 @@ every number is in `reports/unified/` (`paper_stats.json` for the 25-cell compar
   - **Forgetting faster removes those bad hours; a clever alarm is hardly better than a short memory** (protocol published first: [docs/Protocol_Change_Alarm.md](docs/Protocol_Change_Alarm.md); `change_alarm.py`; `change_alarm.json`).
     An alarm that drops outdated verdicts beats the one-day memory significantly after three of six sudden changes; the pass mark was four, so **it failed its own test**. It is never worse than the uncorrected twin on average after a change.
     A plain three-hour memory does the same almost everywhere and costs 1 to 8 points of the gain in stable operation. The alarm is clearly ahead only when the network turns to 1 ms slots.
+  - **Outside the city centre: one pass, one miss** (protocol published first: [docs/Protocol_Other_Regions.md](docs/Protocol_Other_Regions.md); `other_region.py`; `other_region_outer.json`).
+    On the 32 busiest blocks outside the centre, with a carrier that fits each block's traffic, 24 chosen points recover 96% and operation alone 99% of the full model's gain (31 and 30 of 32 blocks ahead).
+    With the centre's carrier, too large for most of these blocks, **both missed the mark**: the average gain equals the full model's, but only 17 and 14 blocks are ahead. It comes from the eight busiest blocks (a split made after seeing the scores).
+    MAPPO is again ahead of the actors refined on the twin on the week; on the holiday window only with the centre's carrier.
   - **The twin must be told the whole verdict** (`full_verdict.py`; a follow-up prompted by the test results, not an independent test). It saw only whether the delay target was met, not whether the traffic was carried.
     With a maximum-C/I scheduler it therefore believed that the busiest area's mMTC slice is safe up to 93% load; the truth is 79%. Told both, it believes 80%. The reward barely changes (+0.00004, not significant), because slices are seldom loaded that far.
   - **Is the packet-level judge itself right?** (`surface_check.py`; pass marks fixed before the simulations) It interpolates between simulated points. On 270 random decisions of three controllers, simulated with new seeds, its verdict was right every time, but none was a hard case.
@@ -309,7 +313,8 @@ If the project drive is offline, copy `milan_full_grid_62d.npy` to a local folde
 - The orchestrator still uses placeholder SSL embeddings for B5G and an untrained TGNN.
 - The twin's QoS is a calibrated surrogate, not a packet-level simulator. The packet-level check covers one partition at a time with static users and Poisson arrivals: no mobility,
   and interference only as a loss of capacity. A closed loop inside the simulator is still open.
-- All studies reuse the same test weeks; the city-centre blocks and the packet-level network are the checks that were not used while developing the controllers. One city only.
+- All studies reuse the same test weeks; the city-centre blocks, the blocks outside the centre and the packet-level network are the checks that were not used while developing the controllers. One city only: the test in Trentino
+  is written and its protocol published ([docs/Protocol_Other_Regions.md](docs/Protocol_Other_Regions.md)), but Harvard Dataverse was offline when it was due.
 - Ten seeds per learner only at 25 cells; 9 and 100 cells have 5 and 3 seeds (a 100-cell run takes about two hours on the CPU).
 - Plain MAPPO loses to the tuned rule when the traffic mix changes without retraining; the residual, random-mix and combined actors do not, but they transfer less well to packet level.
 - Around an outage heavier than any in training, learned controllers need the gate or a rule to fall back on.

@@ -60,3 +60,61 @@ All answers are reported, whichever way they come out. The verdicts for `outer` 
 The mean traffic of all 5x5 tiles of Milan over the first five days (median 4 Mbps per cell, 37 in the training block). An earlier plan
 in `robust_twin.py outer` used the four corners of the grid. It was never run; the corners turned out to be nearly idle (0.9 to 8.4 Mbps per
 cell), so it is replaced by the rule above, which also fits Trentino.
+
+---
+
+## Results: `outer` (27 December 2026)
+
+Source: `reports/unified/other_region_outer.json`. The 32 blocks carry 12 to 55 Mbps per cell (training block: 37) and lie in 17 squares of 10x10 cells.
+
+### Departures from the plan
+
+- None in the design.
+- The scoring stopped twice for technical reasons (the machine ran out of memory after 17 of 124 runs; then a finished file could not be replaced because it
+  was still open). Finished runs had been saved, were not repeated, and nobody looked at a score before all 124 were done.
+
+### Check before use
+
+The code reproduced the published scores of Milan's centre: exactly for the plain, informed and corrected MPC, MAPPO and the combined actor, and to 3e-7 for
+the self-correcting twin. Its forecasts equal those of the city code to rounding, except at the edges of the strips in which the old code processed the city.
+
+### Answers
+
+Mean difference in reward, blocks (of 32) in which the first is ahead, Wilcoxon p (Holm-corrected in rows 1 and 2), held-out week.
+
+| | `same` | `sized` |
+|---|---|---|
+| 1. Corrected (24 chosen) minus plain twin | +0.0017, 17/32, p 0.42 | **+0.0090, 31/32, p <0.001** |
+| Share of the informed gain | 104% | 96% |
+| 2. Self-correcting minus plain twin | +0.0016, 14/32, p 0.96 | **+0.0093, 30/32, p <0.001** |
+| Share of the informed gain | 100% | 99% |
+| 3. Informed minus plain MPC | +0.0016, 13/32 | +0.0094, 30/32 |
+| 5. MAPPO minus residual / distilled / combined | +0.0013 / +0.0019 / +0.0015 | +0.0018 / +0.0029 / +0.0026 |
+| MAPPO minus plain stochastic MPC | -0.0002, 5/32, p 0.007 | +0.0018, 22/32, p 0.011 |
+| MAPPO minus plain MPC | +0.0010, 11/32, p 0.89 | +0.0057, 28/32, p <0.001 |
+| MAPPO minus tuned rule | +0.170, 32/32 | +0.118, 32/32 |
+| 6. MAPPO trained on the corrected twin minus MAPPO | +0.0013, 23/32, p <0.001 | +0.0059, 32/32, p <0.001 |
+| The same minus corrected MPC | -0.0006, 1/32 | -0.0013, 4/32 |
+
+1. **Correction by measurement: holds in `sized`, does not hold in `same`.** In `same` the mean gain and the share are there, but not the consistency over blocks.
+2. **Correction in operation: the same verdict.**
+3. **Anything to repair?** We expected too little in `same`. That was wrong: the informed MPC gains 0.0016 on average, above the mark of 0.001, so the setting counts, and it
+   counts against questions 1 and 2. The informed MPC itself is ahead in only 13 of 32 blocks there, so no correction could have passed.
+4. **Harm: none.** In both settings and both windows both corrected twins are at least as good as the plain one on average.
+5. **Ranking: holds on the week, not on the holiday window.** On the week MAPPO is ahead of all three refined controllers in both settings (they win at most 2 of 32 blocks).
+   On the holiday window that is so in `same`; in `sized` the combined actor is ahead of MAPPO (+0.0011, 23/32, p 0.003) and the other two are level. MAPPO is ahead of the tuned rule everywhere.
+   Against the plain MPC it is ahead in `sized` (on the holiday window not significantly: +0.0014, 19/32, p 0.11), level in `same` on the week and behind there on the holiday window (-0.0009, 4/32). It is within 0.001 of the plain stochastic
+   MPC in `same`, and 0.0018 ahead in `sized`; on the holiday window it is behind in both (-0.0017 and -0.0028).
+6. **The learner on the corrected twin** is ahead of MAPPO in both settings and windows, and behind the corrected MPC in all of them (0.0006 to 0.0022).
+
+With the blocks merged into 17 squares the answers to questions 1 to 6 stay the same.
+
+### Not planned: where the gain in `same` comes from
+
+Looking for the reason afterwards, we split the blocks by load. The eight busiest (25 Mbps per cell and more) gain +0.0068 from the 24 points and +0.0070 from the
+self-correcting twin, in 8 of 8 blocks each. The other 24 gain nothing (less than 0.0001 and -0.0002). This agrees with the centre, where the gain also came from the busier half,
+but the split was chosen after seeing the scores.
+
+## Results: `trentino`
+
+Not run. Harvard Dataverse was offline on 27 December 2026.

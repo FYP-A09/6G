@@ -140,6 +140,19 @@ def main():
     <div class="note">The alarm had to beat one day of memory clearly after four of the six changes. It did after three. On average both remedies remove the loss, and the short memory is simpler. The alarm is clearly ahead only when the network turns to 1 ms slots.</div>
     <p class="cap">Stochastic MPC on 32 unseen city blocks. Questions, pass mark and answers: docs/Protocol_Change_Alarm.md. File: change_alarm.json.</p>
   </section>"""
+    ro = J("other_region_outer.json")
+    rc_ = lambda m, k: ro["settings"][m]["week"]["comparisons"][k]
+    cell = lambda m, k: f"{rc_(m, k)['mean']:+.4f} ({rc_(m, k)['blocks_above']} of {ro['blocks']})"
+    osr = lambda m, g: pct(ro["settings"][m]["week"]["summary"][g]["share_of_informed_gain"])
+    op = [[L, cell("same", k), cell("sized", k)] for k, L in (("act:24-smpc", "24 measurements, chosen"), ("self-smpc", "Corrected in operation"), ("smpc_informed-smpc", "Full packet-level model"))]
+    c1 += f"""
+
+  <section class="card">
+    <div><h2>Outside the city centre: one pass, one miss</h2><p class="cap">The 32 busiest city blocks outside the centre, with nothing about the controllers or corrections changed and the plan published first. Shown: gain over the uncorrected twin on the held-out week, and in how many blocks.</p></div>
+    {table(["What the stochastic MPC plans with", "Radio capacity of the centre", "Capacity that fits the traffic"], op, set())}
+    <div class="note">Where the capacity fits the traffic, both corrections pass and recover {osr('sized', 'act:24')} and {osr('sized', 'self')} of the full model's gain. With the centre's capacity, too much for most of these blocks, both miss the mark we had set: the gain comes from the eight busiest blocks and the other 24 have nothing to repair. A better model of the network pays where the network is busy.</div>
+    <p class="cap">Same city and same days as before; a test in another region (Trentino) is prepared. The split into busy and quiet blocks was made after seeing the scores. Questions and answers: docs/Protocol_Other_Regions.md. File: other_region_outer.json.</p>
+  </section>"""
     ck, ce = J("surface_check.json")["all"], J("surface_check_edge.json")["all"]
     c1 += f"""
 
@@ -177,7 +190,7 @@ def main():
     <div class="stat"><b>{100 * en['res_e']['saving']['mean']:.0f}%</b><span>of the city's radio power saved at almost unchanged service, in the twin's power model</span></div>
     <div class="stat"><b>{" / ".join(f"{100 * v:+.0f}%" for v in J("forecast_city_v2.json")["regions"]["city_10000"]["tgnn_v2"]["better_than_persistence"])}</b><span>city forecaster over persistence on all 10,000 cells (eMBB / URLLC / mMTC)</span></div>
   </div>
-  <p style="color:var(--ink2);margin-top:18px">What did not work, reported as such: controllers that were best on the twin were not best at packet level; MAPPO's lead over the optimiser did not carry over to other parts of the city; the order of the learned controllers changed on other networks; training on many altered twins did not make a controller more robust; a better forecast hardly helps a learner or an optimiser; learned controllers are fragile around events far worse than any they trained on, unless the twin's gate or a sound rule backs them; self-supervised pretraining gave no reliable gain; and Graph WaveNet forecasts better than our own TGNN.</p>"""
+  <p style="color:var(--ink2);margin-top:18px">What did not work, reported as such: controllers that were best on the twin were not best at packet level; MAPPO's lead over the optimiser did not carry over to other parts of the city; the order of the learned controllers changed on other networks; a corrected twin gave no consistent gain where the network had far more capacity than traffic; training on many altered twins did not make a controller more robust; a better forecast hardly helps a learner or an optimiser; learned controllers are fragile around events far worse than any they trained on, unless the twin's gate or a sound rule backs them; self-supervised pretraining gave no reliable gain; and Graph WaveNet forecasts better than our own TGNN.</p>"""
     fill(ROOT / "site" / "index.html", k)
     print("site updated")
 

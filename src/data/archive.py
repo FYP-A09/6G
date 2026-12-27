@@ -1,6 +1,7 @@
 """Archive of everything that git ignores but the results depend on: checkpoints, forecasts, caches, the Milan grid.
 
     python src/data/archive.py make   [folder]   # zips data/processed and the local exports; writes data/MANIFEST.json
+    python src/data/archive.py add    [folder]   # packs only files that are not in the manifest yet into one more zip; earlier zips stay as they are
     python src/data/archive.py verify [folder]   # checks the files in place, or those inside the archives of a folder
 
 The manifest (path, bytes, SHA-256 of every file) is kept in the repository, so a copy on any disk can be checked later.
@@ -61,6 +62,23 @@ def make(folder):
     print({k: (len(v), round(sum(x["bytes"] for x in v.values()) / 1e6)) for k, v in entries.items()}, "files, MB ->", {k: round(v["bytes"] / 1e6) for k, v in zips.items()}, "MB")
 
 
+def add(folder):
+    man = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    known = {n for entries in man["parts"].values() for n in entries}
+    new = [f for fs in files().values() for f in fs if f.relative_to(ROOT).as_posix() not in known]
+    if not new:
+        return print("nothing to add")
+    part = f"added_{time.strftime('%Y-%m-%d_%H%M')}"
+    target = folder / f"{part}.zip"
+    with zipfile.ZipFile(target, "x", zipfile.ZIP_DEFLATED, compresslevel=1, allowZip64=True) as z:
+        for f in new:
+            z.write(f, f.relative_to(ROOT).as_posix(), zipfile.ZIP_STORED if f.suffix in (".npz", ".gz", ".pt") else None)
+    man["parts"][part] = {f.relative_to(ROOT).as_posix(): {"bytes": f.stat().st_size, "sha256": sha(f)} for f in new}
+    man["archives"][target.name] = {"bytes": target.stat().st_size, "sha256": sha(target)}
+    MANIFEST.write_text(json.dumps(man, indent=1) + "\n", encoding="utf-8", newline="\n")
+    print(f"{len(new)} files added in {target.name}, {target.stat().st_size / 1e6:.0f} MB")
+
+
 def verify(folder=None):
     man, bad = json.loads(MANIFEST.read_text(encoding="utf-8")), []
     for part, entries in man["parts"].items():
@@ -79,5 +97,7 @@ if __name__ == "__main__":
     where = Path(sys.argv[2]) if len(sys.argv) > 2 else None
     if sys.argv[1] == "make":
         make(where or DEFAULT)
+    elif sys.argv[1] == "add":
+        add(where or DEFAULT)
     else:
         sys.exit(not verify(where))
