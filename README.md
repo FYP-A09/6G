@@ -58,7 +58,7 @@ reports/                Real outputs of the runs described below (metrics, evalu
 docs/architecture/      Module interface contracts, system diagram, graph schema draft
 docs/team/<person>/     Per-person requirements / design / tasks (the tasks.md files hold the detailed evidence)
 notebooks/              Exploration notebooks
-papers/                 Technical paper with supplement, survey
+papers/                 Technical paper (technical/: full version, tnsm/: 10-page submission), survey
 site/, demo/, app/      Website, interactive twin demo, Slice Twin monitor
 thesis/                 Thesis as submitted in October 2026, with an addendum
 docs/                   Literature review notes and meeting minutes
@@ -255,8 +255,9 @@ every number is in `reports/unified/` (`paper_stats.json` for the 25-cell compar
   (`simu5g_sweep.json`). On a Simu5G-shaped curve the learned controllers still lead (`marl_v2_simu5g.json`).
 - **SSL:** no gain on 5G-NIDD or on the Milan forecaster (`ssl_milan_*.json`, two runs per variant): a negative result.
 - **Thesis:** `thesis/` holds the document as submitted in October 2026, unchanged; later results are listed in `thesis/ADDENDUM.md`. LaTeX source and PDFs (`A09_Thesis_FULL.pdf`, plus `A09_Thesis_COLOR_pages.pdf` and `A09_Thesis_BW_pages.pdf` for printing).
-- **Papers:** `papers/technical/` (which slicing controllers survive outside the twin; paper plus `supplement.tex`, target IEEE TNSM) and `papers/survey/` (DT-assisted slicing
-  with SSL/TGNN/MARL, target IEEE COMST), both in the `ieeecolor` journal style. The technical paper's tables and numbers are generated
+- **Papers:** `papers/technical/` (which slicing controllers survive outside the twin; full version of 23 pages plus `supplement.tex`), `papers/tnsm/` (the same study cut to
+  10 pages for IEEE TNSM; its supplement is assembled from the full version by `assemble.py`) and `papers/survey/` (DT-assisted slicing
+  with SSL/TGNN/MARL, target IEEE COMST), all in the `ieeecolor` journal style. The technical paper's tables and numbers are generated
   from the result files by `src/unified/paper_numbers.py` (into `papers/technical/generated/`); do not type results into it by hand.
 
 ### Reproducing
@@ -324,6 +325,7 @@ pipeline stage (SSL / TGNN / MARL) each one is best suited for.
 ## Project docs
 
 - [`docs/Literature_Review_Notes.md`](docs/Literature_Review_Notes.md) — 16 papers reviewed across Digital Twin, SSL, GNN/TGNN, and MARL/DRL for slicing.
+- [`docs/Audit_2026-12.md`](docs/Audit_2026-12.md) — line-by-line audit of the evaluation code and of the paper's claims (27 December 2026).
 - [`docs/Progress_Notes.md`](docs/Progress_Notes.md) — running log of meetings and progress against the 11 Jul 2026 kickoff action items.
 - [`docs/Review1_Work_Split.md`](docs/Review1_Work_Split.md) — the 4-person work split for review 1, with per-person `docs/team/<person>/{requirements,design,tasks}.md`.
 - [`docs/architecture/`](docs/architecture/) — module interface contracts, the end-to-end system diagram, and a draft graph schema.

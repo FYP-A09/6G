@@ -1,0 +1,377 @@
+% Submission version of the technical paper for IEEE TNSM -- FYP A09. The full version is ../technical/main.tex.
+% Every number is a macro from ../technical/generated/*.tex, written by src/unified/paper_numbers.py. Do not type results by hand.
+% supplement.tex in this folder is assembled from the full version by assemble.py; edit the texts there.
+\documentclass[journal,twoside,web]{ieeecolor}
+\usepackage{generic}
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{url}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,fit,calc}
+\usepackage{xr-hyper}
+\usepackage[hidelinks]{hyperref}
+\input{../technical/generated/numbers.tex}
+\externaldocument[][nocite]{supplement}
+\graphicspath{{../technical/}{./}}
+\usepackage[caption=false,font=normalsize,labelfont=sf,textfont=sf]{subfig}
+
+% expandable input, so a generated file may start with \midrule inside a tabular
+\makeatletter\newcommand\tabinput[1]{\@@input #1 }\makeatother
+
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
+    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+\markboth{\journalname, VOL. XX, NO. XX, XXXX 2027}
+{Sabapathy \MakeLowercase{\textit{et al.}}: From Digital Twin to Packets: Which 6G Slicing Controllers Survive Outside the Model They Were Built On?}
+
+\begin{document}
+
+\title{From Digital Twin to Packets: Which 6G Slicing Controllers Survive Outside the Model They Were Built On?}
+
+\author{Sundaresan Sabapathy\href{https://orcid.org/0000-0002-6378-9913}{\includegraphics[width=4mm,scale=0.3]{id.png}}~\IEEEmembership{Senior Member,~IEEE}, Keerthivasan S V, Krish S, Sriranjana C, Thrishala S N
+\thanks{S. Sabapathy, K. S V, K. S, S. C and T. S N are with the Department of Artificial Intelligence, Amrita School of Artificial Intelligence, Coimbatore-641112, Amrita Vishwa Vidyapeetham, India (Corresponding author e-mail: s\_sundaresan@cb.amrita.edu).}
+\thanks{Code, environment, result files and the dataset generator are available from the authors' repository; the Milan traffic data are used under the Open Database License.}}
+
+\maketitle
+
+\begin{abstract}
+Digital twins are proposed as the place where 6G slicing controllers are trained and vetted, yet most are judged by the model they were built on. We measure what survives when the network answers with packets instead. On real traffic from the 10{,}000-cell Milan grid we compare tuned rules, model-predictive controllers (MPC) and multi-agent learners over ten seeds. On the twin, MAPPO beats a tuned rule on every seed, a stochastic MPC comes within 0.001 of it, and an actor taught by that MPC is best. We then replace only the network by \pkRuns{} packet-level simulations. The actors refined on the twin lose ground to plain MAPPO in all \pcTiles{} unseen city blocks, and MAPPO's lead over the MPC does not carry over to them. The remedy is measurement, not caution. Training on perturbed twins does not close the gap, whereas correcting the twin with 24 well-chosen operating points gives the MPC \rmActTwentyFourShareWeek\% of what the complete packet-level model is worth. Under protocols published before the tests, the correction recovers \onBuActShareWeek{} to \onSlActShareWeek\% on three other networks, where the learners change order and all fall behind the MPC. A twin corrected only from the delay verdicts of normal operation recovers \scSlCarefulShareWeek{} to \scBaCarefulShareWeek\% on all four, and most of the gain within a day of an unannounced change of network, after some hours below the uncorrected twin in one case. A ranking obtained inside a twin, or on one network, should be confirmed outside it.
+\end{abstract}
+
+\begin{IEEEkeywords}
+6G, network slicing, digital twin, temporal graph neural network, traffic forecasting, multi-agent reinforcement learning, MAPPO, Telecom Italia Milan dataset, O-RAN.
+\end{IEEEkeywords}
+
+\section{Introduction}
+\label{sec:introduction}
+
+\IEEEPARstart{N}{etwork} slicing lets one radio access network serve enhanced mobile broadband (eMBB), ultra-reliable low-latency communication (URLLC) and massive machine-type communication (mMTC) under separate SLAs on shared spectrum \cite{foukas2017,afolabi2018,popovski2018}. Today the split of capacity between slices is mostly static or reactive. The 6G vision of an AI-native network asks for the opposite order: predict the demand of each slice in each cell, decide the split ahead of time, and test the decision in a digital twin before it reaches the live network \cite{nativendt2025,almasan2022}. Forecast-then-provision \cite{bega2020deepcog}, multi-agent reinforcement learning (MARL) for inter-cell slicing \cite{hu2022icc,hu2023ojcoms} and twins as sandboxes and verifiers \cite{nativendt2025,dte2e2023} each have a literature of their own.
+
+What this literature seldom tests is the twin itself. A controller is usually scored by the network model that it was trained on or that it optimises, so a reported gain may be knowledge of that model rather than of the network. Three habits add to the doubt: few seeds, a single test window and untuned rule baselines, all of which inflate apparent gains \cite{agarwal2021,gorsane2022,henderson2018}. And because no public dataset joins real spatial traffic with slice demand, allocations and SLA outcomes, most studies generate their own traffic.
+
+This paper measures what is left of a ranking when the twin is replaced by a second, independent model of the network. The traffic is real: the Telecom Italia Milan release \cite{barlacchi2015}, a 100$\times$100 grid of 235~m cells in 10-minute intervals for 62 days. Every claim is measured against the strongest rule we could build, with the training run as the unit of replication, and a ranking counts only once the second model has confirmed it. The contributions are as follows.
+
+\begin{itemize}
+\item \textbf{A city-scale slicing twin and a packet-level network to judge it by.} The twin joins Milan traffic and grid adjacency with per-slice demand, load-coupled interference and a QoS surrogate. The packet-level network is a surface of \pkRuns{} Simu5G \cite{nardini2020} runs over traffic class, partition size and load, obtained after correcting a scheduler defect in the simulator.
+
+\item \textbf{A test of what transfers from twin to network.} Tuned rules, model-predictive controllers (MPC) up to a stochastic MPC over conformal forecast scenarios, and multi-agent learners with ten seeds are designed on the twin and re-scored unchanged at packet level, on the training block and on \pcTiles{} disjoint blocks that took no part in training, tuning or selection. Learners refined on the twin lose ground in every block, and the order of the best learner and the best optimiser depends on the place.
+
+\item \textbf{A remedy that needs few measurements.} Training or planning on perturbed twins does not help; correcting the twin with 24 well-chosen operating points recovers most of the value of the complete packet-level model. Under a protocol published beforehand, the result is repeated on three further networks (\onRuns{} simulations).
+
+\item \textbf{A twin that corrects itself.} Under two more such protocols the twin is corrected with no measurement campaign, from the delay verdicts seen in operation, and has to follow a change of the network that it is not told about.
+\end{itemize}
+
+A supplement gives all methods in full, the complete results on the twin (forecasting, network sizes, city-wide control, the twin as an approval gate, rehearsed events, energy) and the negative results.
+
+
+\section{Related Work}
+\label{sec:related_work}
+
+\textbf{Forecasting for slicing.} DeepCog \cite{bega2020deepcog} trains a capacity forecast on the cost of over-provisioning and SLA violations; classical forecasters follow the same reasoning \cite{holtwinters2020}. Forecasts have been fed to learned agents for base-station sleep control \cite{wu2021ton} and O-RAN slicing, where they speed up early training \cite{nagib2023}. Whether a learned controller is needed at all is an open question. In a randomised trial with real users, an MPC driven by a learned predictor outperformed learned controllers \cite{yan2020puffer}, and in Wi-Fi slicing a uniform split was Pareto-optimal against several learning agents \cite{rosales2025wifi}. Forecasts of cellular traffic themselves are usually evaluated on a central sub-grid of the Milan data \cite{zhang2018mobihoc,jiang2022traffic}, with graph models \cite{li2018dcrnn,yu2018stgcn,wu2019gwnet}, embeddings \cite{shao2022stid} or transformers \cite{nie2023patchtst,liu2024itransformer}.
+
+\textbf{Learned slicing.} Centralised critics with decentralised actors \cite{lowe2017} and mean-field critics \cite{yang2018} underlie multi-agent inter-cell slicing, which outperforms a centralised learner \cite{hu2022icc} and has been extended to load-coupled interference \cite{hu2023ojcoms} and scalable 6G slicing \cite{imaddpg2023,li2026}. Independent and centralised-critic proximal policy optimisation (IPPO \cite{dewitt2020ippo}, MAPPO \cite{yu2022mappo}) are standard cooperative baselines \cite{papoudakis2021}. Safety has been handled by Lagrangian constraints \cite{zangooei2024cmars}, by switching to a rule when a violation is predicted \cite{liu2021onslicing}, and by projection onto a safe set \cite{nagib2025safeslice}. Two concurrent preprints are closest to this paper. FAROS \cite{eftekhari2026faros} vets MAPPO's proposals with a one-step arbiter on commercial LTE traces and finds that its learner does not exceed a fixed threshold rule; CoSlice \cite{wang2026coslice} coordinates per-slice agents on one base station with an MPC-style baseline. Our question starts where such comparisons end: what remains of a ranking when the network model is exchanged.
+
+\textbf{Digital twins.} A network digital twin is kept synchronised with the network and used for monitoring, what-if analysis and safe optimisation \cite{almasan2022}; standards ask that changes be verified in it before they are applied \cite{itu3090,irtf2026ndt,3gpp28915}. Twins have served as KPI predictors \cite{attentionvirt2025}, as training environments \cite{ali2025} and in self-optimising loops on the same Milan data \cite{selfopt2026}. OpenTwin \cite{zhang2026opentwin} admits a policy's actions only when a calibrated twin bounds their risk. The gap between a simulator and the network can be closed by calibration or allowed for in training \cite{ruah2025bridge}; Atlas \cite{liu2022atlas} searches simulator parameters by Bayesian optimisation and then learns the remaining gap online. We compare the two routes for one twin and ask how few measurements a controller needs when each is chosen for what it tells apart, and whether any are needed beyond what operation shows.
+
+Each component used here thus exists. New are the test and what follows from it: which of a slicing twin's conclusions survive on packet-level networks and in places that took no part in the design, and what share of a complete network model's worth a handful of measurements, or the verdicts of ordinary operation, recover.
+
+
+\section{City-Scale Slicing Digital Twin}
+\label{sec:twin}
+
+The twin replays real traffic, converts it into slice demand, simulates the effect of an allocation on capacity, delay, loss and SLA compliance, and returns a reward (Fig.~\ref{fig:architecture}).
+
+\begin{figure*}[!t]
+\centering
+\begin{tikzpicture}[
+  node distance=5mm and 7mm,
+  box/.style={draw, rounded corners=2pt, align=center, font=\footnotesize, minimum height=11mm, text width=27mm, fill=#1},
+  box/.default={blue!6},
+  arr/.style={-{Latex[length=2mm]}, thick}]
+\node[box=gray!10] (data) {Milan traffic\\100$\times$100 grid, 10~min\\internet / call / SMS};
+\node[box, right=of data] (demand) {Slice demand\\$d_{i,s}(t)$\\eMBB / URLLC / mMTC};
+\node[box, right=of demand] (tgnn) {City TGNN\\GraphSAGE + GRU\\$\hat d_{i,s}(t{+}1)$};
+\node[box, right=of tgnn] (ctrl) {Controller per cell\\rule / MADDPG /\\IPPO / MAPPO};
+\node[box=orange!10, right=of ctrl] (gate) {Twin gate\\predict outcome with $\hat d$\\approve or fall back};
+\node[box=green!8, below=9mm of ctrl, text width=60mm] (env) {Load-coupled cell model and calibrated QoS surrogate\\capacity $C_i(t)$, latency, jitter, loss, SLA, reward $r_i(t)$};
+\node[box=gray!10, below=9mm of data, text width=27mm] (cal) {RAN telemetry calibration\\Simu5G load sweep (check)};
+\draw[arr] (data) -- (demand);
+\draw[arr] (demand) -- (tgnn);
+\draw[arr] (tgnn) -- (ctrl);
+\draw[arr] (ctrl) -- (gate);
+\draw[arr] (gate.south) |- (env.east);
+\draw[arr] (env.west) -| node[pos=0.25, above, font=\scriptsize]{observation, neighbour load} (demand.south);
+\draw[arr, dashed] (cal.east) -- (env.west -| cal.east) ;
+\draw[arr] (demand.south east) to[bend right=12] node[pos=0.5, below, font=\scriptsize]{current demand} (ctrl.south west);
+\end{tikzpicture}
+\caption{The predict--allocate--verify loop. Real Milan activity is mapped to slice demand; the city TGNN forecasts the next interval; a controller in every cell proposes a split of capacity among slices; the twin gate predicts the outcome with the forecast and either approves the proposal or applies a fallback rule; the cell model returns QoS, SLA outcomes and reward, and the neighbour load that couples cells.}
+\label{fig:architecture}
+\end{figure*}
+
+\subsection{Traffic and Slice Demand}
+
+The Milan release \cite{barlacchi2015} gives internet activity, calls and SMS for each grid cell $i$ and 10-minute interval $t$. We map internet activity to eMBB, calls to URLLC and SMS to mMTC. This is a modelling assumption: voice is the most delay-sensitive service in the data and SMS the closest to small sporadic messages, but neither matches the URLLC and mMTC definitions closely \cite{popovski2018}. We therefore treat them as three traffic classes with different SLA targets and compare controllers under the same mapping. Activity $a_{i,s}(t)$ becomes demand in Mbps with one scale per slice,
+\begin{equation}
+d_{i,s}(t) = \kappa_s\, a_{i,s}(t), \qquad \kappa_s = \frac{\rho_s\, C}{P_{95}\!\left(a_{\cdot,s}\right)},
+\label{eq:demand}
+\end{equation}
+where $P_{95}$ is the 95th percentile of slice $s$ activity over the training intervals of the central block, $C=100$~Mbps is the nominal cell capacity and $(\rho_{\mathrm{e}},\rho_{\mathrm{u}},\rho_{\mathrm{m}})=(0.80,0.10,0.05)$ fixes how heavily each slice loads a busy cell. Cells are connected to their four grid neighbours.
+
+Days 0--40 (1 November to 11 December 2013) are used for training, days 41--44 for validation and the choice of checkpoints. There are two test windows: an ordinary \emph{week}, days 45--51, and a \emph{holiday window}, days 52--60 (23 to 31 December), when the daily pattern of the city changes. Nothing in them is seen by any model, tuning or selection. Controllers are designed on the 5$\times$5 cells at the city centre.
+
+\subsection{Capacity, QoS Surrogate and Reward}
+
+A controller chooses for every cell a share vector $\mathbf{x}_i(t)=(x_{i,\mathrm{e}},x_{i,\mathrm{u}},x_{i,\mathrm{m}},x_{i,\varnothing})$ on the probability simplex, whose fourth entry leaves resources idle. Neighbours interfere by reducing a cell's effective capacity, in the spirit of \cite{hu2023ojcoms}:
+\begin{equation}
+C_i(t) = \frac{C}{1 + c\,\bar{\ell}_{\mathcal{N}(i)}(t-1)}, \qquad c_{i,s}(t) = x_{i,s}(t)\,C_i(t),
+\label{eq:capacity}
+\end{equation}
+where $\bar{\ell}_{\mathcal{N}(i)}$ is the mean served load of the grid neighbours in the previous interval and $c=0.3$. A decision taken at $t$ is applied to the demand of $t+1$.
+
+Slice utilisation is $u_{i,s}=d_{i,s}/c_{i,s}$. Delay follows a curve $g_q(u)$ for the median and the 95th percentile ($q\in\{50,95\}$), fitted on a public RAN telemetry dataset and linearly extended above saturation:
+\begin{equation}
+L^{q}_{i,s} = \lambda_s\, g_q\!\left(\min(u_{i,s},1)\right)\,\min\!\left(3,\;1+\max(u_{i,s}-1,0)\right),
+\label{eq:latency}
+\end{equation}
+with slice scales $\lambda_s=(1.0,0.1,2.0)$ that reflect URLLC priority and mMTC tolerance. Jitter is $L^{95}-L^{50}$, and the loss is the overflow plus a slice-specific residual,
+\begin{equation}
+\pi_{i,s} = \min\!\left(1,\; \max\!\left(0, 1-\frac{c_{i,s}}{d_{i,s}}\right) + \epsilon_s\right).
+\label{eq:loss}
+\end{equation}
+A slice meets its SLA when its 95th-percentile delay, jitter and delivered fraction $1-\pi$ meet the targets (50/5/100~ms, 20/1/50~ms and 0.99/0.99999/0.99 for eMBB/URLLC/mMTC) and at least 99\% of its demand is served. The URLLC targets are those of 5QI~85 \cite{3gpp23501}; the others stand for operator-specific SLAs. The per-cell reward is
+\begin{equation}
+\begin{split}
+r_i(t) = {}& w_{\mathrm{sla}} \sum_{s} \omega_s\, \mathbf{1}[\mathrm{SLA}_{i,s}] + w_{\mathrm{srv}} \frac{\sum_s \min(d_{i,s},c_{i,s})}{\sum_s d_{i,s}} \\
+& - \frac{w_{\mathrm{ch}}}{2}\left\| \mathbf{x}_i(t)-\mathbf{x}_i(t-1)\right\|_1 ,
+\end{split}
+\label{eq:reward}
+\end{equation}
+with $(\omega_{\mathrm{e}},\omega_{\mathrm{u}},\omega_{\mathrm{m}})=(0.35,0.45,0.20)$, $w_{\mathrm{sla}}=0.7$, $w_{\mathrm{srv}}=0.3$ and $w_{\mathrm{ch}}=0.1$. Every controller is scored on the network mean of $r_i$ over a day (144 decisions), which lies in $[-0.1,1]$.
+
+\subsection{Packet-Level Network}
+\label{sec:packetnet}
+
+The surrogate of \eqref{eq:latency} plays three roles at once: it scores every controller, it is the plant model inside the MPC, and it is what a twin gate predicts with. To find out what a controller owes to it, we replace the network's response, and nothing else, by delays measured packet by packet in Simu5G 1.7.0 \cite{nardini2020}.
+
+With hard slicing, a slice that owns $n$ resource blocks behaves like a cell of $n$ blocks. We therefore simulate each partition on its own: one NR gNodeB with 30~kHz subcarriers, up to 51 blocks (a 20~MHz carrier), proportional-fair scheduling and Poisson downlink arrivals, for eMBB (1{,}000-byte packets to ten UEs), URLLC (200 bytes, ten UEs) and mMTC (100 bytes, 30 UEs), over eleven partition sizes and nine loads with three seeds each, \pkRuns{} runs in all. The 95th-percentile delay and the carried share of the load are interpolated in $\log n$ and load. A share $x_{i,s}$ becomes $n=x_{i,s}\cdot 51$ blocks by largest-remainder rounding, and one block carries $100/51$~Mbps of the twin's cell, scaled by $C_i/C$. A slice meets its SLA when its 95th-percentile delay is within the target and at least 99\% of its demand is carried; jitter and the $10^{-5}$ loss target are left out because runs of a few thousand packets cannot resolve them. This criterion was fixed before any controller was scored.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/packet_surface.pdf}
+\caption{The packet-level network. (a) 95th-percentile delay of a URLLC partition against its load, for five partition sizes. (b) The highest load at which a partition still meets its slice's SLA, against partition size (solid; shown where the limit lies within the simulated loads), and the size-independent limits of the twin's surrogate (dashed).}
+\label{fig:packet}
+\end{figure*}
+
+Two properties of this network are absent from the surrogate (Fig.~\ref{fig:packet}). Delay depends on the size of a partition as well as on its load, because a small partition serialises a packet over several slots and pools few packets: a URLLC partition of \pkSafeULoN{} block meets 5~ms up to a load of \pkSafeULo\%, one of \pkSafeUHiN{} blocks up to \pkSafeUHi\%, whereas the surrogate has one limit, \twinLimitU\%, for every size. And shares are quantised: a share below half a block is no share at all.
+
+In building the network we found and corrected a defect in the simulator. Simu5G's downlink scheduler reserves four header bytes per grant, fewer than the segment headers of NR's radio link control need \cite{ts38322}, so the last byte of a segmented packet could stay behind while its connection was marked idle, and waited for the next packet of the same UE. At low load this inflated the 95th percentile many times over (78 against 2.8~ms for an eMBB partition of eight blocks at 15\% load). The correction reserves the actual header size and is released with the code. One case remained unusable, 1{,}000-byte packets on a single block, for which we take twice the two-block delay.
+
+
+\section{Controllers and Protocol}
+\label{sec:methodology}
+
+This section gives what is needed to read the results; Section~\ref{sec:methods} of the supplement has all definitions, search grids and training settings.
+
+\textbf{Forecast.} A temporal graph neural network (GraphSAGE \cite{hamilton2017} layers and a GRU \cite{cho2014} cell, residual output, per-cell scale) predicts the next interval's demand $\hat{\mathbf{d}}_i(t+1)$ of all 10{,}000 cells from the last hour and the same time on the previous day. It is trained on random patches of the whole city. On the week it improves on the squared error of persistence by \faFullWeek\% for eMBB/URLLC/mMTC (Section~\ref{sec:fc}). Every controller below reads this forecast.
+
+\textbf{Rules.} The headroom rule gives URLLC and mMTC just enough capacity to keep their forecast utilisation under targets $\eta_{\mathrm{u}}$ and $\eta_{\mathrm{m}}$ and assigns the rest to eMBB. The \emph{tuned} rule takes the best pair of targets of a 6$\times$6 grid on the training days, the \emph{rich tuned} rule one pair for each of six blocks of the day and three classes of cells, 36 targets in all.
+
+\textbf{Optimisers.} The MPC optimises against the twin's own QoS model. In every cell and interval it searches a grid of 861 splits for the highest value of \eqref{eq:reward} under the forecast raised by a safety margin per slice, less a price on the interference caused to neighbours; margins and price are tuned on the training days. The \emph{stochastic} MPC replaces the margins by scenarios,
+\begin{equation}
+\max_{\mathbf{x}}\ \frac{1}{S}\sum_{k=1}^{S} g_i\big(\hat{\mathbf{d}}^{(k)}_i(t{+}1),\,\mathbf{x}\big) - \tfrac{w_{\mathrm{ch}}}{2}\left\|\mathbf{x}-\mathbf{x}_i(t-1)\right\|_1 ,
+\label{eq:plan}
+\end{equation}
+where $g_i$ is the SLA and served term of \eqref{eq:reward} less the interference price, and the $S=\smS$ demands $\hat{\mathbf{d}}^{(k)}_i$ are the forecast plus quantiles of its residuals in that cell, slice and time of day on the validation days, scaled with the recent traffic, as in split conformal prediction \cite{angelopoulos2021conformal}. A version that plans several steps ahead is no better, even with perfect information (Section~\ref{sec:learned}). With the true next demand and no margin the same search is a perfect-information bound, which no controller of this study exceeds. An \emph{informed} optimiser plans with the packet-level surface in place of the surrogate.
+
+\textbf{Learners.} All learners share one actor among the cells. It sees its own cell's demand, previous split and SLA outcome, own and neighbour load, time of day and the forecast (17 inputs, 19{,}332 parameters), and its softmax output is the split. MAPPO \cite{yu2022mappo} is trained for 8{,}000 six-hour episodes on a team reward that credits a cell for the effect on its neighbours; IPPO \cite{dewitt2020ippo} and a shared mean-field MADDPG \cite{lowe2017,yang2018} are trained as further baselines. Three actors refine MAPPO on the twin. The \emph{residual} actor multiplies the tuned rule's split by a learned correction. The \emph{distilled} actor imitates the stochastic MPC on randomised traffic mixes, by DAgger \cite{ross2011dagger}, and is then fine-tuned on the reward. The \emph{combined} actor is a residual on the rule, taught by the stochastic MPC, on random mixes and random events (capacity losses, outages, crowds and interference in random places). The checkpoint with the best reward on the validation days is kept.
+
+\textbf{Protocol.} Learners are trained with ten seeds; we report means over seeds with Student-$t$ 95\% confidence intervals \cite{agarwal2021,gorsane2022}. Gains are paired by day, or by city block for the comparisons across places, and tested with Wilcoxon signed-rank tests; Holm's correction is applied within each family of comparisons fixed beforehand. The protocols of Sections~\ref{sec:others} and~\ref{sec:self}, with networks, questions, criteria and code, were committed to the public repository before the first test simulation or test run.
+
+
+\section{Results}
+\label{sec:results}
+
+\subsection{On the Twin the Strongest Controllers Are Nearly Level}
+\label{sec:twinresults}
+
+On the twin, tuning a rule matters as much as forecasting. On the 25 training cells the headroom rule rises from \ruleexpertforecastWeek{} with default targets to \rulesimpleTunedforecastWeek{} with one tuned pair and \rulerichTunedforecastWeek{} with 36 targets, so a claim to beat ``an expert'' must say which. The learners pass this test by a small margin. MAPPO scores \rMAPPOWeek{} on the week. Its gain over the rich tuned rule is $\gMAPPOWeek$, with \winsMAPPOWeek{} of \nMAPPO{} seeds ahead (Holm-corrected $p=\holmMAPPOWeek$), and $\gMAPPOHol$ on the holiday window. The MPC is as strong as the best rule (\mpcFcWeek), and scenarios in place of margins bring it to \smSOneWeek, within 0.001 of MAPPO on the week and ahead of it on the holiday window ($\smVsMappoHol$). The refined actors are marginally the best: the combined and the distilled actor reach \cbOneWeek{} and \mxFtWeek{} on the week. With perfect information the MPC would reach \mpcOrcWeek.
+
+The first column of Table~\ref{tab:packet} shows how close this is: the stochastic MPC and the four learners lie within 0.003 of each other. On the twin's evidence alone one would deploy the combined actor. Section~\ref{sec:learned} of the supplement gives all controllers and statistics.
+
+\subsection{Packet-Level Re-Evaluation}
+\label{sec:packet}
+
+\begin{table*}[t]
+\caption{Controllers Designed on the Twin, Scored on the Packet-Level Network (Mean Daily Reward)}
+\label{tab:packet}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{lcccccccc}
+\toprule
+ & \multicolumn{5}{c}{\textbf{25 cells}} & \multicolumn{3}{c}{\textbf{City centre, \pcTiles{} unseen blocks}} \\
+\cmidrule(lr){2-6}\cmidrule(lr){7-9}
+ & \textbf{Twin} & \multicolumn{4}{c}{\textbf{Packet level}} & \textbf{Twin} & \multicolumn{2}{c}{\textbf{Packet level}} \\
+\cmidrule(lr){3-6}\cmidrule(lr){8-9}
+\textbf{Controller} & \textbf{Week} & \textbf{Week} & \textbf{Holiday} & \textbf{Events} & \textbf{URLLC (\%)} & \textbf{Week} & \textbf{Week} & \textbf{Holiday} \\
+\midrule
+\tabinput{../technical/generated/tab_packet.tex}
+\bottomrule
+\end{tabular}
+\\[2pt]
+\footnotesize Twin: the surrogate of Section~\ref{sec:twin}. Rewards on the two networks are not comparable in level, because their SLA criteria differ; the order of the rows is. URLLC: share of decisions that meet the SLA, week. Events: 28 random-event episodes. Learners: mean over ten seeds. Bold: best per column among the controllers designed on the twin (upper part). The rule re-tuned on the packet-level network uses targets \pkRetTargets{} and \pkRetBlocks{} reserved blocks per slice.
+\end{table*}
+
+Table~\ref{tab:packet} repeats the comparison on the packet-level network. Its upper part contains the controllers exactly as they were designed on the twin; the lower part gives some of them knowledge of the packet-level network.
+
+\textbf{On the training block MAPPO leads.} MAPPO, unchanged, scores \pkMappoWeek{} $\pm$ \pkMappoCiWeek{} on the week and leads all controllers designed on the twin. It is ahead of the MPC on \pkMappoVsMpcWeekDays{} days ($\pkMappoVsMpcWeek$) and of the stochastic MPC on \pkMappoVsSmpcWeekDays{} days ($\pkMappoVsSmpcWeek$), with \pkMappoVsSmpcWeekSeeds{} seeds above it. It also beats a rule whose targets and reserve were re-tuned on the packet-level training days (\pkRetunedWeek; \pkMappoVsRetunedWeekDays{} days). The surrogate explains it. It is mostly pessimistic about partitions of more than a few blocks (Fig.~\ref{fig:packet}b), and controllers that follow its limits closely pay with eMBB: the stochastic MPC gives URLLC and mMTC \pwSmpcU{} and \pwSmpcM{} blocks on average, MAPPO \pwMappoU{} and \pwMappoM{} (three seeds). On the twin the leaner reserve costs MAPPO URLLC compliance (\pwMappoTwinUr\% against \pwSmpcTwinUr\%). At packet level most of those misses vanish, and the capacity left to eMBB remains a gain. MAPPO's lead thus rests on the direction of this twin's error; an optimistic twin would penalise a lean policy.
+
+\textbf{What was refined on the twin loses its lead.} The combined and the distilled actor fall to \pkOneWeek{} and \pkMixWeek, the level of their teacher, and below MAPPO on \pkOneVsMappoWeekLost{} and \pkMixVsMappoWeekLost{} days. The tuned rule falls furthest (\pkTunedWeek), because in quiet cells its shares round to zero blocks. One reserved block per slice, which any operator would configure, restores it to \pkBlockWeek.
+
+\textbf{The optimiser is as good as its model.} Given the packet-level surface as its plant model, the stochastic MPC rises to \pkSmpcInfWeek, against \pkBoundWeek{} with perfect information. This gain, \pkModelValue, is larger than any difference between the learners and optimisers on the twin. The learner's counterpart, 4{,}000 further episodes of MAPPO on the packet-level training days, gives \pkFtWeek{} $\pm$ \pkFtCiWeek. With the same knowledge of the network the two approaches meet on the week, while the informed optimiser stays ahead on the holiday window (\pkSmpcInfHol{} against \pkFtHol) and under random events (\pkSmpcInfEv{} against \pkFtEv).
+
+\textbf{Replication across places.} The days of the test windows have been used throughout this study; the places have not. We therefore run every controller unchanged on the 900 central cells and count wins over the \pcTiles{} disjoint 5$\times$5 blocks that contain none of the 25 training cells (Table~\ref{tab:packet}, right).
+
+The loss of the refined actors is general. On the twin the combined, distilled and residual actors score more than MAPPO on these blocks ($\ptwOneVsMappoWeek$, $\ptwMixVsMappoWeek$ and $\ptwResVsMappoWeek$ on the week). At packet level they score less ($\pcOneVsMappoWeek$, $\pcMixVsMappoWeek$ and $\pcResVsMappoWeek$) and win only \pcOneVsMappoWeekTiles, \pcMixVsMappoWeekTiles{} and \pcResVsMappoWeekTiles{} blocks. The comparison moves in MAPPO's favour in every block, for all three actors and on both windows ($p\pshMappoVsOneWeekP$).
+
+MAPPO's lead over the stochastic MPC is not general. On the unseen blocks the MPC is level on the week (MAPPO minus MPC $\pcMappoVsSmpcWeek$, \pcMappoVsSmpcWeekTiles{} blocks above, $p=\pcMappoVsSmpcWeekP$) and ahead on the holiday window ($\pcMappoVsSmpcHol$, \pcMappoVsSmpcHolTiles{} blocks), although it plans with the wrong model. MAPPO's lead belongs to the cells on which it was trained, not to learners as such.
+
+Load explains where the choice matters. In the busier half of the blocks the two are level; the MPC's lead comes from the quieter half, where it is ahead in \pldSmpcVsMappoQuietTiles. A correct model does the opposite: it is worth $\pldSmpcInfVsSmpcBusy$ to the MPC in the busier half (\pldSmpcInfVsSmpcBusyTiles{} blocks) and $\pldSmpcInfVsSmpcQuiet$ in the quieter one, and fine-tuning is worth $\pldFtVsMappoBusy$ and $\pldFtVsMappoQuiet$ to MAPPO. The rank correlation between the twin's ordering of the controllers and the packet-level one is \pcRankWeek{} on the week and \pcRankHol{} on the holiday window: the twin separates good controllers from bad ones, but not the best from the second best.
+
+\subsection{Robust Training or a Corrected Twin?}
+\label{sec:correct}
+
+The losses above come from the twin's error, so we test two remedies on the same city blocks (Fig.~\ref{fig:robust}).
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.94\textwidth]{figures/robust_twin.pdf}
+\caption{Two remedies for the twin's error, scored at packet level on the \pcTiles{} unseen blocks (held-out week). (a) The stochastic MPC planning with a twin corrected by a number of measured operating points; mean and range over three draws. (b) MAPPO after 4{,}000 further episodes on the unchanged twin, on two ensembles of perturbed twins, on a twin corrected with 24 chosen points, and on the packet-level network itself; each dot is one block, mean over ten seeds, bars are means.}
+\label{fig:robust}
+\end{figure*}
+
+\textbf{Hedging.} MAPPO's actor is trained for a further 4{,}000 episodes in which every episode draws its own network. In the first ensemble each slice's load limit is wrong by a random factor between $1/1.5$ and $1.5$; in the second, partitions are also rounded to whole blocks and small ones penalised by a random amount, $u\,(1+c/n)$ with $c\in[0,3]$. Checkpoints are selected on ensemble members, never on the packet-level network. This does not pay. On the training block the two ensembles cost $\rbEnsVsMappoWeek$ and $\rbEnsSVsMappoWeek$ on the week, with no seed above MAPPO; on the unseen blocks they are level with it ($\rcEnsVsMappoWeek$ and $\rcEnsSVsMappoWeek$), as is a control trained for as long on the unchanged twin ($\rcContVsMappoWeek$). A stochastic MPC that averages its stage reward over eight members loses $\rcSmpcEnsVsSmpcWeek$ to the same MPC on the plain twin. An ensemble that errs in both directions teaches caution, and this twin is already too cautious.
+
+\textbf{Measuring.} The same two numbers per slice, a load factor and a small-partition penalty, can instead be fitted to the network. A measurement is one operating point of one slice (partition size and load, three simulation runs), of which we use only whether the delay target was met. Points are drawn at random from the \rmPoints{} simulated ones, or chosen one by one where the models that still agree with the data are most divided, as in query by committee \cite{seung1992}. The fit takes the fewest wrong verdicts and, among equals, the model closest to the twin. A stochastic MPC planning with the corrected twin recovers \rmActTwelveShareWeek\% of the gain of the complete packet-level model from twelve chosen points (four per slice) and \rmActTwentyFourShareWeek\% from 24, against \rmRndTwentyFourShareWeek\% from 24 random ones; six points are too few. With 24 chosen points it is level with the MPC that knows the whole surface ($\rmActVsSmpcInfWeek$, $p=\rmActVsSmpcInfWeekP$) and ahead of MAPPO in \rmActVsMappoWeekTiles{} blocks. The gain, $\rmActTwentyFourVsSmpcWeek$ on average, again comes from the loaded blocks ($\rmActBusyWeek$ in the busier half, $\rmActQuietWeek$ in the quieter one).
+
+The learner benefits as well. Trained further on a twin corrected with 24 chosen points, a different draw for every seed, MAPPO is ahead of its former self in \rmCalVsMappoWeekTiles{} unseen blocks on the week and \rmCalVsMappoHolTiles{} on the holiday window, and keeps \rmCalShareWeek\% of the fully informed actor's gain on the week. The corrected MPC stays ahead of it.
+
+\subsection{Does the Correction Carry Over to Other Networks?}
+\label{sec:others}
+
+The two-parameter correction was chosen by authors who had seen the packet-level surface, and the same surface supplied the measurements and the verdict. We therefore repeat the test on three networks that did not exist when the method was designed. Each changes one property of the simulation: packets arrive in \emph{bursts} with a mean length of 20~ms at twice the mean rate, the subcarrier spacing is 15~kHz (\emph{long slots} of 1~ms and half the rate per block), or the scheduler is \emph{maximum-C/I}. Twin, controllers, correction, budgets, city blocks and days are unchanged. The correction counts as replicated on a network if the stochastic MPC on the corrected twin beats the same MPC on the plain twin on the week with $p<0.05$ after Holm's correction over the three networks, and recovers at least half of the informed MPC's gain.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.94\textwidth]{figures/other_networks.pdf}
+\caption{Four packet-level networks, \pcTiles{} unseen blocks, held-out week. (a) Share of the informed stochastic MPC's gain that is recovered by planning with a twin corrected with 24 points of the network (chosen, chosen with one simulation run per point, or random), with no measurement (whole blocks only), and with 24 points measured on the original network. (b) Difference to the stochastic MPC on the plain twin (symmetric logarithmic scale): the corrected MPC, MAPPO trained further on the corrected twin, and the learners as they were designed on the twin.}
+\label{fig:others}
+\end{figure*}
+
+\textbf{It carries over.} The criterion is met on all three networks (Fig.~\ref{fig:others}a). With 24 chosen points the MPC gains $\onBuActVsSmpcWeek$ under bursts (Holm-corrected $p\onBuHolm$), $\onSlActVsSmpcWeek$ with long slots ($p\onSlHolm$) and $\onMxActVsSmpcWeek$ under the other scheduler ($p\onMxHolm$), which is \onBuActShareWeek\%, \onSlActShareWeek\% and \onMxActShareWeek\% of what the complete packet-level model is worth. The long slots are the hard case. The delay of URLLC then lies close to its 5~ms target even at light load, the MPC on the plain twin satisfies the URLLC target in \onSlSmpcSlaWeek\% of all decisions, and the corrected one in \onSlActSlaWeek\%. On no network and in neither window is the corrected twin worse than the plain one on average. On the light holiday traffic there is little to repair under bursts and maximum-C/I, and the correction's gain there is not significant.
+
+\textbf{What the measurements must be.} They must come from the network that is controlled. Corrected with the 24 points of the original network, the twin recovers \onSlOldShareWeek\% and \onMxOldShareWeek\% on two of the networks, and under bursts it is worse than no correction at all ($\onBuOldVsSmpcWeek$, above the plain twin in only \onBuOldVsSmpcWeekTiles{} blocks): the old points promise that URLLC can be loaded more than bursts allow. They need not be precise. One simulation run per point instead of three keeps \onBuSingleShareWeek\%, \onSlSingleShareWeek\% and \onMxSingleShareWeek\% of the gain. Choosing the points beats drawing them clearly only where the twin is far off, with long slots ($\onSlActVsRndWeek$ in \onSlActVsRndWeekTiles{} blocks).
+
+\textbf{The ranking of the learners does not carry over.} On the other networks every learner falls behind the stochastic MPC (Fig.~\ref{fig:others}b); MAPPO loses $\onBuMappoVsSmpcWeek$, $\onSlMappoVsSmpcWeek$ and $\onMxMappoVsSmpcWeek$. The order among the learners changes as well: the distilled and the combined actor, which lost to MAPPO on the original network, do so significantly on none of the three, and with long slots the distilled one is ahead of MAPPO in every block ($\onSlMixVsMappoWeek$). What is lost by refining on the twin thus depends on the way in which the network differs from it. MAPPO trained further on each corrected twin gains $\onBuCalVsMappoWeek$, $\onSlCalVsMappoWeek$ and $\onMxCalVsMappoWeek$, but on every network it stays behind the MPC on the same kind of twin (Table~\ref{tab:others}).
+
+\subsection{Can the Twin Correct Itself in Operation?}
+\label{sec:self}
+
+The measurements above are made on purpose, and they age. A network in operation, however, shows the controller all the time which loads meet the delay target. We therefore let the twin learn from that alone. The stochastic MPC starts with the plain twin. After every interval it is told, for each cell and slice, the number of resource blocks, their load and whether the 95th-percentile delay met its target, where the observed delay carries log-normal noise with a standard deviation of 0.2. The two parameters per slice are then refitted to the verdicts of the last 144 intervals (one day): the fewest wrong verdicts win, and among equals the model closest to the twin. Each block learns alone from its 25 cells. No probing takes place, and the cost of learning is included in every score. Rule and memory were fixed on the training cells and training days of the original network.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.98\textwidth]{figures/self_correcting.pdf}
+\caption{The twin corrected from what the controller sees in operation; \pcTiles{} unseen blocks. (a) Share of the informed stochastic MPC's gain on the held-out week, for the learner, two variants that explore, and 24 chosen measurements. (b)--(d) Difference to the MPC on the plain twin when the original network becomes another one at noon of day 48 (vertical line). The learner is not told; ``24 new points'' and ``informed'' are told at once, ``24 old points'' keeps the correction made for the original network.}
+\label{fig:self}
+\end{figure*}
+
+\textbf{It can, without a measurement campaign.} On the week the learner beats the MPC on the plain twin on all four networks (Holm-corrected $p\scBaHolm$, $p\scBuHolm$, $p\scSlHolm$ and $p\scMxHolm$) and recovers \scBaCarefulShareWeek\%, \scBuCarefulShareWeek\%, \scSlCarefulShareWeek\% and \scMxCarefulShareWeek\% of what the complete packet-level model is worth (Fig.~\ref{fig:self}a). A part of this, \rmRndZeroShareWeek\% on the original network and \onSlZeroShareWeek{} to \onBuZeroShareWeek\% on the others, comes from planning in whole resource blocks and needs no verdicts. It learns within the first day, which already yields \scSlCarefulShareFirst\% or more. Against 24 chosen points it is ahead under bursts ($\scBuCarefulVsActWeek$, \scBuCarefulVsActWeekTiles{} blocks), level on the original network and under maximum-C/I, and behind with long slots ($\scSlCarefulVsActWeek$). It is never worse than the plain twin on average, in either window or on the first day. On the light holiday traffic the gain is significant only with long slots.
+
+\textbf{It follows a change, but not at once.} On day 48 at noon the original network becomes one of the other three, and the learner carries on with a memory of the old one. Until the end of day 51 it beats the twin corrected for the original network on all three ($\smBuSelfVsStale$, $\smSlSelfVsStale$ and $\smMxSelfVsStale$; Holm-corrected $p\smBuHolm$, $p\smSlHolm$ and $p\smMxHolm$). A twin that is given 24 points of the new network at the moment of the change remains better under bursts ($\smBuSelfVsFresh$ for the learner) and with long slots ($\smSlSelfVsFresh$), and is level under maximum-C/I. The difference arises in the first hours (Fig.~\ref{fig:self}b--d). Under bursts the learner is worse than the \emph{uncorrected} twin for four hours ($\smBuFirstHour$ in the first), because its memory still promises what the old network could carry. On the following day it is back at \smBuSelfShareOne\%, \smSlSelfShareOne\% and \smMxSelfShareOne\% of the informed gain. Neither the hours nor the days were among the questions fixed beforehand.
+
+\textbf{Forgetting is the remedy, and it need not be clever.} Under a third protocol we compared two ways to shorten the bad hours. An alarm drops all older verdicts of a slice when, over the last 1 to 18 intervals, the model in use makes at least \caTau{} more wrong verdicts than the best model for those intervals. The simple alternative keeps only \caShort{} intervals (three hours). The alarm does not reach the mark set for it: in the first four hours it is significantly better than one day of memory after three of six sudden changes, where four were required. It does remove the harm. After the change to bursts it scores $\caSBaBuAlVsPlFour$ against the uncorrected twin, where the day of memory scores $\caSBaBuMemVsPlFour$. But so does the short memory, at the price of recovering somewhat less in stable operation (Table~\ref{tab:shares}). An operator who expects changes should first shorten the memory; an alarm is worth its complexity only for drastic ones (Section~\ref{sec:alarmsup}).
+
+\begin{table}[t]
+\caption{Share of the Complete Packet-Level Model's Worth That Each Correction Recovers for the Stochastic MPC (\%)}
+\label{tab:shares}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Source of the correction} & \textbf{Original} & \textbf{Bursts} & \textbf{Long slots} & \textbf{Max-C/I} \\
+\midrule
+None, whole blocks only & \rmRndZeroShareWeek & \onBuZeroShareWeek & \onSlZeroShareWeek & \onMxZeroShareWeek \\
+24 points, original network & -- & $\onBuOldShareWeek$ & \onSlOldShareWeek & \onMxOldShareWeek \\
+24 points, random & \rmRndTwentyFourShareWeek & \onBuRndShareWeek & \onSlRndShareWeek & \onMxRndShareWeek \\
+24 points, chosen & \rmActTwentyFourShareWeek & \onBuActShareWeek & \onSlActShareWeek & \onMxActShareWeek \\
+\midrule
+Operation, memory of a day & \scBaCarefulShareWeek & \scBuCarefulShareWeek & \scSlCarefulShareWeek & \scMxCarefulShareWeek \\
+Operation, day and alarm & \caBaAlShare & \caBuAlShare & \caSlAlShare & \caMxAlShare \\
+Operation, three hours & \caBaShShare & \caBuShShare & \caSlShShare & \caMxShShare \\
+\bottomrule
+\end{tabular}
+\\[2pt]
+\footnotesize Unseen blocks, held-out week. 0: the MPC on the plain twin; 100: the MPC that plans with the packet-level surface. Points: mean over three draws. Operation: three noise seeds for the first row, one for the others.
+\end{table}
+
+\textbf{Two observations.} The learner sees only whether the delay target was met, but the SLA also asks that the traffic is carried. With the maximum-C/I scheduler the two part, since packets that never arrive have no delay, and in the busiest block the learner comes to believe that an mMTC slice of 13 blocks is safe up to \fvBusyOld\% load, although it stops carrying its demand at \fvTruth\%. Told both, it believes \fvBusyNew\%; the reward hardly notices, because partitions are seldom loaded that far. And the learner need not explore: variants that try higher loads on purpose gain only with long slots. The variation of real traffic explores enough (Section~\ref{sec:selfsup}).
+
+\subsection{Further Results on the Twin}
+\label{sec:further}
+
+Four results from the twin complete the picture; the supplement gives each in full.
+
+\textbf{Forecasts help rules, not optimisers or learners.} The TGNN's forecast closes \fvGapWeek\% of the gap between current demand and perfect foresight for the default rule on the week, and \fvGapHol\% on the holiday window. A perfect forecast would raise the learners by only about 0.003 and the tuned MPC not at all (Section~\ref{sec:fcinput}). Graph WaveNet \cite{wu2019gwnet} is the more accurate forecaster and changes little for the same reason.
+
+\textbf{One actor controls the city.} The actors trained on 25 cells run unchanged on all 10{,}000 (Section~\ref{sec:city}). MAPPO beats every rule on every seed; the MPC is ahead of it by at most 0.001 and the stochastic MPC is the best (\smcCityWeek{} against \ccMappoCityWeekFour{} on the week), at a far higher cost.
+
+\textbf{Learners are fragile under events.} In four rehearsed events (a flash crowd, a site outage, a capacity loss and an interference spike) MAPPO falls behind the best rule or MPC in the affected cells on every seed, by up to \wiDeReMappoGainAbs{} (Section~\ref{sec:whatif}). The residual form repairs most of this. The combined actor, the best of all on ordinary days, still meets the URLLC SLA in only \cwOuReOneUr\% of decisions around an outage heavier than any in its training, against \cwOuReTunedUr\% for the tuned rule (Section~\ref{sec:combined}).
+
+\textbf{The twin as a gate fails towards its fallback.} A gate lets a proposal through when the twin predicts it to do at least as well as the tuned rule. Judged by the packet-level outcome it wrongly approves \pgSurPlainFA\% of decisions with good proposals and \pgSurNoisyFA\% with poor ones, but wrongly rejects \pgSurNoisyFR\% of the poor ones, against \pgPktNoisyFR\% for a gate that predicts with the packet-level surface (Section~\ref{sec:gate}). It is a safety device, and as good as the fallback it retreats to.
+
+
+\section{Discussion}
+\label{sec:discussion}
+
+\subsection{What Follows for Practice}
+
+For evaluation, a twin is a screening tool. It told good controllers from bad ones, but its order among the best was knowledge of its own model, and a second network or a second place changed it again. Differences of a few thousandths on the twin that a controller was designed on should not be read as a ranking.
+
+For deployment, knowledge of the network is worth more than the choice between learning and optimising, and it is cheap. A stochastic MPC on a twin that is corrected, on purpose or by its own operation, was the strongest choice on the unseen blocks of all four networks. It needs \smMs~ms per decision for 25 cells on one CPU. A shared actor needs \infSmall~ms, or \infCity~ms for the whole city. On the original network it is \rmActVsMappoWeekAbs{} behind this MPC on the week as designed on the twin, and \rmCalVsActWeekAbs{} after further training on the corrected twin; with long slots it is much further behind. Each controller decides once per 10-minute interval, so all of them fit an rApp in the non-real-time RIC of O-RAN \cite{polese2023oran}. Either kind needs a gate with a sound fallback for events outside its design.
+
+\subsection{Threats to Validity}
+
+\textbf{Modelled quantities.} Traffic and topology are real; slice mapping, demand scale, capacity, interference coupling, delay scales, residual loss and reward weights are assumptions, and only comparisons under the same model are claimed. The packet-level surfaces describe one partition at a time under hard slicing, with static users in good coverage; there is no mobility, and interference enters only as a loss of capacity. No controller was run in closed loop inside a packet-level simulator. Testbeds such as Colosseum capture more \cite{bonati2023openrangym}, but cannot replay thousands of cells over weeks. The surfaces are independent models of the network, not the network.
+
+\textbf{The judge.} Between simulated points the surfaces interpolate, which we checked with new seeds on partitions that three controllers had actually chosen. For \ckAllN{} decisions drawn at random the verdict was right every time, but none was a hard case. For \ceN{} decisions within 10\% of the table's limit it was right in \ceAgree\%, against \ceSingle\% for a single simulator run, and so missed the mark we had set beforehand (at most five points behind). Few decisions are that close, so the errors are worth about \ceWorth{} of reward; packet-level differences of that size should not be interpreted.
+
+\textbf{Reuse.} All controllers were developed over months against the same two windows, so small differences between late variants on the twin are optimistic. The packet-level network and the unseen blocks were scored after all controllers had been fixed. The two-parameter correction was chosen after its authors had seen the first surface; the three further networks answer this objection for bursts, slot length and scheduler, not for another simulator or a live network. The self-correcting twin adds noise, changes and drift, but its verdicts still come from the surfaces that score the controller, and the delay of every slice is assumed to be observed in every interval. The authors also chose the networks, and the learner was run on all of them rather than on the one that was planned, a change made before any score was known.
+
+\textbf{Statistics.} The test windows are 7 and 9 consecutive days in one city. The blocks touch, and the gains of neighbours are correlated (up to \auCorr{} for the corrected twins), so $p$-values over blocks describe consistency across places rather than independent samples. With the blocks merged into the \auUnits{} separate squares of 10$\times$10 cells that they form, \auStill{} of the \auSig{} main comparisons that are significant over blocks remain so at 5\% (Section~\ref{sec:audit}). The \auLost{} that do not are MAPPO's lead over the plain MPC on the unseen blocks, the gain of 24 points under bursts on the week, and two gains below 0.001 on the holiday window.
+
+\textbf{Compute.} Rules and MPC were tuned with tens of configurations, the learners with thousands of episodes each; four times MAPPO's budget changes its week reward by less than 0.001 (Section~\ref{sec:distill}). A larger or differently built learner might still do better.
+
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+We designed rules, optimisers and multi-agent learners for 6G slicing on a digital twin driven by real city traffic, and then let a packet-level network judge them. On the twin the strongest are nearly level, and an actor taught by a stochastic MPC is marginally best. At packet level this changes twice. Learners that were refined on the twin lose ground to plain MAPPO in every one of \pcTiles{} unseen city blocks, and MAPPO leads the stochastic MPC on the block it was trained on but not elsewhere.
+
+Where the network is loaded, knowledge of it matters more than the choice between learning and optimising, and it is cheap. Perturbed twins do not provide it. Twenty-four operating points, chosen where the candidate models disagree, recover \rmActTwentyFourShareWeek\% of it for the MPC, and \onBuActShareWeek{} to \onSlActShareWeek\% on three networks that the method had not been designed on. They have to be the network's own: under bursts, measurements from another network did harm. Nor must they be made on purpose. The verdicts of ordinary operation recover \scSlCarefulShareWeek{} to \scBaCarefulShareWeek\% on the same four networks and let the twin follow a change of the network within about a day, at the price of some bad hours.
+
+Future work will close the loop inside the simulator, with several interfering cells and mobility, test the self-correcting twin on live measurements, and repeat the study on another city.
+
+\section*{Acknowledgment}
+The authors thank the creators of the Telecom Italia Big Data Challenge data and the B5G slicing dataset, and the maintainers of OMNeT++, INET, Simu5G, PyTorch and PyTorch Geometric.
+
+\bibliographystyle{IEEEtran}
+\bibliography{../technical/references}
+
+\end{document}

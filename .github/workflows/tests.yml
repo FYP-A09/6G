@@ -38,6 +38,12 @@ jobs:
               main.tex
               supplement.tex
               main.tex
+          - paper: tnsm               # submission version; takes numbers, figures and references from technical/
+            files: |
+              supplement.tex
+              main.tex
+              supplement.tex
+              main.tex
           - paper: survey
             files: main.tex
     steps:

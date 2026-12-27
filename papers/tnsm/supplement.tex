@@ -1,0 +1,854 @@
+% Assembled from ../technical/main.tex and ../technical/supplement.tex by assemble.py. Do not edit here.
+\documentclass[journal,twoside,web]{ieeecolor}
+\usepackage{generic}
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{url}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,fit,calc}
+\usepackage{xr-hyper}
+\usepackage[hidelinks]{hyperref}
+\input{../technical/generated/numbers.tex}
+\externaldocument[][nocite]{main}
+\graphicspath{{../technical/}{./}}
+\usepackage[caption=false,font=normalsize,labelfont=sf,textfont=sf]{subfig}
+
+% expandable input, so a generated file may start with \midrule inside a tabular
+\makeatletter\newcommand\tabinput[1]{\@@input #1 }\makeatother
+
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
+    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+\markboth{\journalname, VOL. XX, NO. XX, XXXX 2027}
+{Sabapathy \MakeLowercase{\textit{et al.}}: From Digital Twin to Packets: Which 6G Slicing Controllers Survive Outside the Model They Were Built On?}
+
+\renewcommand{\thesection}{S-\Roman{section}}
+\renewcommand{\thetable}{S\arabic{table}}
+\renewcommand{\thefigure}{S\arabic{figure}}
+\renewcommand{\theequation}{S\arabic{equation}}
+
+\begin{document}
+
+\title{Supplementary Material: From Digital Twin to Packets: Which 6G Slicing Controllers Survive Outside the Model They Were Built On?}
+\author{Sundaresan Sabapathy, Keerthivasan~S~V, Krish~S, Sriranjana~C, Thrishala~S~N}
+\maketitle
+
+This supplement gives the methods in full and the experiments that the paper summarises or leaves out. Sections, tables, figures and equations without the prefix ``S'' refer to the paper. Unless stated otherwise, rewards here are those of the twin's surrogate; Section~\ref{sec:packet} of the paper re-scores the main controllers at packet level.
+
+\section{Decision Process}
+\label{sec:mdp}
+
+Table~\ref{tab:mdp} gives the decision process of every learned controller.
+
+\begin{table}[t]
+\caption{Decision Process Seen by Every Cell's Agent}
+\label{tab:mdp}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{p{0.24\columnwidth}p{0.70\columnwidth}}
+\toprule
+\textbf{Element} & \textbf{Specification} \\
+\midrule
+Agents & One per cell (9, 25 or 100), one shared actor \\
+Decision interval & 10~min (one Milan interval); 144 decisions per test day \\
+Observation (17) & Demand $d_i(t)/C$ (3), previous allocation (4), previous per-slice SLA outcome (3), own load (1), mean neighbour load (1), time of day $\sin,\cos$ (2), forecast $\hat d_i(t{+}1)/C$ (3) \\
+Action & Shares $\mathbf{x}_i\in\Delta^3$ for eMBB, URLLC, mMTC and idle (softmax of four logits) \\
+Transition & Demand replayed from Milan; capacity coupled to the neighbours' previous load, Eq.~\eqref{eq:capacity}; QoS from Eqs.~\eqref{eq:latency}--\eqref{eq:loss} \\
+Reward & Eq.~\eqref{eq:reward}; team reward with $\beta=0.5$ for training, own reward for scoring \\
+Episode & 36 steps (6 h) from a random training interval; $\gamma=0.9$ \\
+MADDPG & 4{,}000 episodes; actor/critic lr $3{\times}10^{-4}/10^{-3}$; $\tau=0.01$; buffer 50{,}000 steps; logit noise 1.0$\to$0.1 \\
+IPPO / MAPPO & 8{,}000 episodes; GAE $\lambda=0.95$; clip 0.2; 4 epochs per 10 episodes; entropy 0.003 \\
+Selection & Best validation reward (days 41--44), evaluated every 250 (MADDPG) or 500 (PPO) episodes \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+\section{Methods in Full}
+\label{sec:methods}
+
+The paper describes the controllers in words. This section gives all definitions, search grids and training settings.
+
+\subsection{City TGNN Forecaster}
+
+The forecaster predicts $\mathbf{d}_i(t+1)\in\mathbb{R}^3$ for every cell from the last hour ($W=6$ intervals). Each cell's demand is divided by a per-cell scale $\sigma_i\in\mathbb{R}^3$, the median over training days of the cell's daily 95th percentile, floored at 1\% of the city's 95th percentile so that empty cells do not divide by zero. The input at step $k$ concatenates the scaled demand, the scaled demand at the same time on the previous day (known in advance), a time-of-day encoding and a weekend flag, $\mathbf{z}_{i,k}\in\mathbb{R}^{9}$. Two GraphSAGE layers \cite{hamilton2017} with mean aggregation,
+\begin{equation}
+\mathbf{h}^{(\ell+1)}_{i} = \mathrm{ReLU}\!\left(\mathbf{W}^{(\ell)}_1 \mathbf{h}^{(\ell)}_i + \mathbf{W}^{(\ell)}_2 \frac{1}{|\mathcal{N}(i)|}\sum_{j\in\mathcal{N}(i)} \mathbf{h}^{(\ell)}_j \right),
+\label{eq:sage}
+\end{equation}
+encode each step, a GRU \cite{cho2014} cell carries the state across the window, and a residual head predicts a correction to the last observation:
+\begin{equation}
+\begin{split}
+\hat{\mathbf{d}}_i(t+1) = \sigma_i \odot \mathrm{ReLU}\Big( & \tilde{\mathbf{d}}_i(t) \\
+& + f\big(\mathbf{s}_i,\,\tilde{\mathbf{d}}_i(t),\,\tilde{\mathbf{d}}_i(t+1-144)\big)\Big),
+\end{split}
+\label{eq:forecast}
+\end{equation}
+where $\mathbf{s}_i$ is the final GRU state, $\tilde{\mathbf{d}}=\mathbf{d}/\sigma$ and $f$ is a two-layer perceptron. The residual form lets the model forecast values above any level seen before, which a bounded output cannot. Training draws a random 32$\times$32 patch of the city and a random training interval at every step, so the model sees core and periphery alike; the loss is the smooth-$L_1$ loss on scaled demand. Twenty epochs of 1{,}500 steps are run with Adam and a cosine learning-rate schedule, and the epoch with the lowest loss on six fixed validation patches over days 41--44 is kept. At inference the city is processed in horizontal strips of 20 rows with a one-row halo so that every cell sees all its neighbours.
+
+\textbf{Ablation.} Three variants are trained with the same seed, budget and selection rule: \emph{no graph} replaces both GraphSAGE layers by per-cell linear layers of the same width, giving a graph-free recurrent forecaster; \emph{global scale} replaces $\sigma_i$ by one scale per slice for the whole city (the median cell's); and \emph{core only} draws every training patch from the central 32$\times$32 block. Simple baselines are persistence, the same interval on the previous day and on the previous week, and the per-cell time-of-day mean over the training days. Three learned baseline families are fitted on the same days and selected on the same validation days: a ridge regression shared by all cells on per-cell-scaled lags (the last 12 values, the same time on the previous day and week, the other slices' current values, time of day and a weekend flag), the linear family that often matches deep forecasters \cite{zeng2023dlinear}; gradient-boosted trees (LightGBM) on the same features; STID \cite{shao2022stid}, a multilayer perceptron with node, time-of-day and day-of-week embeddings that predicts six steps at once; and Graph WaveNet \cite{wu2019gwnet}, with gated dilated temporal convolutions (dilations 1, 2, 4, 1, 2) over a two-hour history of the TGNN's nine input features, graph convolutions over the grid and over an adaptive adjacency learned from node embeddings of all 10{,}000 cells, and a head that predicts the per-cell-scaled residual for all six steps. Two transformers see the same two-hour history and predict the same six-step residual: PatchTST \cite{nie2023patchtst}, channel-independent, embeds four patches of three steps of each cell's series and attends across patches; iTransformer \cite{liu2024itransformer} embeds each cell's whole history as one token and attends across the 1{,}024 cells of a patch. Each has two encoder layers of width 64 with four heads and about 75{,}000 parameters. Graph WaveNet and both transformers are trained on the TGNN's budget of 20 epochs of 1{,}500 random 32$\times$32 patches and evaluated on overlapping patches that tile the city. Multi-step TGNN forecasts are made recursively. Every learned forecaster is trained with three seeds; for ridge and LightGBM the seed changes the sampled training rows.
+
+\subsection{Rule Controllers}
+
+The expert headroom rule gives URLLC and mMTC enough capacity to keep their utilisation under SLA-safe targets $\eta_{\mathrm{u}}$ and $\eta_{\mathrm{m}}$ and assigns the rest to eMBB:
+\begin{equation}
+\begin{aligned}
+x_{i,\mathrm{u}} &= \min\!\left(1,\;\frac{\tilde{d}_{i,\mathrm{u}}}{\eta_{\mathrm{u}}\, C_i}\right), \quad
+x_{i,\mathrm{m}} = \min\!\left(\frac{\tilde{d}_{i,\mathrm{m}}}{\eta_{\mathrm{m}}\, C_i},\; 1-x_{i,\mathrm{u}}\right), \\
+x_{i,\mathrm{e}} &= 1 - x_{i,\mathrm{u}} - x_{i,\mathrm{m}},
+\end{aligned}
+\label{eq:headroom}
+\end{equation}
+where $\tilde{d}$ is the demand the rule acts on: the current demand $d(t)$, the TGNN forecast $\hat d(t+1)$, or, as an upper reference, the true next demand $d(t+1)$ (the \emph{oracle}). The default targets $(\eta_{\mathrm{u}},\eta_{\mathrm{m}})=(0.50,0.65)$ are conservative: the calibrated curve meets the latency and jitter targets up to \twinLimitU\% and \twinLimitM\%. Two tuned versions are built from rollouts on training days only: a \emph{simple tuned} rule chooses one $(\eta_{\mathrm{u}},\eta_{\mathrm{m}})$ pair for the network from a 6$\times$6 grid, and a \emph{rich tuned} rule chooses a pair for each of six 4-hour blocks of the day and each of three cell classes (terciles of mean training demand), 36 targets in all. The rich tuned rule with the forecast is the reference against which learned controllers are judged.
+
+\textbf{Value of prediction.} With $R_{\mathrm{cur}}$, $R_{\mathrm{fc}}$ and $R_{\mathrm{orc}}$ the rewards of the default rule acting on current demand, on the forecast and on the true next demand, the share of the achievable gain captured by the forecast is
+\begin{equation}
+G = \frac{R_{\mathrm{fc}} - R_{\mathrm{cur}}}{R_{\mathrm{orc}} - R_{\mathrm{cur}}}.
+\label{eq:gap}
+\end{equation}
+
+\textbf{Model-predictive controller.} The model-based baseline optimises against the twin's own QoS model. At every step and in every cell it searches the allocation simplex on a grid of step $1/40$ (861 candidates) for
+\begin{equation}
+\begin{split}
+\mathbf{x}_i^{\star} = \arg\max_{\mathbf{x}}\ & w_{\mathrm{sla}}\sum_s \omega_s \mathbf{1}\big[\mathrm{SLA}_{i,s}\big(\tilde d_{i,s}(1+\mu_s),\, x_s C_i\big)\big] \\
+& + w_{\mathrm{srv}}\,\mathrm{srv}_i(\mathbf{x}) - \tfrac{w_{\mathrm{ch}}}{2}\left\|\mathbf{x}-\mathbf{x}_i(t-1)\right\|_1 \\
+& - \kappa\,\ell_i(\mathbf{x}),
+\end{split}
+\label{eq:mpc}
+\end{equation}
+where $\mathrm{srv}_i$ is the served fraction, $\mu_s$ is a per-slice safety margin on the demand estimate, $\ell_i$ is the cell's resulting load and $\kappa$ prices the interference that load imposes on the neighbours. The next interval's capacity $C_i$ is known at decision time, because coupling acts through the previous interval's load. The margins and $\kappa$ are tuned by coordinate descent on the same training days as the rules (25 configurations per variant). The MPC is run on current demand, on the TGNN forecast, and on the true next demand with $\mu=\kappa=0$; the last is a perfect-information, one-step optimisation bound. It is not a strict bound on every multi-step policy, because the churn and coupling terms link consecutive steps, but no controller in this study exceeds it, and a four-step perfect-information plan exceeds it by less than 0.0001 (Section~\ref{sec:learned}).
+
+\textbf{Uncertainty-aware MPC.} A fixed margin $\mu_s$ treats every cell and hour alike, although forecast errors are larger in busy cells and on the daily ramps. The uncertainty-aware variant replaces $\tilde d_{i,s}(1+\mu_s)$ in \eqref{eq:mpc} by
+\begin{equation}
+\hat d_{i,s}(t{+}1) = \max\!\big(0,\ \hat d^{\,\mathrm{TGNN}}_{i,s}(t{+}1) + q_{\alpha_s}(i,s,b)\big),
+\label{eq:uqmpc}
+\end{equation}
+where $q_{\alpha}(i,s,b)$ is the empirical $\alpha$-quantile of the forecast residual $d_{i,s}(t{+}1)-\hat d^{\,\mathrm{TGNN}}_{i,s}(t{+}1)$ of cell $i$ and slice $s$ in four-hour block $b$, computed on the validation days 41--44 (96 residuals per cell, slice and block), i.e. split conformal prediction with block-wise conditional calibration \cite{angelopoulos2021conformal}. The levels $\alpha_s$ and $\kappa$ are tuned by coordinate descent on the same validation days. So that the comparison isolates the shape of the margin, the fixed-margin MPC is also re-tuned on the validation days (``MPC, validation-tuned'').
+
+\textbf{Stochastic multi-step MPC.} Both MPCs above plan one step ahead for one demand estimate. The stochastic variant plans $H$ steps ahead, in receding horizon, for the expected reward over $S=\smS$ demand scenarios:
+\begin{equation}
+\begin{split}
+\max_{a_1,\dots,a_H}\ \sum_{h=1}^{H}\Big(&\frac{1}{S}\sum_{k=1}^{S} g_i\big(\hat d^{(k)}_i(t{+}h),\,a_h\big)\\
+&- w_{\mathrm{ch}}\,\mathrm{churn}(a_h,a_{h-1})\Big),
+\end{split}
+\label{eq:smpc}
+\end{equation}
+where $g_i$ is the stage term of \eqref{eq:mpc} without churn and without margins, and $a_0$ is the current split. The scenarios are
+$\hat d^{(k)}_{i,s}(t{+}h)=\max\!\big(0,\ \hat d_{i,s}(t{+}h)+\gamma\, m_{i,s}(t)\, r^{(k)}_h(i,s,b)\big)$: $\hat d(t{+}1)$ is the TGNN forecast, and for $h>1$ it is shifted along the cell's mean daily profile on the training days, rescaled to $m_{i,s}(t)$, the mean forecast over the past day; $r^{(k)}_h(i,s,b)$ is the $(k-\tfrac12)/S$ quantile of the normalised $h$-step residual $(d-\hat d)/m$ of cell $i$ and slice $s$ in block $b$ on the validation days, as in \eqref{eq:uqmpc}, and $\gamma$ scales the spread. Because the residuals are normalised by the recent traffic level, the scenarios scale with a change of traffic mix. Capacity is held at its value at decision time. Only churn couples consecutive steps, so \eqref{eq:smpc} is solved exactly by dynamic programming over the 861 candidates of \eqref{eq:mpc}. $H\in\{1,2,3\}$, $\gamma\in\{0,0.5,1,1.5\}$ and $\kappa\in\{0,0.05,0.15\}$ are tuned by an exhaustive grid on the validation days; $\gamma=0$ is the certainty-equivalent multi-step MPC. With the true demand over the horizon and $\kappa=0$, the same solver gives an $H$-step perfect-information bound for $H=1,\dots,4$.
+
+\subsection{Learned Controllers}
+
+All learned controllers use one actor shared by every cell, acting on that cell's own 17-dimensional observation: current demand, previous allocation, previous SLA outcome, own and neighbour load, time of day and the forecast. The actor is a two-hidden-layer perceptron with 128 units and 19{,}332 parameters, whatever the network size; a softmax over four logits gives $\mathbf{x}_i$.
+
+\textbf{Shared MADDPG.} The critic is centralised over the neighbourhood in mean-field form \cite{lowe2017,yang2018}: $Q(\mathbf{o}_i,\mathbf{x}_i,\bar{\mathbf{o}}_{\mathcal{N}(i)},\bar{\mathbf{x}}_{\mathcal{N}(i)})$, with target networks, a replay buffer and Gaussian noise on the logits that decays from 1.0 to 0.1. It is trained for 4{,}000 six-hour episodes on the team reward.
+
+\textbf{IPPO and MAPPO.} The PPO-family learners \cite{schulman2017ppo} use a Gaussian policy over the four logits, generalised advantage estimation \cite{schulman2016gae} with $\gamma=0.9$ and $\lambda=0.95$, a clip of 0.2, four epochs per update of ten episodes and an entropy bonus of 0.003, for 8{,}000 episodes. IPPO's value function sees only the cell's observation \cite{dewitt2020ippo}; MAPPO's also sees the mean observation of the neighbours \cite{yu2022mappo}.
+
+\textbf{Learning from the optimiser.} The one-step stochastic MPC of \eqref{eq:smpc} needs the QoS model, calibrated residuals and \smMs~ms per decision for 25 cells. We distil it into the shared actor \cite{rusu2016policy}. The actor's input is extended by $m_{i,s}(t)/C$, the recent traffic level by which the MPC scales its scenarios. Behaviour cloning follows DAgger \cite{ross2011dagger}: the MPC is rolled over 20 random training days, then the current actor over 10 more days twice, and the MPC labels every state visited; the loss is the cross-entropy between the MPC's shares and the softmax of the actor's logits. The distilled actor is then fine-tuned on the reward by MAPPO for 4{,}000 episodes, half the usual budget, from a smaller exploration noise (log standard deviation $-1.5$), and the checkpoint is chosen on the validation days as before. Two controls separate the possible causes of a gain: MAPPO from scratch with the same extended input and its usual 8{,}000 episodes, and the unmodified MAPPO trained for 32{,}000 episodes, from which we keep the best validation checkpoint of the first 8{,}000 and of all 32{,}000 episodes, so that the effect of the budget is paired by seed. Finally, the distillation is repeated on randomised traffic mixes: at the start of every training day or episode the demand, forecast and $m(t)$ of each slice are multiplied, each with probability one half, by a factor drawn from $[1,1.5]$, $[1,3]$ and $[1,10]$ for eMBB, URLLC and mMTC, the teacher labels 40, 20 and 20 rescaled days, and checkpoints are chosen on the validation days as recorded and under four fixed mixes from the same distribution. The two test mixes of Section~\ref{sec:robust} are used for neither training nor selection, though they lie within the range of these factors. MAPPO from scratch on the same mixes is the control. All use ten seeds.
+
+\textbf{Centralised agent.} For the scaling study a single DDPG agent observes all cells and outputs all allocations, so its input and output grow with the network (114{,}468 to 604{,}048 actor parameters for 9 to 100 cells); two learning rates are tried.
+
+For every learner the checkpoint with the best mean reward on validation days 41--44 is kept; the test windows are never used for selection. Section~\ref{sec:mdp} gives the full decision process.
+
+\subsection{Digital-Twin Gate}
+
+Before a proposal $\mathbf{x}^{\mathrm{p}}_i$ is applied, the twin evaluates it and a fallback allocation $\mathbf{x}^{\mathrm{f}}_i$ (the simple tuned rule on the forecast) with the QoS model of Section~\ref{sec:twin} and the forecast demand $\hat d(t+1)$, not the true demand, and approves the proposal when
+\begin{equation}
+\hat r_i\!\left(\mathbf{x}^{\mathrm{p}}_i;\hat d\right) \ \ge\ \hat r_i\!\left(\mathbf{x}^{\mathrm{f}}_i;\hat d\right) - m,
+\label{eq:gate}
+\end{equation}
+with margin $m=0$; otherwise the fallback is applied. The gate acts per cell. It is tested with proposals of controlled quality: the ten trained MADDPG actors with extra logit noise $\sigma\in\{0,0.5,1,2\}$, as when an agent explores online, and an equal split, on both test windows. Because the reward of the next interval is a deterministic function of the true demand, the known capacity and the previous allocation, the correct decision is known exactly for every cell and step, which gives the gate's \emph{false-approval} rate (a proposal approved whose true reward is below the fallback's) and \emph{false-rejection} rate. A conformally calibrated variant \cite{zhang2026opentwin} replaces $m$ by the $\alpha$-quantile $q_\alpha$ of the residuals between true and predicted reward differences on the validation days (noisy proposals, $\sigma=1$), approving only when $\hat r(\mathbf{x}^{\mathrm{p}})-\hat r(\mathbf{x}^{\mathrm{f}})+q_\alpha\ge 0$, so that a false approval has probability at most about $\alpha$ under exchangeability; $\alpha\in\{0.05,0.2\}$.
+
+\subsection{Evaluation Protocol and Statistics}
+
+Each test day is one rollout of 144 decisions starting at 00:10; a controller's score on a window is the mean of its daily rewards. Following \cite{agarwal2021,gorsane2022}, the unit of replication for a learned controller is the training run: we train ten seeds of each learner at 25 cells and report the mean over seeds with a Student-$t$ 95\% confidence interval computed from the sample standard deviation. Gains over a rule are paired by day, averaged per seed and then summarised over seeds; we also give the number of seeds whose gain is positive and a one-sided Wilcoxon signed-rank test over seeds, Holm-corrected over the six learner-window comparisons. As robust summaries \cite{agarwal2021} we also report the interquartile mean (IQM) of the seeds' gains with a 95\% percentile bootstrap interval (10{,}000 resamples) and Cohen's $d_z$ of the paired gain. For rules, which have no seed, intervals are over days and should be read as day-to-day variation. Fewer seeds are used at 9 and 100 cells (Table~\ref{tab:sizes}) because a 100-cell run takes about two hours on the CPU used here.
+
+\subsection{Calendar and Network Sizes}
+
+Table~\ref{tab:calendar} fixes how the 62 days are used. Nothing in the two test windows is seen by any model, rule tuning or checkpoint selection. The holiday window covers Christmas, when the daily pattern of the city changes; it tests whether a ranking measured on an ordinary week survives a change of regime. Controllers are studied on square blocks of 9, 25 and 100 cells centred on the city centre; the forecaster is trained and evaluated on all 10{,}000 cells.
+
+\begin{table}[t]
+\caption{Use of the 62 Days of Milan Traffic}
+\label{tab:calendar}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lll}
+\toprule
+\textbf{Days} & \textbf{Dates} & \textbf{Use} \\
+\midrule
+0--40 & 1 Nov -- 11 Dec 2013 & Training (forecaster: days 5--6 excluded) \\
+41--44 & 12 -- 15 Dec 2013 & Validation: epoch and checkpoint selection \\
+45--51 & 16 -- 22 Dec 2013 & Test 1: held-out week \\
+52--60 & 23 -- 31 Dec 2013 & Test 2: holiday window \\
+\bottomrule
+\end{tabular}
+\\[2pt]
+\footnotesize Rule targets are tuned on training days only. Learned controllers train on days 1--40.
+\end{table}
+
+
+\section{City-Wide Forecasting and its Ablation}
+\label{sec:fc}
+
+Errors are given as the reduction of mean squared error relative to persistence over all 10{,}000 cells. The simple seasonal predictors are far worse than persistence at ten minutes, because a cell's level changes more from day to day than within ten minutes. The city TGNN improves on persistence by \faFullWeek\% for eMBB/URLLC/mMTC on the held-out week, on \faFullCellsWeek\% of the cells, and by \faFullHol\% on the holiday window, whose pattern it has never seen.
+
+\textbf{Ablation.} An earlier version, trained on the 100 central cells with one city-wide scale, had 10.8 times persistence's eMBB error on the outer 9{,}600 cells, because it had learned the traffic level of the centre. Removing one ingredient at a time (Section~\ref{sec:ablation}) shows that either remedy, a per-cell scale or training patches from the whole city, removes that failure on its own, and that the graph layers add little at this horizon: a recurrent forecaster without them gives \faNoGraphWeek\% on the week and \faNoGraphHol\% on the holiday window.
+
+\textbf{Against forecasting baselines.} Table~\ref{tab:fcbase} compares the TGNN with seasonal, linear, tree, STID, Graph WaveNet and transformer forecasters over \fbSeeds{} seeds (details in Section~\ref{sec:fcdetail}). Graph WaveNet is the best in almost every column: at ten minutes it lowers the city-wide MSE by \fbsAvgGwnOneWeek\% on average against \fbsAvgTgnnOneWeek\% for the TGNN, and its lead grows with the horizon. Both transformers also beat the TGNN on the week. The TGNN is ahead of ridge, LightGBM and STID at 10 and 30 minutes, and under the holiday window's shift, where those three fall to about persistence on eMBB, it keeps \fbsAvgTgnnOneHol\%. Models that use other cells hold up best under that shift. The TGNN is thus a competent forecaster but not the best available one; Section~\ref{sec:fcinput} shows why this matters little for the controllers.
+
+\begin{table*}[t]
+\caption{Forecasting Baselines: MSE Reduction Relative to Persistence (\%), Mean of the Three Slices, at 10, 30 and 60 Minutes}
+\label{tab:fcbase}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lcccccc|cccccc}
+\toprule
+ & \multicolumn{6}{c|}{\textbf{Held-out week (16--22 Dec)}} & \multicolumn{6}{c}{\textbf{Holiday window (23--31 Dec)}} \\
+ & \multicolumn{3}{c}{City (10{,}000 cells)} & \multicolumn{3}{c|}{Centre (900 cells)} & \multicolumn{3}{c}{City (10{,}000 cells)} & \multicolumn{3}{c}{Centre (900 cells)} \\
+\textbf{Forecaster} & 10 & 30 & 60 & 10 & 30 & 60 & 10 & 30 & 60 & 10 & 30 & 60 \\
+\midrule
+\tabinput{../technical/generated/tab_fcbase.tex}
+\bottomrule
+\end{tabular}
+\\[2pt]
+\footnotesize Positive values are better than persistence; the best value in each column is bold. ``Centre'' is the central 30$\times$30 block. The 10-minute horizon is evaluated at every interval of the window and the 30- and 60-minute horizons at every third. Learned models: mean $\pm$ standard deviation over three seeds. Ridge and LightGBM predict the per-cell-scaled change from the last value; STID, Graph WaveNet, PatchTST and iTransformer predict all six steps at once; the TGNN is applied recursively.
+\end{table*}
+
+
+\section{Ablation of the City Forecaster}
+\label{sec:ablation}
+
+\textbf{What the ablation shows.} The result is not the one we expected. On the held-out week every learned variant lands within a few points of the full model: removing the graph gives \faNoGraphWeek\%, one city-wide scale gives \faGlobalWeek\%, and training on the central block only gives \faCoreWeek\% with \faCoreOuterWeek\% on outer-cell eMBB. The two variants that each drop a transfer remedy are, if anything, slightly better than the full model. The earlier block-trained model explains why. Trained on the 100 central cells over five days with one city-wide scale, it improves on persistence on those cells (12/30/27\% for eMBB/URLLC/mMTC) but has 10.8 times persistence's eMBB error in the outer 9{,}600 cells, because it has learned the absolute level of the busiest part of the city. That model lacked \emph{both} remedies---a per-cell scale, which makes a quiet suburban cell and a busy central cell look alike to the network, and patches drawn from the whole city, which expose it to both \cite{hamilton2017,kim2022revin}. The core-only variant keeps the per-cell scale, the global-scale variant keeps the whole-city patches, and each transfers to the periphery: either remedy alone removes the failure, so the two are substitutes rather than complements. (The block model was also trained on five days rather than 39, so this is not a clean factorial comparison.) The graph adds little on the week, where a cell's own last hour carries most of the signal at a 10-minute horizon. On the holiday window, whose pattern no model has seen, removing it costs a few points on eMBB and URLLC (\faNoGraphHol\% against \faFullHol\%), and the global-scale variant is the best of the four (\faGlobalHol\%). Each variant is a single seed, so differences of one or two points are not a ranking. The controller experiments use the full model; the ablation indicates that a simpler forecaster would serve them as well. Fig.~\ref{fig:ablation} shows the same numbers per slice.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/forecast_ablation.pdf}
+\caption{City-wide MSE reduction relative to persistence for the full city TGNN and the three ablated variants, per slice, on the held-out week (plain) and the holiday window (hatched).}
+\label{fig:ablation}
+\end{figure}
+
+\begin{table*}[t]
+\caption{City-Wide Forecast Accuracy: MSE Reduction Relative to Persistence (\%), 10-Minute Horizon, All 10{,}000 Cells}
+\label{tab:ablation}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{lccccc|ccccc}
+\toprule
+ & \multicolumn{5}{c|}{\textbf{Held-out week (16--22 Dec)}} & \multicolumn{5}{c}{\textbf{Holiday window (23--31 Dec)}} \\
+\textbf{Forecaster} & \textbf{eMBB} & \textbf{URLLC} & \textbf{mMTC} & \textbf{Outer eMBB} & \textbf{Cells won} & \textbf{eMBB} & \textbf{URLLC} & \textbf{mMTC} & \textbf{Outer eMBB} & \textbf{Cells won} \\
+\midrule
+\tabinput{../technical/generated/tab_ablation.tex}
+\bottomrule
+\end{tabular}
+\\[2pt]
+\footnotesize Positive values are better than persistence. ``Outer eMBB'' is the eMBB value on the 9{,}600 cells outside the central 20$\times$20 core. ``Cells won'' is the percentage of cells whose MSE (summed over slices) is below persistence's. All learned variants use the same seed, budget (20 epochs $\times$ 1{,}500 patches) and validation-based epoch selection.
+\end{table*}
+
+
+\section{Forecasting Baselines in Detail}
+\label{sec:fcdetail}
+
+This section discusses Table~\ref{tab:fcbase}.
+
+Table~\ref{tab:fcbase} compares the TGNN with seasonal, linear, tree, STID, Graph WaveNet and two transformer forecasters at 10, 30 and 60 minutes; every learned model is trained with \fbSeeds{} seeds, and the table gives the mean and standard deviation over seeds. Graph WaveNet is the best forecaster in every column but one, where iTransformer ties it. On the held-out week it lowers the city-wide MSE by \fbsGwnOneWeek\% for eMBB/URLLC/mMTC at 10 minutes, against \fbsTgnnOneWeek\% for the TGNN, and its lead grows with the horizon (\fbsAvgGwnSixWeek\% against \fbsAvgTgnnSixWeek\% on average at 60 minutes). Both transformers fall between the two graph models on the week: iTransformer reaches \fbsAvgItrOneWeek\%, \fbsAvgItrThreeWeek\% and \fbsAvgItrSixWeek\% at 10, 30 and 60 minutes, PatchTST \fbsAvgPatchOneWeek\%, \fbsAvgPatchThreeWeek\% and \fbsAvgPatchSixWeek\%, and the TGNN \fbsAvgTgnnOneWeek\%, \fbsAvgTgnnThreeWeek\% and \fbsAvgTgnnSixWeek\%. The TGNN is ahead of ridge, LightGBM and STID at 10 and 30 minutes (\fbsLgbmOneWeek\% for LightGBM and \fbsStidOneWeek\% for STID at 10 minutes); at 60 minutes LightGBM draws level with it. The holiday window separates the models more. Ridge, LightGBM and STID, trained on the same per-cell-scaled inputs, fall to about persistence on eMBB and lose to it at longer horizons; the TGNN keeps \fbsAvgTgnnOneHol\% at 10 minutes and \fbsAvgTgnnSixHol\% at 60 minutes, and Graph WaveNet keeps \fbsAvgGwnOneHol\% and \fbsAvgGwnSixHol\%. Here the two transformers part: iTransformer, which attends across cells, stays close to Graph WaveNet at 10 minutes (\fbsAvgItrOneHol\%) but becomes unstable at 60 minutes (\fbsAvgItrSixHol$\pm$\fbsSdItrSixHol\%), whereas the channel-independent PatchTST, which sees no other cell, is no better than the TGNN (\fbsAvgPatchOneHol\% and \fbsAvgPatchSixHol\%). Under a distribution shift, therefore, information from other cells matters more than the architecture of the temporal encoder. The seed-to-seed spread is below one point for the graph models and transformers on the week and at most about two points on the holiday window, apart from iTransformer at 60 minutes, so these gaps are not a matter of initialisation. Three differences between the two graph models plausibly explain their gap: Graph WaveNet sees two hours of history rather than one, predicts all six steps at once rather than feeding back its own forecasts, and learns an adaptive adjacency in addition to the grid; the transformers share the first two and beat the TGNN on the week, which points to the recursion and the shorter history. The same ordering holds on the 900 central cells, where earlier Milan studies usually evaluate \cite{zhang2018mobihoc,wang2023ahstgnn}. Seasonal predictors are far worse than persistence at all three horizons, because a cell's level changes more from day to day than within an hour. Our TGNN is therefore a competent forecaster but not the best available one, and a graph model with a direct multi-step head beats transformers of the same size. Section~\ref{sec:fcinput} shows why this matters little for the controllers: scaling the forecast error between zero and twice the TGNN's changes the learned controllers' reward by less than 0.01.
+
+
+\section{Value of Prediction for a Rule Controller}
+\label{sec:value}
+
+Table~\ref{tab:value} gives, for the 25-cell network, the default expert rule acting on current demand, on the TGNN forecast and on the true next demand. On the held-out week the forecast raises the reward by \fvGainWeek{} and is better on \fvDaysWeek{} days, which is \fvGapWeek\% of the persistence-to-oracle gap; on the holiday window the gain is \fvGainHol{} (\fvDaysHol{} days, \fvGapHol\% of the gap). Across network sizes (Table~\ref{tab:sizes}), the fraction recovered on the held-out week is \gapRecA\%, \gapRecB\% and \gapRecC\% at 9, 25 and 100 cells: the value of a forecast is a stable fraction of the achievable gain, not a property of one network size.
+
+\begin{table}[t]
+\caption{Value of the TGNN Forecast to the Expert Rule (25 Cells)}
+\label{tab:value}
+\centering
+\footnotesize
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lcccccc}
+\toprule
+\textbf{Window} & \textbf{Current} & \textbf{TGNN} & \textbf{Oracle} & \textbf{Paired gain} & \textbf{Days} & \textbf{$G$} \\
+\midrule
+\tabinput{../technical/generated/tab_value.tex}
+\bottomrule
+\end{tabular}
+}
+\\[2pt]
+\footnotesize Mean daily reward of the default headroom rule. Paired gain = TGNN $-$ current, mean $\pm$ 95\% CI over days. $G$ is the fraction of the oracle gap recovered, Eq.~\eqref{eq:gap}.
+\end{table}
+
+The gain is concentrated in the slices with tight targets. The fraction of intervals in which each slice meets its SLA (eMBB/URLLC/mMTC) is \slaCurWeek{} with current demand, \slaFcWeek{} with the forecast and \slaOrcWeek{} with the true demand. eMBB compliance hardly moves, because eMBB receives the remainder of the capacity whatever the rule does; URLLC and mMTC, whose shares are sized from their demand, gain most. Two further results bound the value of forecasting. Using the same interval on the previous day as the ``forecast'' is worse than using the current demand, and, at city scale, the forecast's value is concentrated in loaded cells: in quiet cells all rules meet the SLA.
+
+
+\section{Learned Controllers Against Tuned Rules}
+\label{sec:learned}
+
+Table~\ref{tab:controllers} is the main comparison. Tuning the rule matters as much as forecasting: the simple tuned rule with the forecast scores \rulesimpleTunedforecastWeek{} on the week against \ruleexpertforecastWeek{} for the default rule, and the rich tuned rule scores \rulerichTunedforecastWeek. Any claim that a learned controller beats ``an expert'' must therefore say which expert.
+
+\begin{table*}[t]
+\caption{Learned Controllers Against Rules and Model-Predictive Control, 25 Cells, Two Test Windows}
+\label{tab:controllers}
+\centering
+\footnotesize
+\begin{tabular}{lcccc}
+\toprule
+ & \multicolumn{2}{c}{\textbf{Reward (mean of daily rewards)}} & \multicolumn{2}{c}{\textbf{Gain over rich tuned rule with TGNN [seeds $>0$]}} \\
+\textbf{Controller} & \textbf{Held-out week} & \textbf{Holiday window} & \textbf{Held-out week} & \textbf{Holiday window} \\
+\midrule
+\tabinput{../technical/generated/tab_controllers.tex}
+\bottomrule
+\end{tabular}
+\\[2pt]
+\footnotesize Learned controllers: mean over $n$ independently trained seeds $\pm$ Student-$t$ 95\% CI over seeds (sample SD). Gains are paired by day, averaged per seed, then averaged over seeds. All learned controllers see the TGNN forecast; checkpoints are selected on days 41--44 and rules are tuned on training days.
+\end{table*}
+
+On the held-out week the off-policy shared MADDPG reaches \rMADDPGWeek{} $\pm$ \ciMADDPGWeek{} over \nMADDPG{} seeds, a gain of \gMADDPGWeek{} over the rich tuned rule (\winsMADDPGWeek{} of \nMADDPG{} seeds positive, Wilcoxon $p=\pMADDPGWeek$). IPPO reaches \rIPPOWeek{} $\pm$ \ciIPPOWeek{} (gain \gIPPOWeek, \winsIPPOWeek/\nIPPO{} seeds, $p=\pIPPOWeek$) and MAPPO \rMAPPOWeek{} $\pm$ \ciMAPPOWeek{} (gain \gMAPPOWeek, \winsMAPPOWeek/\nMAPPO{} seeds, $p=\pMAPPOWeek$). The PPO-family seeds are remarkably consistent---their standard deviation over seeds is \sdMAPPOWeek{} for MAPPO---whereas the off-policy learner varies more between seeds (\sdMADDPGWeek). On the holiday window the gains are \gMADDPGHol{}, \gIPPOHol{} and \gMAPPOHol{} respectively (\winsMADDPGHol, \winsIPPOHol{} and \winsMAPPOHol{} seeds positive). Fig.~\ref{fig:seeds} shows every seed.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.82\textwidth]{figures/controllers_seeds.pdf}
+\caption{Per-seed reward gain of each learned controller over the rich tuned rule with the TGNN forecast (25 cells). Dots are individual training runs; black markers are means with Student-$t$ 95\% confidence intervals over seeds.}
+\label{fig:seeds}
+\end{figure*}
+
+Two patterns stand out. First, the off-policy learner's interval on the held-out week includes zero: it matches the rich rule rather than beating it, and only the PPO-family learners exceed it on every seed. Second, every learner's margin is larger on the holiday window, whose traffic none of them saw. On that window the untuned expert rules fall below the equal split (\ruleexpertcurrentHol{} with current demand and \ruleexpertforecastHol{} with the forecast, against \ruleequalsplitHol{}): with light holiday traffic, targets set for ordinary days starve slices in quiet cells, the effect already noted at city scale. Tuning restores the rules' lead (\rulerichTunedforecastHol{} for the rich rule), and the learned controllers, which never use fixed targets, adapt without retuning.
+
+\textbf{Against model-predictive control.} The MPC that optimises against the twin's QoS model is as strong as the best rule: \mpcCurWeek{} on the week with current demand and \mpcFcWeek{} with the forecast, against \rulerichTunedforecastWeek{} for the rich tuned rule, and \mpcCurHol{} and \mpcFcHol{} on the holiday window. With its tuned safety margins (\mpcMarginE, \mpcMarginU{} and \mpcMarginM{} for eMBB, URLLC and mMTC) it reaches that level without any forecast, and the forecast does not raise it. MAPPO exceeds the forecast-driven MPC by \gmMAPPOWeek{} on the week (\winsmMAPPOWeek{} of \nMAPPO{} seeds) but only by \gmMAPPOHol{} on the holiday window; there IPPO is level with it (\winsmIPPOHol{} of \nIPPO{} seeds above) and the off-policy learner is below it (\winsmMADDPGHol{} of \nMADDPG{} seeds above). Perfect information is worth much more: the MPC with the true next demand reaches \mpcOrcWeek{} and \mpcOrcHol{}, above every controller, so against the best controller of this study about 0.02 of reward on the week and 0.006 on the holiday window remain for a better forecast or controller to claim.
+
+\textbf{A stochastic MPC nearly closes the gap.} Table~\ref{tab:smpc} replaces the margin by scenarios and the single step by a horizon. Planning for the expected reward over the forecast's residual quantiles, rather than for one inflated estimate, is what matters. The one-step stochastic MPC ($\gamma=\smKappa$) reaches \smSOneWeek{} on the week and \smSOneHol{} on the holiday window, \smVsMpcValWeek{} above the validation-tuned fixed-margin MPC on the week (on \smVsMpcValWeekPos{} days), and meets the URLLC SLA more often than the margin MPCs, MAPPO or the residual actor (\smSOneWeekUr\% of decisions). MAPPO's lead on the week shrinks from \gmMAPPOWeek{} over the margin MPC to 0.001 over the stochastic MPC (\smVsMappoWeek, stochastic MPC minus MAPPO's seed mean): it is still systematic, on \smVsMappoWeekPos{} days in the MPC's favour and with \smMappoAboveWeek{} seeds above ($p=\smVsMappoWeekP$ over days), but it is a tenth of what it was. On the holiday window the order reverses: the stochastic MPC is \smVsMappoHol{} above MAPPO, with \smMappoAboveHol{} seeds above it, and level with the residual actor (\smVsResHol). Under random events it is above every MAPPO seed (\smVsMappoEvents{} over the seed mean, although the 28 episodes differ too much for this to be significant over episodes, $p=\smVsMappoEventsP$) and slightly below the residual actor (\smVsResEvents, $p=\smVsResEventsP$), and its tail is lighter than the margin MPC's: a CVaR$_{0.9}$ URLLC miss of \smSOneCvar\% against \smMpcCvar\%, and \rpResCvar\% for the residual actor. Its scenarios were calibrated on ordinary days, but it reads each cell's current capacity and re-solves the problem for it, which is what MAPPO cannot do. Under the two new traffic mixes it is far ahead of the learners trained on ordinary traffic, \smSOneGr{} and \smSOneIot{} against \rpResGr{} and \rpResIot{} for the residual actor and \rpMappoGr{} and \rpMappoIot{} for MAPPO, because its scenarios scale with the recent traffic level.
+
+Looking further ahead adds nothing. Longer horizons raise the validation reward slightly (\smValOne, \smValTwo{} and \smValThree{} for $H=1,2,3$), but on the week the \smHMulti-step stochastic MPC scores \smSMultiWeek{} against \smSOneWeek{} for one step, and even with perfect information a four-step plan gains less than 0.0001 over a one-step plan (\smOrcFourWeek{} against \smOrcOneWeek). The reward is nearly myopic: churn is light and coupling acts through one interval, so the one-step oracle is, in practice, the perfect-information bound for every policy. A multi-step MPC without margins (\smCeWeek) is far below every margin-based MPC, so the uncertainty treatment, not the horizon, decides the MPC's quality. With a scenario-based optimiser, then, the learners' advantage on ordinary traffic is about 0.001; what remains in their favour is that they need no QoS model or calibrated residuals at decision time, they run at a fraction of the MPC's cost, and, as a residual on the rule, they match its robustness to events.
+
+\begin{table*}[t]
+\centering
+\caption{Stronger model-predictive control (25 cells, same protocol as Table~\ref{tab:resplus}). Reward on the held-out week and the holiday window; under the 28 random-event episodes, reward, URLLC SLA compliance and the CVaR$_{0.9}$ of the per-cell URLLC miss (lower is better); reward under the two traffic mixes of Section~\ref{sec:robust}; and URLLC compliance on the week. Stochastic MPC: \eqref{eq:smpc}, tuned on the validation days. Bold: best in the column without perfect information.}
+\label{tab:smpc}
+\footnotesize
+\begin{tabular}{@{}lcccccccc@{}}
+\toprule
+ & \multicolumn{2}{c}{\textbf{Ordinary traffic}} & \multicolumn{3}{c}{\textbf{Random events}} & \multicolumn{2}{c}{\textbf{New traffic mix}} & \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-6}\cmidrule(lr){7-8}
+\textbf{Controller} & \textbf{Week} & \textbf{Holiday} & \textbf{Reward} & \textbf{URLLC (\%)} & \textbf{CVaR (\%)} & \textbf{6G growth} & \textbf{Massive IoT} & \textbf{URLLC week (\%)} \\
+\midrule
+\tabinput{../technical/generated/tab_smpc.tex}
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\textbf{The optimiser as a teacher.} Distilled into the shared actor and fine-tuned on the reward, the stochastic MPC gives an actor that scores \sdFtWeek{} on the week, \sdGapMappoWeek{} above MAPPO on \sdGapMappoWeekPos{} days, which neither the same input without a teacher (\sdMuWeek) nor four times MAPPO's training budget (\bgLongWeek) reaches. Under the new traffic mixes it keeps only \mxKeptPlainGr\% and \mxKeptPlainIot\% of the teacher's advantage over MAPPO, and \mxKeptMixGr\% and \mxKeptMixIot\% when it is taught on randomised mixes (Section~\ref{sec:distill}). These gains are measured on the model the teacher optimises; Section~\ref{sec:packet} shows that they do not carry over to the packet-level network.
+
+These margins should be read at their true size. They are of the order of one hundredth of the reward scale, the oracle rule and the optimisation bound are above every learned controller, and the margin over the rich rule is what remains after 36 targets were tuned on the training days. They are nevertheless statistically robust: with a Holm correction over the six learner-window comparisons the PPO-family gains over the rich rule remain significant on both windows ($p=\holmMAPPOWeek$, the smallest attainable with ten seeds), with paired effect sizes $d_z$ of \dzIPPOWeek{} (IPPO) and \dzMAPPOWeek{} (MAPPO) on the week; the IQM of the seeds' gains (\iqmgMAPPOWeek{} for MAPPO) agrees with the mean; and the off-policy learner's bootstrap interval on the week, $[\bootloMADDPGWeek, \boothiMADDPGWeek]$, includes zero. What the learned controllers buy is mainly the removal of manual tuning and of an explicit model at decision time: they reach the level of the best rule and of the MPC without a per-block, per-class grid search or a QoS model in the loop, and they keep the same actor at every network size. One forward pass of the shared actor takes \infSmall~ms for 25 cells and \infCity~ms for all 10{,}000 cells on one CPU thread, against \mpcMs~ms for the MPC at 25 cells.
+
+
+\section{Margins From Calibrated Uncertainty}
+\label{sec:margins}
+
+\textbf{Margins from calibrated uncertainty.} Re-tuned on the validation days, the fixed-margin MPC (margins \mvMargins{} for eMBB/URLLC/mMTC) scores \mpcValWeek{} on the week and \mpcValHol{} on the holiday window, still below MAPPO on the week. The uncertainty-aware MPC of \eqref{eq:uqmpc}, with quantile levels \uqAlpha, is level with it in reward (\uqMpcWeek{} and \uqMpcHol; paired difference \uqDiffWeek{} on the week, \uqDaysWeek{} days positive, and \uqDiffHol{} on the holiday window, \uqDaysHol{} days positive) but far better calibrated. The demand it plans for covers the realised demand in \uqCovWeek\% of cell-decisions for eMBB/URLLC/mMTC on the week and \uqCovHol\% on the holiday window, against \mvCovWeek\% and \mvCovHol\% for the fixed margins and \pfCovWeek\% and \pfCovHol\% for the point forecast. The fixed margins under-cover precisely when the regime changes, whereas the per-cell, per-hour quantiles keep their coverage on traffic they were not calibrated on. Calibration therefore buys reliability of the safety buffer, which matters for an operator who must justify a URLLC reservation, but not reward under this objective.
+
+
+\section{Distilling the Optimiser Into the Shared Actor}
+\label{sec:distill}
+
+\textbf{The optimiser is a good teacher.} Table~\ref{tab:distill} reports the distilled actors. Cloning alone gives a policy slightly above its teacher on the week (\sdBcWeek{} against \smSOneWeek) and level with MAPPO, without having seen a reward. Fine-tuned on the reward, no controller scores higher on the week: \sdFtWeek, \sdGapMappoWeek{} above MAPPO on \sdGapMappoWeekPos{} days ($p=\sdGapMappoWeekP$) and above its teacher on \sdFtVsMpcWeekPos{} days. The margin is small but consistent: the worst of the ten seeds (\sdFtWeekMin) is above the best MAPPO seed (\sdMappoWeekMax) and the best residual seed (\sdResWeekMax). On the holiday window it is also above MAPPO (\sdGapMappoHol, \sdGapMappoHolPos{} days) and between its teacher and MAPPO.
+
+The gain comes from the teacher. With the same extended input but no teacher, MAPPO stays at its usual level (\sdMuWeek), and the taught actor beats it by \sdGapMuWeek{} on \sdGapMuWeekPos{} days. A fourfold training budget raises MAPPO's validation reward on \bgPosVal{} seeds but the held-out week by only \bgGainWeek$\pm$\bgGainWeekCi{} (\bgPosWeek{} seeds), leaves the holiday window (\bgGainHol) and the events (\bgGainEvents) unchanged, and lowers the reward under the 6G growth mix (\bgGainGr); the taught actor, with an eighth of those episodes, is still \sdGapLongWeek{} ahead on the week, on \sdGapLongWeekPos{} days. The MAPPO results in this paper are thus not an artefact of a short training run, and a good starting point is worth more than further training.
+
+The actor inherits only part of its teacher's robustness. Under the new traffic mixes it reaches \sdFtGr{} and \sdFtIot, above MAPPO (\rpMappoGr{} and \rpMappoIot) but well below the MPC (\smSOneGr{} and \smSOneIot) and the residual actor: about half of the teacher's advantage over MAPPO survives under the 6G growth mix and about a sixth under massive IoT. The MPC adapts because it re-solves the problem with the QoS model; the actor has learned the solution only for the traffic it was shown, and knowing the recent traffic level barely helps it extrapolate. Under random events it improves on MAPPO's seed mean but stays below its teacher (\sdFtVsMpcEvents) and the residual actor (\sdGapResEvents, $p=\sdGapResEventsP$), whose tails are almost three times lighter: the actor has no capacity input, so this part of the teacher's behaviour cannot be copied. 
+
+\textbf{Robustness must be taught.} The missing robustness to traffic mixes is a matter of what the teacher was asked. Taught and fine-tuned on randomised mixes, the actor reaches \mxFtGr{} on 6G growth, level with its teacher (\mxFtVsMpcGr, $p=\mxFtVsMpcGrP$), and \mxFtIot{} on massive IoT, so that \mxKeptMixGr\% and \mxKeptMixIot\% of the teacher's advantage over MAPPO survive instead of \mxKeptPlainGr\% and \mxKeptPlainIot\%. It pays almost nothing for this on recorded traffic: \mxFtWeek{} on the week (\mxFtVsFtWeek{} against the actor taught on recorded traffic only, $p=\mxFtVsFtWeekP$), still above its teacher on \mxFtVsMpcWeekPos{} days, and \mxFtHol{} on the holiday window. Randomisation does most of the work and the teacher the rest: MAPPO from scratch on the same mixes reaches \mxMuGr{} and \mxMuIot, and the taught actor is ahead of it by \mxFtVsMuWeek{} on the week, \mxFtVsMuGr{} on 6G growth and \mxFtVsMuIot{} on massive IoT, on \mxFtVsMuWeekPos, \mxFtVsMuGrPos{} and \mxFtVsMuIotPos{} days, and level with it on the holiday window. Among the learned controllers of Table~\ref{tab:distill} it is second on both ordinary windows, by at most 0.0002, and first under both mixes. Two qualifications apply. The test mixes are new points inside the range of the training factors, so this is interpolation, whereas the residual actor scores \rpResGr{} and \rpResIot{} without having seen any mix. And random mixes do not prepare the actor for lost capacity: under random events it stays below its teacher and the residual actor (\mxFtEvents{} against \smSOneEvents{} and \rpResEvents), with a tail miss of \mxFtCvar\% against \smSOneCvar\% and \rpResCvar\%. Imitating a strong optimiser thus improves ordinary days and, on randomised mixes, new demand; Section~\ref{sec:combined} asks whether a residual on a sound rule adds protection against events to these.
+
+\begin{table*}[t]
+\centering
+\caption{Distilling the stochastic MPC into the shared actor (25 cells, seed means; columns as in Table~\ref{tab:smpc}). ``MAPPO + recent level'' has the distilled actor's input but no teacher; ``$4\times$ budget'' is the best validation checkpoint within 32{,}000 episodes; ``random mixes'' marks training on randomised traffic mixes that exclude the two test mixes. Bold: best in the column.}
+\label{tab:distill}
+\footnotesize
+\begin{tabular}{@{}lcccccccc@{}}
+\toprule
+ & \multicolumn{2}{c}{\textbf{Ordinary traffic}} & \multicolumn{3}{c}{\textbf{Random events}} & \multicolumn{2}{c}{\textbf{New traffic mix}} & \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-6}\cmidrule(lr){7-8}
+\textbf{Controller} & \textbf{Week} & \textbf{Holiday} & \textbf{Reward} & \textbf{URLLC (\%)} & \textbf{CVaR (\%)} & \textbf{6G growth} & \textbf{Massive IoT} & \textbf{URLLC week (\%)} \\
+\midrule
+\tabinput{../technical/generated/tab_distill.tex}
+\bottomrule
+\end{tabular}
+\end{table*}
+
+
+\section{What the Learned Policy Looks At}
+\label{sec:explain}
+
+Why does a better forecast hardly help the learners? Fig.~\ref{fig:explain} opens the shared actor. In panel (a), each input group is replaced at run time by its mean over the validation days while the policy acts on the held-out week, so the effects compound through the loop; the reward lost measures how much the policy relies on that group. The forecast is the input it relies on most (MAPPO loses \peMappoFc{}, IPPO \peIppoFc), ahead of current demand (\peMappoDemand) and the previous action (\peMappoPrev); the SLA outcome, the cell's own load and the neighbours' load each cost less than 0.005. Yet replacing the forecast by the current demand---a persistence forecast---costs only \peMappoPersist, and replacing it by the true next demand gains only \peMappoOracle. The policy uses the forecast channel as its main measure of the demand level, not as information about the next interval: any reasonable estimate of the current level serves it equally well. Panel (b) shows the local sensitivity of each output share. Time of day moves the shares most, followed by the forecast and current demand, and the idle share barely responds to anything. The policy has learned a time-of-day schedule corrected by the demand level. This explains the forecast-quality sweep of Section~\ref{sec:fcinput} mechanistically, and it shows where a forecast could still pay off: a policy trained with forecasts whose error varies, or given the forecast's uncertainty, would have a reason to use the difference between the forecast and current demand.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/policy_explain.pdf}
+\caption{What the shared actor uses (25 cells, held-out week, ten seeds per family). (a) Reward lost when one input group is replaced by its validation mean at run time, and when the forecast is replaced by current demand (mean $\pm$ s.d.\ over seeds). (b) Mean absolute gradient of each output share with respect to each input group, scaled by the input's standard deviation (MAPPO, averaged over seeds).}
+\label{fig:explain}
+\end{figure*}
+
+
+\section{The Forecast as an Input to Learned Controllers}
+\label{sec:fcinput}
+
+A forecast that helps the default rule does not help the MPC or the learned controllers measurably. Fig.~\ref{fig:fquality} replaces the forecast given to every controller by the true next demand plus a multiple $a$ of the TGNN's own error, from perfect foresight ($a=0$) to twice the real error ($a=2$). The default rule is the most sensitive: on the week it scores \fqRuleZeroWeek{} at $a=0$, \fqRuleOneWeek{} at $a=1$ and \fqRuleTwoWeek{} at $a=2$. The MPC, whose margins were tuned for the real forecast, gains almost nothing from a better one (\fqMpcZeroWeek{} at $a=0$ against \fqMpcOneWeek{} at $a=1$) but loses when the error exceeds the one its margins were tuned for (\fqMpcTwoWeek{} at $a=2$). The learners change least: MAPPO scores \fqMappoZeroWeek{} with perfect foresight, \fqMappoOneWeek{} with the TGNN forecast and \fqMappoTwoWeek{} with doubled error, and IPPO \fqIppoZeroWeek, \fqIppoOneWeek{} and \fqIppoTwoWeek. The learners do read the forecast---their reward falls monotonically as its error grows---but a perfect forecast would raise them by only about 0.003, whereas the same MPC re-run with perfect information and no margins gains 0.03. The limit is therefore in how a point forecast is used, not only in its accuracy: a margin tuned to the forecast's error, or a policy that has learned the equivalent hedge from current demand, time of day and the neighbours' load, cannot exploit a better forecast unless it is re-tuned or retrained for it. This matches the observation that forecasts help learned slicing controllers mainly early in training \cite{nagib2023}, and the finding of FAROS that its forecast-aware learner does not exceed a rule \cite{eftekhari2026faros}. \textbf{A better forecaster in the loop.} The sweep scales the TGNN's own error; Graph WaveNet's error is smaller and differently shaped. Replacing the TGNN forecast by a three-seed Graph WaveNet ensemble on the 25 cells (MSE reduction relative to persistence \gcAccGwnWeek\% against \gcAccTgnnWeek\% on the week, \gcAccGwnHol\% against \gcAccTgnnHol\% on the holiday window) confirms the sweep on real forecasts. The default rule gains \gcRuleGainWeek{} on the week (\gcRulePosWeek{} days) and \gcRuleGainHol{} on the holiday window (\gcRulePosHol), the tuned rule \gcTunedGainWeek{} and \gcTunedGainHol, the MPC \gcMpcGainWeek{} and \gcMpcGainHol, and MAPPO \gcMappoGainWeek{} and \gcMappoGainHol{} (\gcMappoPosWeek{} and \gcMappoPosHol{} seeds positive). A more accurate forecaster helps exactly the controllers that use the forecast directly and without a tuned hedge. Calibrated uncertainty, which lets a controller set its margin per cell and step, is the other route; Section~\ref{sec:learned} shows that, used as a margin, it improves the reliability of the margin rather than the reward, and that, used as scenarios for an optimiser of the expected reward, it improves the reward as well.
+
+\textbf{Why.} Hiding one input group of the actor at run time (Section~\ref{sec:explain}) shows that it relies on the forecast more than on any other input (MAPPO loses \peMappoFc), yet replacing the forecast by the current demand costs only \peMappoPersist{} and by the true next demand gains only \peMappoOracle. The policy reads the forecast as a measure of the demand level, not as news about the next interval, so any reasonable estimate of the level serves it equally well.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/forecast_quality.pdf}
+\caption{Reward of each controller when its forecast is the true next demand plus $a$ times the TGNN's error (25 cells; learners are means over ten seeds). $a=0$ is perfect foresight and $a=1$ the real forecast (dotted line). Only the default rule depends strongly on forecast accuracy.}
+\label{fig:fquality}
+\end{figure*}
+
+
+\section{Scaling With Network Size}
+\label{sec:sizes}
+
+Table~\ref{tab:sizes} compares controllers at 9, 25 and 100 cells. The shared actor keeps 19{,}332 parameters at every size and its reward is level with the rich tuned rule's at every size (the rule lies inside the seeds' 95\% interval) and above the two-target tuned rule's, whereas the centralised agent's best run reaches only \singleA, \singleB{} and \singleC{}---below even the equal split---because its input and output grow with the network and its training reward falls during training. The centralised result shows that this centralised design fails, not that every centralised design would; a factorised or larger-budget central agent would be a fairer comparison.
+
+\begin{table*}[t]
+\caption{Held-Out Week Reward by Network Size}
+\label{tab:sizes}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lcccccccc}
+\toprule
+\textbf{Cells} & \textbf{Equal split} & \textbf{Expert, current} & \textbf{Expert, TGNN} & \textbf{Tuned, TGNN} & \textbf{Rich tuned, TGNN} & \textbf{Oracle} & \textbf{Central DDPG} & \textbf{Shared MADDPG} \\
+\midrule
+\tabinput{../technical/generated/tab_sizes.tex}
+\bottomrule
+\end{tabular}
+\\[2pt]
+\footnotesize Shared MADDPG: 4{,}000 episodes, validation-selected checkpoints, mean $\pm$ 95\% CI over $n$ seeds. Central DDPG: best of two learning rates, 1{,}000 episodes, the protocol of the scaling study.
+\end{table*}
+
+
+\section{City-Scale Zero-Shot Control}
+\label{sec:city}
+
+Because the actor is shared and reads only its own cell's observation, a policy trained on 25 cells can be run unchanged on any number of cells. Table~\ref{tab:city} applies all ten IPPO and ten MAPPO seeds, trained only on the 25-cell block, to all 10{,}000 Milan cells over the 16 test days, with load-coupled interference between every pair of neighbouring cells and the city TGNN forecast computed for every cell. The rules and the MPC use the parameters tuned on the 25-cell training days; the MPC is evaluated cell by cell in chunks. No controller was re-tuned or retrained for the city.
+
+The learners transfer (details in Section~\ref{sec:citydetail}). Over the whole city both families beat every rule on every seed and in every region, MAPPO by \ccMappoGainCityWeek{} over the best rule city-wide and by \ccMappoGainCentreWeek{} in the loaded central 30$\times$30 block. The best rule differs by region: on the 9{,}100 outer cells, most of them nearly idle, the equal split beats every forecast-driven rule, whereas in the centre the tuned rule is best. No fixed rule is good in both; the learned policy is, without solving an optimisation in every cell. The MPC is ahead of MAPPO by at most 0.001 (\ccMpcCityWeekFour{} against \ccMappoCityWeekFour{} city-wide on the week), but needs 6{,}324~s of computation for the 16 days against about 12~s per learner seed; the stochastic MPC is the best controller over the city (\smcCityWeek) at eight times the MPC's cost. A residual actor on the tuned rule (Section~\ref{sec:safe}) is level with the MPC city-wide and ahead of it in the centre (\csCentreWeekRes{} against \csCentreWeekMpc). City-scale control therefore does not need city-scale training.
+
+\begin{table*}[t]
+\caption{Zero-Shot Control of All 10{,}000 Milan Cells (Mean Reward Over the Test Days)}
+\label{tab:city}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{lcccccccc}
+\toprule
+ & \multicolumn{4}{c}{\textbf{Held-out week}} & \multicolumn{4}{c}{\textbf{Holiday window}} \\
+\cmidrule(lr){2-5}\cmidrule(lr){6-9}
+\textbf{Controller} & \textbf{City} & \textbf{Centre} & \textbf{Outer} & \textbf{Block (25)} & \textbf{City} & \textbf{Centre} & \textbf{Outer} & \textbf{Block (25)} \\
+\midrule
+\tabinput{../technical/generated/tab_city.tex}
+\bottomrule
+\end{tabular}
+\\[2pt]
+\footnotesize All controllers tuned or trained on the 25-cell training days only. Learners: mean $\pm$ s.d.\ over ten seeds. Centre: the central 30$\times$30 block (900 cells); Outer: the other 9{,}100 cells. Block: the 25 cells the learners were trained on, now with loaded neighbours. Bold: best per column.
+\end{table*}
+
+
+\section{City-Scale Control in Detail}
+\label{sec:citydetail}
+
+This section discusses Table~\ref{tab:city}.
+
+The learners transfer. Over the whole city both families beat every rule on every seed and in every region; MAPPO's mean gain over the best rule is \ccMappoGainCityWeek{} on the week and \ccMappoGainCityHol{} on the holiday window over the whole city, and \ccMappoGainCentreWeek{} and \ccMappoGainCentreHol{} in the loaded central 30$\times$30 block (\ccMappoPosCentreWeek{} seeds positive). The seeds agree to within 0.001. The best rule differs by region: on the 9{,}100 outer cells, most of them nearly idle, the equal split (\ccEqualOuterWeek{} on the week) beats every forecast-driven rule, repeating the one-day observation that a predictive rule starves slices in near-empty cells (Section~\ref{sec:negative}), whereas in the centre the tuned rule is best. No fixed rule is good in both regimes; the learned policy is, without solving an optimisation in every cell. The MPC is ahead of the learners over the city and in the centre, by at most 0.001 (\ccMpcCityWeekFour{} against \ccMappoCityWeekFour{} city-wide on the week), but it needs 6{,}324~s of computation for the 16 days against about 12~s per learner seed, a factor of about 500. On the 25 training cells, whose neighbours now carry real load rather than none, the learners beat the MPC on both windows (\ccMappoBlockWeek{} against \ccMpcBlockWeek{} on the week). The stochastic MPC of Table~\ref{tab:smpc}, with its residual quantiles pooled over the 25 training cells because the other cells have no calibration days, transfers as well: it scores \smcCityWeek{} city-wide and \smcCentreWeek{} in the centre on the week, above the MPC on \smcCityWeekDaysVsMpc{} days and above every MAPPO seed, with \smcCityWeekUr\% URLLC compliance, level in the centre with the residual actor of Section~\ref{sec:safe} (\csCentreWeekRes). On the 25 training cells it is between the MPC and MAPPO on the week (\smcBlockWeek) and above both on the holiday window (\smcBlockHol{} against \smcBlockHolMappo{} and \smcBlockHolMpc). It is also the most expensive controller: its scenarios multiply the MPC's computation by about eight, some 14 CPU-hours for the 16 days. The actor distilled from it and fine-tuned runs at MAPPO's cost: in the loaded centre it recovers about half of the gap between MAPPO and its teacher on the week (\sdcCentreWeekFt{} against \smcCentreWeekMappo{} and \smcCentreWeek, above MAPPO on \sdcCentreWeekFtDaysVsMappo{} days), but over the whole city, where most cells are nearly idle, it is only level with MAPPO (\sdcCityWeekFt{} against \smcCityWeekMappo) and below its teacher on every day. Randomised traffic mixes help more here than the teacher does. In the loaded centre the actor taught on them reaches \mxcCentreWeekFt{} on the week and \mxcCentreHolFt{} on the holiday window, and MAPPO trained on them without a teacher \mxcCentreWeekMu{} and \mxcCentreHolMu, level with the stochastic MPC (\smcCentreWeek{} and \smcCentreHol) at a small fraction of its computation; over the whole city the untaught variant is also the better of the two (\mxcCityWeekMu{} against \mxcCityWeekFt, with the stochastic MPC at \smcCityWeek). Most cells of the city differ from the 25 training cells in their mix and level of traffic, and a randomised mix rehearses that difference, whereas the teacher's labels mainly sharpen the policy where it was trained. City-scale transfer therefore does not need city-scale training, but at city scale it buys speed rather than reward over a well-tuned optimiser. The residual actor of Section~\ref{sec:safe} changes that. Run zero-shot in the same way (Table~\ref{tab:city}), it is level with the MPC over the city on the week (\csCityWeekRes{} against \csCityWeekMpc) and beats it in the loaded centre on both windows, by \csCentreWeekResVsMpc{} on the week (\csCentreWeekRes{} against \csCentreWeekMpc) and \csCentreHolResVsMpc{} on the holiday window, with all ten seeds above the MAPPO mean and the URLLC SLA met in \csCentreWeekResUr\% of the centre's decisions, against \csCentreWeekMappoUr\% for MAPPO. The URLLC-constrained actor gains about half as much (\csCentreWeekLag{} in the centre on the week). A learned correction to a sound rule and an actor trained on randomised mixes are thus the two learned controllers that reach the optimisers' level in the loaded part of the city, and either needs about 1/400 of its computation.
+
+
+\section{The Digital-Twin Gate}
+\label{sec:gate}
+
+Table~\ref{tab:gate} reports the gate on both windows with ten actors per noise level. When proposals are poor, the gate rejects most of them and the realised reward rises to that of the fallback (\gateFbWeek{} on the week, \gateFbHol{} on the holiday window), and its false approvals are rare. When proposals are good---the trained actors without extra noise---it approves \gatePlainApprWeek\% of them on the week, wrongly approves \gatePlainFAWeek\% and wrongly rejects \gatePlainFRWeek\% of decisions, and leaves the reward essentially unchanged (\gateNoGateWeek{} without and \gatePlainRWeek{} with the gate; \gateNoGateHol{} and \gatePlainRHol{} on the holiday window). Its errors arise because it judges with the forecast rather than the demand that arrives. For the equal split on the holiday window the gate improves on both of its inputs, because it chooses per cell the better of two imperfect allocations.
+
+The conformal variant shows the price of a guarantee. At $\alpha=0.05$ the calibrated shift ($q_\alpha=\confShiftA$) is so conservative that only \gateConfAApprWeek\% of good proposals pass and the reward falls to the fallback's (\gateConfARWeek); at $\alpha=0.2$ ($q_\alpha=\confShiftB$) it approves \gateConfBApprWeek\% with \gateConfBFAWeek\% false approvals and a reward of \gateConfBRWeek. Calibration on noisy proposals makes the residuals heavy-tailed, so a guaranteed bound is loose. The plain gate is the better operating point here; a calibrated gate pays off only when a false approval is far costlier than lost reward. The gate is a safety shield for exploration and for untrusted controllers, not a source of gain for a good controller, and it uses the same QoS model as the environment it protects, so its value on a real network depends on the twin's fidelity, which Section~\ref{sec:robust} bounds.
+
+\textbf{Judged by packets.} The audit above takes the twin's own outcome as the truth, so it charges the gate for forecast errors only. Repeating it with MAPPO's proposals and the packet-level outcome as the truth adds the twin's model error. For good proposals little changes: \pgSurPlainApp\% are approved, with \pgSurPlainFA\% false approvals and \pgSurPlainFR\% false rejections. For poor proposals ($\sigma=1$) false approvals remain rare (\pgSurNoisyFA\%), but \pgSurNoisyFR\% of decisions are now wrong rejections, against \pgPktNoisyFR\% for a gate that predicts with the packet-level surface: the surrogate does not know that the fallback rule's small shares are worth nothing on a real carrier. The reward behind the gate is \pgSurNoisyR{} with the surrogate and \pgPktNoisyR{} with the surface. A twin with a wrong latency model thus fails towards its fallback. It remains a safety device, but only as good as the fallback it retreats to.
+
+\begin{table*}[t]
+\caption{Effect and Decision Errors of the Digital-Twin Gate (Plain Gate, 25 Cells)}
+\label{tab:gate}
+\centering
+\footnotesize
+\begin{tabular}{lccccc|ccccc}
+\toprule
+ & \multicolumn{5}{c|}{\textbf{Held-out week}} & \multicolumn{5}{c}{\textbf{Holiday window}} \\
+\textbf{Proposals} & \textbf{No gate} & \textbf{Gate} & \textbf{Appr.\ \%} & \textbf{FA \%} & \textbf{FR \%} & \textbf{No gate} & \textbf{Gate} & \textbf{Appr.\ \%} & \textbf{FA \%} & \textbf{FR \%} \\
+\midrule
+\tabinput{../technical/generated/tab_gate.tex}
+\bottomrule
+\end{tabular}
+\\[2pt]
+\footnotesize Means over ten MADDPG seeds; $\sigma$ is extra Gaussian noise on the actor's logits. FA: approved although the proposal's true reward is below the fallback's; FR: rejected although it is not; both as \% of all per-cell decisions. The fallback alone (simple tuned rule with TGNN) scores \gateFbWeek{} and \gateFbHol.
+\end{table*}
+
+
+\section{Robustness: Delay Curve and Traffic-Mix Shift}
+\label{sec:robust}
+
+\textbf{Single-cell load sweep.} One Simu5G NR gNodeB with 50 blocks and ten UEs was swept over offered downlink load (6 to 70~Mbps, three repetitions per point). On the corrected build its delay is flat at 5~ms up to 79\% of capacity and rises by two orders of magnitude at \simuKnee\%, whereas the surrogate's doubles at \surrKnee\% and rises gradually; the two agree on order (Spearman $\rho=\simuRho$) but not on shape. With the surrogate's curve replaced by one of this shape the ranking of the main controllers survived: 0.942 for the rule re-tuned under the new curve and 0.951--0.955 for nine MAPPO seeds that were not retrained. Section~\ref{sec:packet} gives the full packet-level test, in which partition size matters as well.
+
+\textbf{Traffic-mix shift.} Two what-if mixes scale eMBB/URLLC/mMTC demand by (1.3, 2, 3) (``6G growth'') and (1, 1, 10) (``massive IoT''). Controllers trained on the ordinary mix and not retrained lose to the rule: on 6G growth the shared MADDPG with the forecast scores 0.724 against 0.762 for the tuned rule with the forecast, and on massive IoT 0.672 against 0.725 (0.735 when the rule is re-tuned for the new mix). Training the shared actor on randomised mixes closes the gap: over two seeds it scores 0.776 on 6G growth and 0.737 on massive IoT, against 0.762 and 0.735 for the rule re-tuned on each mix; its checkpoints were chosen on validation days with these two mixes, which favours it. The ten-seed PPO learners fare no better than MADDPG without retraining (MAPPO \shGrMappo{} and \shIotMappo). The residual actor of Section~\ref{sec:safe} needs neither retraining nor randomised mixes: trained on the ordinary mix only, it scores \shGrRes{} on 6G growth and \shIotRes{} on massive IoT, above the tuned rule (\shGrTuned{} and \shIotTuned), the re-tuned rule (\shGrRetuned{} and \shIotRetuned) and the actor trained on randomised mixes, with URLLC compliance of \shGrResUr\% and \shIotResUr\%. When the operator re-tunes the rule for massive IoT, the same actor placed on the re-tuned rule scores \shIotResRe{} with \shIotResReUr\% URLLC compliance, again without retraining. The MPC, which optimises against the QoS model at every step rather than applying utilisation targets, is not hurt by a new mix either (\rpMpcGr{} and \rpMpcIot), and under massive IoT it is ahead of all of these; the stochastic MPC is better still under both (\smSOneGr{} and \smSOneIot). A learned controller that chooses the split is only as good as the traffic it was trained on; one that corrects a rule inherits the rule's adaptability, and a rule can be re-tuned in minutes.
+
+
+\section{What-If Stress Tests in the Twin}
+\label{sec:whatif}
+
+An operator's main use for a digital twin is rehearsal: playing an event that has not happened yet and choosing a controller before it arrives. We run four events that no controller was trained or tuned for, on the central 30$\times$30 block (900 cells, load-coupled interference, the city TGNN forecast) on Wed 18 Dec. (i) A \emph{flash crowd}: a stadium-sized crowd fills the 3$\times$3 cluster busiest at night from 19:00 to 22:00 (30-minute ramps), tripling eMBB and URLLC demand and raising mMTC demand by half. (ii) A \emph{site outage}: the 2$\times$2 site busiest at midday is switched off from 12:00 to 15:00, and its traffic moves to its live neighbours. (iii) A \emph{capacity loss}: the 5$\times$5 block the learners were trained on loses 40\% of its capacity from 08:00 to 20:00, as under a backhaul fault or an energy-saving mode. (iv) An \emph{interference spike}: a 5$\times$5 area sees three times the usual inter-cell coupling over the same hours. For the two demand events the forecast is either \emph{unplanned}, the TGNN run on the event traffic so that it sees the event only as it happens, or \emph{planned}, the nominal forecast with the event applied, as when the twin knows a concert's schedule. Table~\ref{tab:whatif} reports the reward in the affected cells (the event cells that are up and their first ring) during the event and the hour after it, together with each controller's loss against the same cells on the normal day. A gated variant runs each MAPPO seed behind the approval gate of Section~\ref{sec:methods}, with the tuned rule as the fallback.
+
+The learners are the least robust controllers. Under every event and on every seed they fall behind the best rule or the MPC in the affected cells: by \wiFlReMappoGainAbs{} under the flash crowd, by \wiOuReMappoGainAbs{} around the outage, by \wiDeReMappoGainAbs{} under the capacity loss and by \wiIfReMappoGainAbs{} under the interference spike. Their URLLC SLA falls to \wiOuReMappoUrllc\% around the outage, where the tuned rule keeps \wiOuReTunedUrllc\%, and to \wiDeReMappoUrllc\% under the capacity loss, where the rule keeps \wiDeReTunedUrllc\%. The cause matches Section~\ref{sec:explain}: the actor sees no capacity, so it keeps a split that is right for the demand and wrong for a cell that has lost capacity or gained a neighbour's traffic. The gate removes most of this fragility without retraining. Gated MAPPO comes within \wiFlReGateGainAbs{} of the best rule or MPC under the unplanned flash crowd, beats the MPC under the planned one on \wiFlInGatePos{} seeds (\wiFlInGateGain), and recovers the URLLC SLA to \wiOuReGateUrllc\% around the outage and \wiDeReGateUrllc\% under the capacity loss, while it keeps the learners' block-wide reward on the normal parts of the day. Knowing an event in advance helps where traffic moves rather than grows: the planned outage lifts the expert rule from \wiOuReRule{} to \wiOuInRule, whereas under the flash crowd the affected cells are saturated and a better forecast cannot create capacity. A twin that rehearses events would therefore tell the operator to run the learner behind the gate, or to fall back to the tuned rule, wherever capacity changes.
+
+\textbf{Actors that survive events.} Three remedies change the learner instead of guarding it (Section~\ref{sec:safe}, ten seeds each). A \emph{capacity-aware} actor sees its cell's effective capacity and trains on random events: it matches MAPPO on ordinary days (\evCapWeek) and closes most of the gap where capacity changes (\wiDeReCap{} against \wiDeReMappo{} under the capacity loss), but not under overload. A \emph{residual} actor multiplies the tuned rule's split by a learned correction. Trained on ordinary traffic only, it matches MAPPO on the week (\sfResWeek), scores \sfResEvents{} against \sfMappoEvents{} under random events, and matches or beats the tuned rule in every rehearsal except the outage, where it is level with it (\wiOuReRes{} against \wiOuReTuned). A \emph{constrained} actor, a Lagrangian MAPPO with a \sfTarget\% URLLC target, meets the target under its training events (\sfLagEventsUr\%) but keeps only \wiOuReLagUrllc\% around the unseen outage, which offers the neighbouring cells \sevRehearsal{} times their capacity against at most \sevTrainMax{} in training. A learned constraint does not extrapolate; a correction to a sound rule inherits the rule's behaviour.
+
+
+\begin{table*}[t]
+\caption{What-If Events on the Central 900 Cells: Reward in the Affected Cells During the Event (Change Against the Normal Day)}
+\label{tab:whatif}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{lcccccc}
+\toprule
+ & \multicolumn{2}{c}{\textbf{Flash crowd, 19--22h}} & \multicolumn{2}{c}{\textbf{Site outage, 12--15h}} & \textbf{Capacity $-$40\%} & \textbf{Interference $\times$3} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+\textbf{Controller} & \textbf{Unplanned} & \textbf{Planned} & \textbf{Unplanned} & \textbf{Planned} & \textbf{08--20h} & \textbf{08--20h} \\
+\midrule
+\tabinput{../technical/generated/tab_whatif.tex}
+\bottomrule
+\end{tabular}
+\\[2pt]
+\footnotesize Affected cells: 21 (flash crowd), 8 (outage, the switched-off cells excluded), 45 (capacity loss and interference). Learners: mean over ten seeds, trained on 25 cells of ordinary traffic. Planned: the forecast knows the event. Capacity-aware: one extra capacity input, trained on random events that differ from these (ten seeds); event-trained: the same events without the capacity input. Residual: the actor corrects the tuned rule's split and was trained on ordinary traffic; URLLC-constrained: Lagrangian MAPPO with a \sfTarget\% URLLC target, the capacity input and random-event training. Bold: best per column.
+\end{table*}
+
+\textbf{Other bases and energy.} About \rpFloorShare\% of the residual actor's gain over the tuned rule comes from a 1\% floor on every share, which stops the rule from giving URLLC nothing when its forecast is zero, and a residual on the stronger MPC gains less and transfers worse: a base should be systematically wrong in a learnable way, not merely strong (Section~\ref{sec:resplus}). When idle capacity is switched off and priced with the EARTH power model \cite{auer2011earth}, energy-aware MAPPO saves \enMeCSave\% of the power at an unchanged service reward on 25 cells, and a residual actor on an energy-saving rule saves \rpcCityResESave\% over the whole city at a reward of \rpcCityResERew{} (always-on MAPPO \rpcCityMappoRew; Section~\ref{sec:energy}).
+
+
+\section{Capacity-Aware, Residual and Constrained Actors}
+\label{sec:safe}
+
+\textbf{A capacity-aware actor.} The obvious remedy is to let the actor see what it is missing. We add one input, the cell's current effective capacity as a fraction of nominal (what a gNB measures after any fault and after its neighbours' interference), and train MAPPO on the protocol of Section~\ref{sec:methodology} with one random event in 60\% of the training episodes: a capacity loss, an outage with re-homed traffic, a flash crowd seen one step late by the forecast, or an interference rise, each on a random square of the 25 cells and in a random window. These events are drawn independently of the four test events. The checkpoint is chosen on validation days scored equally on ordinary traffic and on fixed random events. An ablation trains on the same events without the capacity input. Over ten seeds each, on the held-out week the capacity-aware actor scores \evCapWeek{} on ordinary traffic, the same as the original MAPPO (\evOrigWeek), and \evCapEvents{} under random events, against \evOrigEvents{}; \evAllAbove{} capacity-aware seed is above every original seed. The event-only ablation reaches \evEvEvents, so most of the gain comes from training on events and the rest from seeing capacity. In the what-if rehearsals (Table~\ref{tab:whatif}) the capacity-aware actor closes most of the gap to the best controller where capacity changes---\wiDeReCap{} under the capacity loss against \wiDeReMappo{} for the original (URLLC SLA \wiDeReCapUrllc\% against \wiDeReMappoUrllc\%), and \wiIfReCap{} under interference, within 0.002 of the tuned rule---and part of it where traffic overloads cells: \wiFlReCap{} against \wiFlReMappo{} under the flash crowd and \wiOuReCap{} against \wiOuReMappo{} around the outage, where it still trails the tuned rule by 0.07. There, the gate remains the better protection. Here the capacity input matters most under the capacity loss, where the event-only actor stays at \wiDeReEv. Robustness to events can therefore be trained into the actor where the event changes what a cell can carry; where demand exceeds what any split can serve, a model-based fallback still decides better.
+
+\textbf{Residual and constrained actors.} Two further remedies keep the learner but change what it learns. A \emph{residual} actor does not choose the split: it multiplies the tuned rule's split, floored at 1\% per share, by the softmax of its output and renormalises. Its last layer starts at zero, so training starts from the rule and learns a correction, and the rule's split is also an input; because the rule reads the cell's capacity, a fault reaches the actor through the base split without a new input. A \emph{constrained} actor is trained on the Lagrangian of the team reward and the URLLC SLA violation, mixed over the neighbourhood as the team reward is; the multiplier rises by dual ascent after every batch in which the training violation exceeds 0.5\% (a target of \sfTarget\% compliance), and the checkpoint is the best one that meets the target on the validation events. It uses the capacity input and random-event training of the previous paragraph. Table~\ref{tab:safe} gives ten seeds of each. The residual actor, trained on ordinary traffic only, scores \sfResWeek{} on the held-out week, the same as MAPPO (\sfMappoWeek), and meets the URLLC SLA in \sfResWeekUr\% of decisions, against \sfTunedWeekUr\% for the tuned rule it corrects. About \rpFloorShare\% of that gain over the rule comes from the 1\% floor alone, which stops the rule from giving URLLC no share at all (Section~\ref{sec:resplus}); the learned correction adds the rest, \rpResVsTunedFlWeek{} over the floored rule on \rpResVsTunedFlWeekAbove{} seeds. Under random events it is the best controller of Table~\ref{tab:safe} (\sfResEvents, against \sfCapEvents{} for the capacity-aware actor and \sfMappoEvents{} for MAPPO, with \sfResAboveMappo{} seeds above every MAPPO seed), and in its worst event episode it keeps \sfResWorst\% URLLC compliance, against \sfMappoWorst\% for MAPPO. Training it on events adds nothing (\sfResEvEvents). In the what-if rehearsals (Table~\ref{tab:whatif}), which it never saw, it beats the tuned rule under the capacity loss and the interference spike on \wiDeReResPos{} and \wiIfReResPos{} seeds (\wiDeReRes{} and \wiIfReRes), matches it around the outage (\wiOuReRes{} against \wiOuReTuned, URLLC \wiOuReResUrllc\%), and under the flash crowd trails the MPC by 0.003 (and the residual on the MPC of Section~\ref{sec:resplus}). The constrained actor meets its target, with the highest URLLC compliance of all (\sfLagEventsUr\% under random events and \sfLagWeekUr\% on the week) at a reward level with the capacity-aware actor (\sfLagEvents{} under events, \sfLagWeek{} on the week). The guarantee does not carry over to events outside the training distribution: around the unseen outage its URLLC SLA is \wiOuReLagUrllc\%, better than MAPPO's \wiOuReMappoUrllc\% but far below the rule's \wiOuReTunedUrllc\%, and its reward is \wiOuReLag{} against \wiOuReTuned. The failure is not one of averaging. Within its training distribution the constraint protects the tail as well: under random events the worst 10\% of cell-episodes miss the URLLC SLA in \sfLagCvar\% of decisions (CVaR$_{0.9}$), against \sfMappoCvar\% for MAPPO and \sfResCvar\% for the residual actor. The rehearsed outage is simply harder than anything in training: its eight receiving cells are offered \sevRehearsal{} times their capacity on average, whereas across \sevTrainN{} sampled training outages the receiving cells were offered \sevTrainMean{} times on average and never more than \sevTrainMax{} times. A constraint learned on one distribution guarantees nothing outside it. The residual actor instead inherits a hedge that is right by construction in any cell whose capacity the rule can see, however loaded. Combining the two keeps both properties (\sfResLagEventsUr\% compliance under random events at \sfResLagEvents, and the residual's robustness in the rehearsals), so a residual on a sound rule, with a constraint where an SLA target must be met, is the safest learned controller we found.
+
+
+\begin{table*}[t]
+\caption{Residual and URLLC-Constrained Actors on the Held-Out Week (25 Cells): Reward and URLLC SLA Compliance on Ordinary Traffic and Under Random Events}
+\label{tab:safe}
+\centering
+\footnotesize
+\begin{tabular}{lcccccc}
+\toprule
+ & \multicolumn{2}{c}{\textbf{Ordinary week}} & \multicolumn{4}{c}{\textbf{Random events (28 six-hour episodes)}} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-7}
+\textbf{Controller} & \textbf{Reward} & \textbf{URLLC (\%)} & \textbf{Reward} & \textbf{URLLC (\%)} & \textbf{Worst ep. (\%)} & \textbf{Tail miss (\%)} \\
+\midrule
+\tabinput{../technical/generated/tab_safe.tex}
+\bottomrule
+\end{tabular}
+\\[2pt]
+\footnotesize Mean $\pm$ standard deviation over seeds. The random events come from the training-event generator with a seed used neither in training nor in validation; the event-trained actors were trained on this family of events, the residual actor on ordinary traffic was not. Worst ep.: the lowest per-episode URLLC compliance among the 28 episodes, averaged over seeds. Tail miss: the URLLC violation rate of the worst 10\% of the 700 cell-episodes (CVaR$_{0.9}$; lower is better). Bold: best per column.
+\end{table*}
+
+
+\section{Residual Learning on Other Bases}
+\label{sec:resplus}
+
+The residual actor of Section~\ref{sec:safe} corrects the tuned rule. Two questions follow: does a stronger base give a stronger residual, and can an energy-saving controller inherit a rule's robustness in the same way? We train two more residual actors with the same architecture, initialisation and protocol, ten seeds each: one on the forecast MPC of \eqref{eq:mpc}, and one on the energy rule with $u=\rpUE$, trained on $r-\rpBetaE\,a$, the power price at which energy MAPPO saves about a tenth of the power. Both see only ordinary traffic in training, and their checkpoint is chosen on ordinary validation days, as energy MAPPO's is, so no event is seen in training or selection. Table~\ref{tab:resplus} evaluates them with their references on the two test windows, the 28 random-event episodes of Table~\ref{tab:safe} and the two traffic mixes of Section~\ref{sec:robust}. Each base is also run with the residual's 1\% floor and a neutral correction, which is where its actor starts.
+
+\textbf{What the floor does.} For the MPC the floor is a small cost (\rpMpcFlWeek{} against \rpMpcWeek{} on the week), but for the rules it is not neutral. The tuned rule gives URLLC no share when the forecast URLLC demand is zero, and a URLLC packet that then arrives misses its SLA; the floor alone raises the rule from \rpTunedWeek{} to \rpTunedFlWeek{} on the week, its URLLC compliance from \rpTunedWeekUr\% to \rpTunedFlWeekUr\%, and its CVaR$_{0.9}$ tail miss under events from \rpTunedCvar\% to \rpTunedFlCvar\%. So about \rpFloorShare\% of the residual actor's gain over the tuned rule is the floor's. The learned correction adds the rest in every test: \rpResVsTunedFlWeek{} on the week, \rpResVsTunedFlHol{} on the holiday window, \rpResVsTunedFlEvents{} under events and \rpResVsTunedFlGr{} and \rpResVsTunedFlIot{} under the two new mixes, each on \rpResVsTunedFlIotAbove{} seeds. The same holds for the energy rule (\rpReWeek{}, \rpReFlWeek{} with the floor, \rpResEWeek{} with the actor). The floor also explains the last negative result below: in near-empty cells the forecast-driven rule starves slices whose forecast is zero.
+
+\textbf{A stronger base is not a better base.} The residual actor on the MPC beats the MPC on every seed on the week (\rpResMpcWeek{} against \rpMpcWeek, on \rpResMpcDaysWeek{} days; Wilcoxon $p=\rpResMpcPWeek$ over days) and under random events (\rpResMpcEvents{} against \rpMpcEvents), and is level with it on the holiday window (\rpResMpcHol{} against \rpMpcHol). It does not reach the residual on the tuned rule (\rpResWeek{}, \rpResHol{} and \rpResEvents) or, on the week, MAPPO (\rpMappoWeek). Under the new traffic mixes it falls below its own base (\rpResMpcVsMpcIotAbove{} seeds above it under massive IoT): \rpResMpcGr{} and \rpResMpcIot{} against \rpMpcGr{} and \rpMpcIot{} for the MPC, which optimises against the QoS model at every step and is the most robust controller of the table under massive IoT. The two residuals learn different things. On the rule, the correction fixes a systematic error, an under-provisioned URLLC share, that is wrong under any mix, so it transfers. On the MPC, which is already near the optimum of its own model, the only gains left are specific to the ordinary mix, and they turn into losses when the mix changes. The MPC's split is also an argmax over a grid that jumps between candidates as the forecast changes, which a smooth multiplicative correction follows less easily than a rule's continuous split. The what-if rehearsals of Table~\ref{tab:whatif} show the same inheritance from the other side. The residual on the MPC is the only learned controller of that table that beats every base under the flash crowd (\wiFlReResMpc{} against \wiFlReMpc{} for the MPC, on \wiFlReResMpcPos{} seeds), where the MPC is strongest, but it keeps the MPC's weakness where capacity falls: \wiOuReResMpc{} around the outage (URLLC \wiOuReResMpcUrllc\%) and \wiDeReResMpc{} under the capacity loss, against \wiOuReTuned{} and \wiDeReTuned{} for the tuned rule. A residual base should be systematically wrong in a way that a correction can learn, not merely strong.
+
+\textbf{Energy saving that inherits the rule's robustness.} The residual on the energy rule serves \rpResEWeek{} on the week while saving \rpResEWeekSave\% of the power, against \rpMeWeek{} and \rpMeWeekSave\% for energy MAPPO at the same price; on the holiday window it saves \rpResEHolSave\% against \rpMeHolSave\% at the same reward (\rpResEHol). This point lies slightly beyond energy MAPPO's trade-off curve in Fig.~\ref{fig:energy}: at $\beta=0.2$ energy MAPPO saves \enMeDSave\% for \enMeDRew. Under random events it keeps \rpResEEvents{} with \rpResEEventsUr\% URLLC compliance, against \rpMeEvents{} and \rpMeEventsUr\%, and under the two new mixes it scores \rpResEGr{} and \rpResEIot{} against \rpMeGr{} and \rpMeIot: energy MAPPO fails under a new mix as MAPPO does, and the residual does not. The rehearsals agree: the energy residual beats the tuned rule under the capacity loss and the interference spike on \wiDeReResEPos{} and \wiIfReResEPos{} seeds and keeps \wiOuReResEUrllc\% URLLC compliance around the outage (\wiOuReResE{}), where energy MAPPO keeps \wiOuReMeUrllc\% (\wiOuReMe). Run zero-shot on all 10{,}000 cells over the held-out week, the ten actors save \rpcCityResESave\% of the always-on energy (\rpcCityResEMWh~MWh in the week) at a city-wide reward of \rpcCityResERew{} and URLLC compliance of \rpcCityResEUr\%, against \rpcCityMeSave\% at \rpcCityMeRew{} for energy MAPPO at the same price, \ecSave\% at \ecRew{} for energy MAPPO at $\beta=\ecBeta$, and \rpcCityMappoRew{} for the always-on MAPPO. The rule switches off whatever eMBB does not need in the many quiet cells, which a learned policy is reluctant to do, and the actor restores the service level the rule alone gives up (\rpcCityReFlRew{} for the floored energy rule). As in Section~\ref{sec:energy}, the figures assume instantaneous muting.
+
+\begin{table*}[t]
+\centering
+\caption{Residual actors on three bases (25 cells; ten seeds for learned controllers, three for energy MAPPO). Reward on the held-out week and the holiday window, under the 28 random-event episodes (with URLLC SLA compliance), and on the held-out week under the two traffic mixes of Section~\ref{sec:robust}; power saved against an always-on network on the week and the holiday window (EARTH model). ``With 1\% floor'' is the base as the residual actor sees it, with a neutral correction. No actor saw an event or a new mix in training or checkpoint selection. Bold: best in the column.}
+\label{tab:resplus}
+\footnotesize
+\begin{tabular}{@{}lcccccccc@{}}
+\toprule
+ & \multicolumn{2}{c}{\textbf{Ordinary traffic}} & \multicolumn{2}{c}{\textbf{Random events}} & \multicolumn{2}{c}{\textbf{New traffic mix}} & \multicolumn{2}{c}{\textbf{Power saved (\%)}} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}\cmidrule(l){8-9}
+\textbf{Controller} & \textbf{Week} & \textbf{Holiday} & \textbf{Reward} & \textbf{URLLC (\%)} & \textbf{6G growth} & \textbf{Massive IoT} & \textbf{Week} & \textbf{Holiday} \\
+\midrule
+\tabinput{../technical/generated/tab_resplus.tex}
+\bottomrule
+\end{tabular}
+\end{table*}
+
+
+\section{Combining the Remedies}
+\label{sec:combined}
+
+Each remedy above repaired one weakness: the stochastic MPC as a teacher raises the learner's reward on ordinary days, random mixes carry it to new demand, and a residual on the tuned rule protects it under events. A final actor takes all three. It is a residual on the tuned rule with the capacity factor and $m(t)/C$ as inputs, trained with a random mix and, with probability 0.6, a random event in every training episode. The teacher reads the same forecast, capacity and traffic level as the actor, the distillation loss is applied to the split that the residual actor produces, and fine-tuning uses 4{,}000 episodes. Checkpoints are chosen on validation days scored as recorded, under fixed random mixes and under fixed random events; neither the test mixes nor the test events are used. Two ablations remove the teacher (MAPPO from the rule, 8{,}000 episodes) or the residual form. Table~\ref{tab:combined} gives ten seeds of each.
+
+On the twin the combined actor is level with the best controller on the week and ahead of all others on the holiday window. It scores \cbOneWeek{} on the week, as the actor distilled on ordinary traffic does, above the stochastic MPC on \cbVsMpcWeekPos{} days and above MAPPO and the residual actor on \cbVsMappoWeekPos{} days each. On the random-event episodes it reaches \cbOneEvents{} with a tail miss of \cbOneCvar\%, ahead of the residual actor on \cbVsResEventsPos{} episodes ($p$ \cbVsResEventsP) and of the stochastic MPC on \cbVsMpcEventsPos, although it was trained on events drawn from the same generator. The teacher carries most of the gain: with it the actor gains \cbVsOneResWeek{} on the week and \cbVsOneResIot{} on massive IoT, while removing the residual form changes little on 25 cells. Massive IoT remains the one column where the optimiser leads clearly (\smSOneIot{} against \cbOneIot).
+
+The rehearsals of Table~\ref{tab:whatifcomb}, whose events no controller saw in training or selection, qualify this. The combined actor has the best or joint-best reward under the flash crowd, the capacity loss and the interference spike, but it fails around the site outage, where it meets the URLLC SLA in only \cwOuReOneUr\% (unplanned) and \cwOuInOneUr\% (planned) of decisions, against \cwOuReTunedUr\% and \cwOuInTunedUr\% for the tuned rule. The neighbours of the dead site are offered about \sevRehearsal{} times their capacity, well above the \sevTrainMax{} seen in training. The variant without the teacher stays at the rule's level (\cwOuReOneResUr\% and \cwOuInOneResUr\%), whereas the variant without the residual form and the actor taught on random mixes fail as well, so what was copied from the optimiser does not hold that far outside the training distribution, and the residual form alone does not contain it. The twin gate of Section~\ref{sec:methods}, unchanged, keeps the actor's split only where the twin predicts it to do at least as well as the rule's. It lifts the URLLC SLA around the outage to \cwOuReGateUr\% and \cwOuInGateUr\%, recovering the planned case almost fully and the unplanned case only in part, at a cost of at most 0.002 on the other tests (\cbGateWeek{} on the week, \cbGateEvents{} under random events). A combined actor therefore still needs a gate or a rule to fall back on for events far outside its training, which is what the twin is for.
+
+City-wide, zero-shot, the combined actor is level with the stochastic MPC in the loaded centre (\cbcCentreWeekOne{} against \smcCentreWeek) and meets the URLLC SLA in \cbcCityWeekOneUr\% of decisions over the whole city, where its reward is \cbcCityWeekOne{} against \smcCityWeek{} for the optimiser.
+
+\begin{table*}[t]
+\centering
+\caption{One actor with all three remedies (25 cells; seed means; columns as in Table~\ref{tab:smpc}). Rows indented under the combined actor are its ablations and its gated version. Bold: best in the column.}
+\label{tab:combined}
+\footnotesize
+\begin{tabular}{@{}lcccccccc@{}}
+\toprule
+ & \multicolumn{2}{c}{\textbf{Ordinary traffic}} & \multicolumn{3}{c}{\textbf{Random events}} & \multicolumn{2}{c}{\textbf{New traffic mix}} & \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-6}\cmidrule(lr){7-8}
+\textbf{Controller} & \textbf{Week} & \textbf{Holiday} & \textbf{Reward} & \textbf{URLLC (\%)} & \textbf{CVaR (\%)} & \textbf{6G growth} & \textbf{Massive IoT} & \textbf{URLLC week (\%)} \\
+\midrule
+\tabinput{../technical/generated/tab_combined.tex}
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{table*}[t]
+\centering
+\caption{What-if events on the central 900 cells for the later controllers: reward in the affected cells / URLLC SLA compliance (\%); protocol of Table~\ref{tab:whatif}. ``Mix'' is the actor taught on random mixes; ``no teacher'' and ``no rule'' are the ablations of the combined actor. Learners: mean over ten seeds. Bold: best per row.}
+\label{tab:whatifcomb}
+\scriptsize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{@{}lcccccccccc@{}}
+\toprule
+\textbf{Event} & \textbf{Tuned rule} & \textbf{MPC} & \textbf{Stoch. MPC} & \textbf{MAPPO} & \textbf{Residual} & \textbf{Mix} & \textbf{No teacher} & \textbf{No rule} & \textbf{Combined} & \textbf{Comb. + gate} \\
+\midrule
+\tabinput{../technical/generated/tab_whatif_combined.tex}
+\bottomrule
+\end{tabular}
+\end{table*}
+
+
+\section{Correcting the Twin: Protocol}
+\label{sec:correctsup}
+
+This section completes the correction experiment of the main paper. For slice $s$ the corrected twin reads the surrogate's delay curve at the load $k_s u\,(1+c_s/n)$ for a partition of $n$ whole blocks at load $u$; what is carried and lost is unchanged, and $k_s=1$, $c_s=0$ is the twin itself. The candidate models are a grid of 41 values of $k_s\in[0.4,2]$, evenly spaced in $\log k_s$, and 21 of $c_s\in[0,4]$. The surrogate meets its targets up to a load of \twinLimitE\% (eMBB), \twinLimitU\% (URLLC) and \twinLimitM\% (mMTC), so a candidate predicts that the delay target is met where $k_s u\,(1+c_s/n)$ stays below that limit. Each slice receives a third of the budget; the pool is the \rmPoints{} simulated points up to full load. The unchanged twin already predicts every mMTC verdict, so a third of the budget confirms what is known; a scheme that chose the slice as well as the point would need fewer. Table~\ref{tab:correct} lists the results. The twin with whole blocks only ($K=0$) shows how much is owed to rounding alone.
+
+\begin{table}[t]
+\caption{Stochastic MPC on the Corrected Twin, \pcTiles{} Unseen Blocks at Packet Level (Mean of Three Draws)}
+\label{tab:correct}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lcccc}
+\toprule
+ & \multicolumn{2}{c}{\textbf{Week}} & \multicolumn{2}{c}{\textbf{Holiday}} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+\textbf{Internal model} & \textbf{Reward} & \textbf{Gain (\%)} & \textbf{Reward} & \textbf{Gain (\%)} \\
+\midrule
+Twin as it is & \pcSmpcWeek & 0 & \pcSmpcHol & 0 \\
+Twin, whole blocks ($K=0$) & \rmRndZeroWeek & \rmRndZeroShareWeek & \rmRndZeroHol & \rmRndZeroShareHol \\
+\midrule
+6 points, random & \rmRndSixWeek & \rmRndSixShareWeek & \rmRndSixHol & \rmRndSixShareHol \\
+12 points, random & \rmRndTwelveWeek & \rmRndTwelveShareWeek & \rmRndTwelveHol & \rmRndTwelveShareHol \\
+24 points, random & \rmRndTwentyFourWeek & \rmRndTwentyFourShareWeek & \rmRndTwentyFourHol & \rmRndTwentyFourShareHol \\
+48 points, random & \rmRndFortyEightWeek & \rmRndFortyEightShareWeek & \rmRndFortyEightHol & \rmRndFortyEightShareHol \\
+\midrule
+6 points, chosen & \rmActSixWeek & \rmActSixShareWeek & \rmActSixHol & \rmActSixShareHol \\
+12 points, chosen & \rmActTwelveWeek & \rmActTwelveShareWeek & \rmActTwelveHol & \rmActTwelveShareHol \\
+24 points, chosen & \rmActTwentyFourWeek & \rmActTwentyFourShareWeek & \rmActTwentyFourHol & \rmActTwentyFourShareHol \\
+\midrule
+All \rmPoints{} points & \rmRndAllWeek & \rmRndAllShareWeek & \rmRndAllHol & \rmRndAllShareHol \\
+Packet-level model & \pcSmpcInfWeek & 100 & \pcSmpcInfHol & 100 \\
+\bottomrule
+\end{tabular}
+\\[2pt]
+\footnotesize Gain: share of the difference between the MPC with the packet-level model and the MPC with the twin.
+\end{table}
+
+
+\section{The Correction on Other Networks}
+\label{sec:otherssup}
+
+Table~\ref{tab:others} gives the values behind Section~\ref{sec:others} of the paper. The protocol, \texttt{docs/Protocol\_Other\_Networks.md} in the repository, was committed before the networks were simulated and lists eight questions with the rule that decides each; it also lists the two departures from the plan (the learner was trained on all three networks instead of one, and the simulations were interrupted once and completed with the same seeds). Before it was used, the scoring code was run on the original network and reproduced the published scores block by block. Two answers beyond those in the main paper are worth stating. Rounding to whole blocks alone, without any measurement, recovers \onSlZeroShareWeek{} to \onBuZeroShareWeek\% of the gain on the week, so most of the correction's value is owed to the measurements. And the ratio is unstable on the holiday window under bursts and maximum-C/I, because the informed gain that it divides by is only $\onBuInfVsSmpcHol$ and $\onMxInfVsSmpcHol$.
+
+\begin{table*}[t]
+\caption{Three Networks the Correction Was Not Designed On: Mean Daily Reward on \pcTiles{} Unseen Blocks}
+\label{tab:others}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{lccccccccc}
+\toprule
+ & \multicolumn{3}{c}{\textbf{Bursty arrivals}} & \multicolumn{3}{c}{\textbf{1~ms slots}} & \multicolumn{3}{c}{\textbf{Maximum-C/I scheduler}} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(lr){8-10}
+ & \textbf{Week} & \textbf{Gain (\%)} & \textbf{Holiday} & \textbf{Week} & \textbf{Gain (\%)} & \textbf{Holiday} & \textbf{Week} & \textbf{Gain (\%)} & \textbf{Holiday} \\
+\midrule
+\tabinput{../technical/generated/tab_other.tex}
+\bottomrule
+\end{tabular}
+\\[2pt]
+\footnotesize Upper two parts: the stochastic MPC, by the model it plans with. Gain: share, on the week, of the difference between the MPC with the packet-level model and the MPC with the plain twin. Corrected twins: mean of three draws. Learners: mean over ten seeds; the last row is trained for 4{,}000 further episodes on the corrected twin.
+\end{table*}
+
+
+\section{The Self-Correcting Twin}
+\label{sec:selfsup}
+
+Tables~\ref{tab:self} and~\ref{tab:selfchange} give the values behind Section~\ref{sec:self} of the paper. The protocol, \texttt{docs/Protocol\_Self\_Correcting\_Twin.md} in the repository, was committed before any run on a test block or test day; the answers to its five questions are recorded below it, and there were no departures. The variant \emph{bold} breaks ties between equally good models toward the one that allows the most load, \emph{canary} does so in one cell of the block at a time, changing every hour. In the design runs on the training cells all three variants and memories of half a day, one day and three days came within 0.0012 of the informed MPC, so the simplest was made the main one. The learner runs with three noise seeds, the variants with one. The informed MPC is a reference, not a bound, since it plans one step ahead on forecast scenarios: on the first day on the original network the learner is 0.0003 ahead of it.
+
+\begin{table*}[t]
+\caption{A Twin Corrected From Its Own Operation: Mean Daily Reward on \pcTiles{} Unseen Blocks}
+\label{tab:self}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.6pt}
+\begin{tabular}{lcccccccccccccc}
+\toprule
+ & \multicolumn{10}{c}{\textbf{Held-out week}} & \multicolumn{2}{c}{\textbf{First day}} & \multicolumn{2}{c}{\textbf{Holiday window}} \\
+\cmidrule(lr){2-11}\cmidrule(lr){12-13}\cmidrule(lr){14-15}
+\textbf{Network} & \textbf{Plain} & \textbf{Learner} & \textbf{\%} & \textbf{Bold} & \textbf{\%} & \textbf{Canary} & \textbf{\%} & \textbf{24 pts} & \textbf{\%} & \textbf{Informed} & \textbf{Plain} & \textbf{Learner} & \textbf{Plain} & \textbf{Learner} \\
+\midrule
+\tabinput{../technical/generated/tab_self.tex}
+\bottomrule
+\end{tabular}
+\\[2pt]
+\footnotesize All columns are the one-step stochastic MPC and differ in the model it plans with. \%: share of the informed MPC's gain over the plain twin. 24 pts: twin corrected with 24 chosen measurements of the network, mean of three draws.
+\end{table*}
+
+\begin{table}[t]
+\caption{The Original Network Becomes Another at Noon of Day 48: Mean Reward From Then to the End of Day 51}
+\label{tab:selfchange}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lccccc}
+\toprule
+\textbf{New network} & \textbf{Plain} & \textbf{24 old} & \textbf{Learner} & \textbf{24 new} & \textbf{Informed} \\
+\midrule
+\tabinput{../technical/generated/tab_self_change.tex}
+\bottomrule
+\end{tabular}
+\\[2pt]
+\footnotesize The last two are told of the change at once, the learner is not.
+\end{table}
+
+\textbf{It must be told the whole verdict.} The learner sees only whether the delay target was met, but the SLA also asks that the traffic is carried. With the maximum-C/I scheduler the two part: packets that never arrive have no delay, and in the busiest block the learner comes to believe that an mMTC slice of 13 blocks is safe up to \fvBusyOld\% load, although it stops carrying its demand at \fvTruth\%. Told both, it believes \fvBusyNew\%, and models that are too bold by more than five points become rare (\fvOverOld\% to \fvOverNew\% of blocks and days). The reward hardly notices, because partitions are seldom loaded that far: $\fvMxDiff$ with this scheduler (Holm $p\fvMxHolm$) and no loss on the other networks. We noticed the gap in the test results, so this is a follow-up on the same blocks, not an independent test.
+
+\textbf{It need not explore.} We expected a learner that never tries higher loads to miss gains in quiet blocks. It does not. A variant that breaks ties toward the highest load is worse on three networks, if only by about $\scBuBoldVsCarefulWeek$ on the week, and one that does so in a single cell of each block is level there; both gain only with long slots ($\scSlBoldVsCarefulWeek$ and $\scSlCanaryVsCarefulWeek$). The variation of real traffic explores enough. Tables~\ref{tab:self} and~\ref{tab:selfchange} give all values.
+
+
+\section{A Learner That Notices a Change}
+\label{sec:alarmsup}
+
+The protocol, \texttt{docs/Protocol\_Change\_Alarm.md}, was committed before any run on a test block or test day, and there were no departures. The threshold (\caTau{}) is the smallest without a false alarm in 14 training days on the original network, and \caShort{} intervals is the best of four short memories under synthetic changes, made by reading the original surface at other loads; the three other networks were not used in the design. Table~\ref{tab:alarm} and Fig.~\ref{fig:alarm} give the results. The alarm sounds within \caSBaSlDelay~minutes (median) in \caSBaSlHeard{} of the \pcTiles{} blocks after the change to long slots, but only in \caSMxBaHeard{} blocks when the network turns from maximum-C/I to the original one: most blocks see no verdict that contradicts their model, and little is lost there. Without a change there are \caBaRate, \caBuRate, \caSlRate{} and \caMxRate{} false alarms per block and day on the original, bursty, long-slot and maximum-C/I networks. The high rate with long slots costs $\caSlAlVsMem$ against the day of memory. On the drift to long slots the alarm is ahead of the day of memory by $\caDBaSlAlVsMemAll$; on the other two drifts the three learners differ by less than 0.0003.
+
+\begin{table*}[t]
+\caption{Sudden Changes and Slow Drift: Mean Reward on \pcTiles{} Unseen Blocks, by What the Learner Remembers}
+\label{tab:alarm}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4.2pt}
+\begin{tabular}{lcccccccccc}
+\toprule
+ & \multicolumn{5}{c}{\textbf{First four hours}} & \multicolumn{5}{c}{\textbf{To the end of day 50}} \\
+\cmidrule(lr){2-6}\cmidrule(lr){7-11}
+\textbf{Change} & \textbf{Plain} & \textbf{One day} & \textbf{3 hours} & \textbf{Alarm} & \textbf{Informed} & \textbf{Plain} & \textbf{One day} & \textbf{3 hours} & \textbf{Alarm} & \textbf{Informed} \\
+\midrule
+\tabinput{../technical/generated/tab_alarm.tex}
+\bottomrule
+\end{tabular}
+\\[2pt]
+\footnotesize Sudden changes happen at noon of day 48; drifts run from the start of day 48 to the end of day 49 and are scored from the start of day 48.
+\end{table*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.94\textwidth]{figures/change_alarm.pdf}
+\caption{Gain over the MPC on the plain twin after a sudden change of network (symmetric logarithmic scale in (a)). (a) First four hours after each of the six changes. (b), (c) Hour by hour for two of them; the vertical line marks the change.}
+\label{fig:alarm}
+\end{figure*}
+
+
+\section{Energy-Aware Slicing}
+\label{sec:energy}
+
+The fourth share of every action, idle capacity, has so far been wasted: no controller leaves capacity idle, because the reward never pays for it. If idle capacity is switched off (carrier or antenna-chain muting), it saves power. We model cell power with the EARTH macro base-station model \cite{auer2011earth}: six transceiver chains, each drawing $P_0+\Delta_p P_{\max}=130+4.7\cdot 20$~W when active and 75~W asleep, so a cell that offers a fraction $a$ of its capacity draws $P(a)=450+894\,a$~W (\enPon~W always on). Active chains are counted at full load, so the savings are conservative. The muted capacity is offered to no slice, so every watt saved raises the slices' utilisation and risks an SLA. Three controllers are each swept over an energy setting on the held-out week (25 cells). The \emph{energy rule} keeps the tuned rule's URLLC and mMTC shares, provisions eMBB to a target utilisation $u$ and mutes the rest. The \emph{energy MPC} adds eight muting levels (0--70\%) to the tuned forecast MPC and a penalty $\beta a$ to its score. \emph{Energy MAPPO} is trained on the reward $r-\beta a$ with the protocol of Section~\ref{sec:methodology} (three seeds per $\beta$, checkpoint chosen on the same penalised reward on validation days).
+
+Fig.~\ref{fig:energy} shows the trade-off. Of the three, energy MAPPO is the best at every level of saving up to about a quarter. At $\beta=0.1$ it saves \enMeCSave\% of the power with a service reward of \enMeCRew{} and the URLLC SLA met in \enMeCUr\% of decisions, against \enMappoRew{} and \enMappoUr\% for the always-on MAPPO. At $\beta=0.2$ it saves \enMeDSave\% for a reward of \enMeDRew. The energy MPC needs to give up more reward for a similar saving (\enPeDSave\% at \enPeDRew, URLLC \enPeDUr\%). The energy rule saves \enReBSave\% at \enReBRew{} but keeps the tuned rule's URLLC level of \enReBUr\%, and it collapses once eMBB is provisioned close to its demand. At the high end, MAPPO saves \enMeESave\% at \enMeERew, where the MPC reaches \enPeESave\% at \enPeERew. Unlike pure slicing, where a tuned MPC is nearly level with the learners, muting rewards anticipation: a cell can switch capacity off only if it can tell, from time of day, demand and the neighbours' load, that it will not need it in the next intervals, and a one-step optimiser with a point forecast cannot. Run zero-shot on all 10{,}000 cells over the held-out week, the $\beta=\ecBeta$ actors trained on 25 cells save \ecSave\% of the always-on \ecAlwaysOn~MWh (\ecSaveMWh~MWh, about \ecYearGWh~GWh a year at this rate), with a city-wide reward of \ecRew{} against \ecMappoRew{} for the always-on MAPPO and the URLLC SLA met in \ecUr\% of decisions (\ecMappoUr\% always on). Over the city, where most cells are nearly idle, the energy rule at $u=0.5$ saves more (\ecRuleSave\%) but at a reward of \ecRuleRew{} and a URLLC SLA of \ecRuleUr\%, the always-on tuned rule's level: the rule mutes whatever eMBB does not need, while the learned policy keeps service at the always-on level and mutes less. These figures depend on the power model and assume that muting is instantaneous; switching costs and minimum sleep durations would reduce them.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/energy_pareto.pdf}
+\caption{Energy against service on the held-out week (25 cells). Each curve sweeps one controller's energy setting: the energy rule's eMBB target utilisation $u$, the energy MPC's power penalty $\beta$, and energy MAPPO's training penalty $\beta$ (mean of three seeds). Black markers: always-on controllers. Red plus: the residual actor on the energy rule ($u=0.5$, $\beta=0.1$, ten seeds; Section~\ref{sec:resplus}). Cell power follows the EARTH macro base-station model \cite{auer2011earth}.}
+\label{fig:energy}
+\end{figure*}
+
+
+\section{Negative Results}
+\label{sec:negative}
+
+We collect the results that did not support the original hypotheses.
+\begin{itemize}
+\item \textbf{Gains measured on the twin do not all survive it.} The actors that were best on the twin lose to plain MAPPO at packet level (Section~\ref{sec:packet}).
+\item \textbf{Nor does a lead at one site.} MAPPO's packet-level lead over the stochastic MPC on the training block disappears on \pcTiles{} unseen blocks (Section~\ref{sec:packet}).
+\item \textbf{Nor does an order found on one network.} On three other packet-level networks the distilled and combined actors no longer lose to MAPPO, and every learner falls behind the stochastic MPC (Section~\ref{sec:others}).
+\item \textbf{Measurements age.} Under bursty traffic a twin corrected with measurements from the original network is worse than the uncorrected twin, and choosing the points beats drawing them clearly only where the twin is far off (Section~\ref{sec:others}). A twin that corrects itself also pays for old data: after a change to bursty traffic it is worse than the uncorrected twin for four hours. An alarm that detects the change misses the mark we had set for it and is hardly better than a memory of three hours (Section~\ref{sec:self}).
+\item \textbf{Hedging against the twin's error does not help.} Training MAPPO on ensembles of perturbed twins, or planning over one, is level with or worse than using the plain twin on the held-out week (Section~\ref{sec:correct}).
+\item \textbf{Forecasts barely help optimisers and learners.} Even the true next demand raises the learned controllers' reward by about 0.003 and the tuned MPC's not at all (Section~\ref{sec:fcinput}).
+\item \textbf{Looking ahead does not help.} A multi-step MPC is no better than a one-step one, with or without perfect information (Section~\ref{sec:learned}).
+\item \textbf{Our forecaster is not the best available, and its graph adds little.} Graph WaveNet beats it at every horizon (Section~\ref{sec:fc}).
+\item \textbf{Learners are fragile under events.} In four rehearsed events MAPPO falls behind the tuned rule or the MPC in the affected cells on every seed, by up to 0.14 (Section~\ref{sec:whatif}). Combining all remedies does not make it safe around an outage heavier than any in training (Section~\ref{sec:combined}).
+\item \textbf{Self-supervised pretraining gives no gain.} Masked-reconstruction and contrastive (SCARF \cite{bahri2022scarf}) encoders on 5G-NIDD \cite{samarakoon2022} do not beat the best model on the raw features at any label budget once duplicates and identifier columns are removed (with all labels, macro-F1 0.936 for gradient boosting and at most 0.929 with pretraining), nor do they improve the Milan forecaster, in line with findings on tabular data \cite{rubachev2022revisiting}.
+\item \textbf{Static beats predictive on quiet cells.} Over the whole city on the twin, an equal split scores above every forecast-driven rule, because the rules starve slices in near-empty cells (Section~\ref{sec:city}).
+\end{itemize}
+
+
+\section{Audit of the Evaluation}
+\label{sec:audit}
+
+After all experiments were finished the evaluation code was read line by line, and each imperfection found was measured (\texttt{src/unified/audit\_checks.py}). None changes the order of the controllers.
+
+\textbf{What a controller can know.} An automated test (\texttt{tests/test\_causality.py}) replaces everything that happens after a decision, demand, later forecasts, faults and interference, by other values and requires every type of controller in the paper to decide exactly as before; the controllers with perfect information must react, and do. It found one fault. The twin gate evaluated its two candidates with the capacity of the interval to come, whereas every other controller uses the present one, so it knew of a fault one interval early. It is corrected and all affected scores were computed again: they are the gated controllers under events, and the largest change is \auGate{}. On ordinary days the two capacities are the same.
+
+\textbf{Known differences between training and test.} The clock input of the learners runs one interval late in the test windows; aligning it changes no family's reward by more than \auClock{}. The learners are trained with forecasts for days on which the forecaster was fitted, which are better than those of the test days: the error is \auInTrain\% below persistence on the training days (eMBB/URLLC/mMTC, 25 cells), \auInVal\% on the validation days, \auInWeek\% on the week and \auInHol\% on the holiday window. This works against the learners, not for them. In the random-event window the forecast knows of an outage one interval before it begins, as if it were announced, while all other events are seen late. The assumption is the same for all controllers; without it no reward changes by more than \auOutage{} and the order stays.
+
+\textbf{The packet-level table.} At most \auFilled\% of the decisions of a slice are scored with a cell that was filled in because its load was too high to simulate. Between \auBelow\% lie below the lowest simulated load, where the delay is flat and the value at that load is used.
+
+\textbf{Neighbouring blocks.} The \pcTiles{} unseen blocks touch each other, and tests over blocks treat them as independent. Table~\ref{tab:audit} repeats the main comparisons with the blocks merged into the \auUnits{} separate squares of 10$\times$10 cells that they form, for which the smallest possible $p$-value is \auSmallestP. On the original network the difference between MAPPO and the stochastic MPC is hardly correlated between neighbours; the gains of the corrected twins come from the loaded blocks, which lie together, and are strongly correlated. Of the \auSig{} comparisons of this kind that are significant at 5\% over blocks (without correction for multiple tests, and including those not listed), \auStill{} remain so over squares. The effects on the week hold, except under bursts with 24 points, which misses narrowly. On the light holiday traffic only the long slots are beyond doubt.
+
+\begin{table*}[t]
+\caption{The Main Packet-Level Comparisons With Neighbouring Blocks Merged}
+\label{tab:audit}
+\centering
+\footnotesize
+\begin{tabular}{llccccc}
+\toprule
+\textbf{Comparison} & \textbf{Network, window} & \textbf{Difference} & \textbf{$p$, \pcTiles{} blocks} & \textbf{$p$, \auUnits{} squares} & \textbf{Same sign} & \textbf{Correlation} \\
+\midrule
+\tabinput{../technical/generated/tab_audit.tex}
+\bottomrule
+\end{tabular}
+\\[2pt]
+\footnotesize Wilcoxon signed-rank tests. Same sign: squares whose difference has the sign of the mean. Correlation: between the differences of adjacent blocks. The last eight rows use the learner that corrects the twin from its own operation.
+\end{table*}
+
+
+\section{Further Limits}
+\label{sec:limits}
+
+\textbf{Packet-level network.} The surfaces describe one partition at a time under hard slicing, with static users in good coverage; there is no mobility, and interference enters only as a loss of capacity. They are independent models of the network, not the network. Between their simulated points they interpolate, which we checked with new seeds on partitions that three controllers had actually chosen. For \ckAllN{} decisions drawn at random the table's verdict was right every time, but none was a hard case: the delay never exceeded \ckTop\% of its target. For \ceN{} decisions within 10\% of the table's limit it was right in \ceAgree\%, against \ceSingle\% for a single simulator run, and so missed the mark we had set beforehand (at most five points behind). It errs mostly by being too strict just above the limit, for URLLC in \ceUAbove{} cases. Only \ceEBand\%, \ceUBand\% and \ceMBand\% of the eMBB, URLLC and mMTC decisions are that close, so the errors are worth about \ceWorth{} of reward. Packet-level differences of that size or smaller should not be interpreted. The corrected twin of Section~\ref{sec:correct} is fitted to points of the same surface that then judges it. That is the intended use, measuring the network one is going to control, but the two-parameter family was chosen by authors who had seen the surface, and the experiment was planned after the ensembles had failed on the training block, though before any of its own scores were seen. The three networks of Section~\ref{sec:others} answer this objection for bursts, slot length and scheduler. They do not answer it for another simulator or a live network, whose measurements would be noisy and would drift; the poor value of old measurements suggests that drift matters. Section~\ref{sec:self} adds noise, abrupt changes and drift, but its verdicts still come from the surfaces that score the controller, the delay of every slice is assumed to be observed in every interval, and the drift is an interpolation between two simulated networks. There, too, the plan was public but the authors chose the networks, and the learner was trained on all three networks rather than the one that was planned, a change made before any score was known.
+
+\textbf{Baselines.} The rules, the MPC and the learners were tuned or selected on the same training and validation days, but not with the same compute: the rich rule and the MPC are grid or coordinate searches of tens of configurations, the learners thousands of episodes each; quadrupling MAPPO's budget changes its week reward by less than 0.001 (Table~\ref{tab:distill}). The stochastic MPC's scenarios are calibrated on four ordinary days and treat the three slices' errors as comonotone; scenarios that also cover capacity events, or a probabilistic forecaster in place of empirical residual quantiles, could close more of the gap to the optimisation bound. The constrained learner of Section~\ref{sec:safe} constrains the average URLLC violation, as MAPPO-Lagrangian does \cite{zangooei2024cmars}; constraints on its tail were not trained. The central agent is a weak design and is reported only to show the failure of naive centralisation.
+
+\textbf{Forecaster.} The forecaster is compared with seasonal, linear, tree, STID, Graph WaveNet, PatchTST and iTransformer baselines over three seeds at horizons of one to six steps, and Graph WaveNet is the most accurate. Every baseline uses its authors' architecture at a common size and training budget, without a separate hyperparameter search, so larger transformers might do better; the foundation models for time series were not tried. The ablated variants are single runs. Absolute errors depend on the Mbps mapping, so the reductions relative to persistence are the comparable quantity.
+
+
+\bibliographystyle{IEEEtran}
+\bibliography{../technical/references}
+
+\end{document}

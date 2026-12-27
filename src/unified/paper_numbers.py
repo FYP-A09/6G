@@ -195,6 +195,7 @@ def robust_section():
         for b, B in (("mappo", "Mappo"), ("mappo_ft", "Ft"), ("smpc", "Smpc")):
             v = me["comparisons"][w][f"cal-{b}"]
             mac += macro(f"rmCalVs{B}{wk}", sg(v["mean"])) + macro(f"rmCalVs{B}{wk}Tiles", f"{v['blocks_above']}/{v['blocks']}") + macro(f"rmCalVs{B}{wk}P", pv(v["p"]))
+        mac += macro(f"rmCalVsAct{wk}Abs", f"{abs(me['comparisons'][w]['cal-smpc_act:24']['mean']):.4f}") + macro(f"rmActVsMappo{wk}Abs", f"{abs(me['comparisons'][w]['smpc_act:24-mappo']['mean']):.4f}")
         num = {"0": "Zero", "6": "Six", "12": "Twelve", "24": "TwentyFour", "48": "FortyEight", "all": "All"}
         for g, x in me["summary"][w].items():
             fam, _, k = g.partition(":")
