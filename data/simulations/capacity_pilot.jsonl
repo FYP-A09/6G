@@ -1,0 +1,12 @@
+{"cls": "embb", "n": 10, "seed": 1, "sim_s": 2, "r": {"offered_mbps": 40.0, "received_mbps": 22.42, "packets": 4204, "p50_ms": 220.618, "p95_ms": 407.619, "p99_ms": 438.346, "mean_ms": 226.486}}
+{"cls": "embb", "n": 10, "seed": 4, "sim_s": 2, "r": {"offered_mbps": 40.0, "received_mbps": 22.42, "packets": 4203, "p50_ms": 212.888, "p95_ms": 377.582, "p99_ms": 403.396, "mean_ms": 221.209}}
+{"cls": "embb", "n": 10, "seed": 5, "sim_s": 2, "r": {"offered_mbps": 40.0, "received_mbps": 22.42, "packets": 4204, "p50_ms": 193.806, "p95_ms": 371.167, "p99_ms": 404.414, "mean_ms": 199.758}}
+{"cls": "embb", "n": 10, "seed": 3, "sim_s": 2, "r": {"offered_mbps": 40.0, "received_mbps": 22.42, "packets": 4204, "p50_ms": 220.696, "p95_ms": 402.185, "p99_ms": 467.983, "mean_ms": 230.179}}
+{"cls": "embb", "n": 10, "seed": 2, "sim_s": 2, "r": {"offered_mbps": 40.0, "received_mbps": 22.34, "packets": 4188, "p50_ms": 238.103, "p95_ms": 399.858, "p99_ms": 519.961, "mean_ms": 242.485}}
+{"cls": "embb", "n": 10, "seed": 0, "sim_s": 2, "r": {"offered_mbps": 40.0, "received_mbps": 22.43, "packets": 4205, "p50_ms": 213.709, "p95_ms": 385.135, "p99_ms": 420.405, "mean_ms": 215.137}}
+{"cls": "embb", "n": 51, "seed": 5, "sim_s": 2, "r": {"offered_mbps": 160.0, "received_mbps": 114.47, "packets": 21463, "p50_ms": 54.906, "p95_ms": 855.664, "p99_ms": 873.795, "mean_ms": 209.667}}
+{"cls": "embb", "n": 51, "seed": 3, "sim_s": 2, "r": {"offered_mbps": 160.0, "received_mbps": 114.53, "packets": 21475, "p50_ms": 99.557, "p95_ms": 471.444, "p99_ms": 859.584, "mean_ms": 176.792}}
+{"cls": "embb", "n": 51, "seed": 2, "sim_s": 2, "r": {"offered_mbps": 160.0, "received_mbps": 114.76, "packets": 21518, "p50_ms": 138.652, "p95_ms": 841.422, "p99_ms": 861.215, "mean_ms": 236.883}}
+{"cls": "embb", "n": 51, "seed": 0, "sim_s": 2, "r": {"offered_mbps": 160.0, "received_mbps": 114.77, "packets": 21520, "p50_ms": 108.855, "p95_ms": 386.364, "p99_ms": 1003.195, "mean_ms": 141.505}}
+{"cls": "embb", "n": 51, "seed": 4, "sim_s": 2, "r": {"offered_mbps": 160.0, "received_mbps": 114.34, "packets": 21438, "p50_ms": 28.056, "p95_ms": 693.763, "p99_ms": 703.861, "mean_ms": 192.581}}
+{"cls": "embb", "n": 51, "seed": 1, "sim_s": 2, "r": {"offered_mbps": 160.0, "received_mbps": 113.51, "packets": 21284, "p50_ms": 111.632, "p95_ms": 739.61, "p99_ms": 859.842, "mean_ms": 185.693}}

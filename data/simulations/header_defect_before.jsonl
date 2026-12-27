@@ -1,0 +1,8 @@
+{"cls": "embb", "n": 8, "seed": 0, "sim_s": 6, "r": {"offered_mbps": 2.6916, "received_mbps": 2.76, "packets": 1896, "p50_ms": 8.595, "p95_ms": 78.325, "p99_ms": 123.909, "mean_ms": 20.399}}
+{"cls": "embb", "n": 1, "seed": 0, "sim_s": 20, "r": {"offered_mbps": 0.3365, "received_mbps": 0.07, "packets": 164, "p50_ms": 172.52, "p95_ms": 605.957, "p99_ms": 962.578, "mean_ms": 226.857}}
+{"cls": "urllc", "n": 2, "seed": 0, "sim_s": 5, "r": {"offered_mbps": 1.3458, "received_mbps": 1.37, "packets": 3851, "p50_ms": 10.289, "p95_ms": 36.844, "p99_ms": 54.383, "mean_ms": 13.862}}
+{"cls": "embb", "n": 20, "seed": 0, "sim_s": 3, "r": {"offered_mbps": 20.187, "received_mbps": 19.96, "packets": 6236, "p50_ms": 5.066, "p95_ms": 14.188, "p99_ms": 20.333, "mean_ms": 6.292}}
+{"cls": "mmtc", "n": 1, "seed": 0, "sim_s": 6, "r": {"offered_mbps": 0.673, "received_mbps": 0.69, "packets": 4737, "p50_ms": 8.389, "p95_ms": 86.333, "p99_ms": 136.328, "mean_ms": 23.036}}
+{"cls": "urllc", "n": 11, "seed": 0, "sim_s": 3, "r": {"offered_mbps": 7.4, "received_mbps": 7.51, "packets": 11730, "p50_ms": 3.715, "p95_ms": 8.56, "p99_ms": 12.037, "mean_ms": 4.38}}
+{"cls": "mmtc", "n": 6, "seed": 0, "sim_s": 5, "r": {"offered_mbps": 2.0, "received_mbps": 2.04, "packets": 11468, "p50_ms": 2.259, "p95_ms": 2.497, "p99_ms": 19.686, "mean_ms": 2.779}}
+{"cls": "embb", "n": 51, "seed": 0, "sim_s": 2, "r": {"offered_mbps": 51.5, "received_mbps": 51.01, "packets": 9564, "p50_ms": 3.346, "p95_ms": 6.993, "p99_ms": 9.446, "mean_ms": 3.825}}
