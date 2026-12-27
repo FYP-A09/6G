@@ -68,7 +68,7 @@ def rollout(env, propose, days, offset, q=None):
                 dh = env.forecast[env.t].astype(float)
                 dt = env.demand[env.t + 1].astype(float)
                 g_hat = predicted_reward(env, cand, dh) - predicted_reward(env, fb, dh)
-                rc, rf = predicted_reward(env, cand, dt), predicted_reward(env, fb, dt)
+                rc, rf = predicted_reward(env, cand, dt, truth=True), predicted_reward(env, fb, dt, truth=True)
                 g = rc - rf
                 resid.append(g - g_hat)
                 ok = g_hat + (q if isinstance(q, float) else 0.0) >= 0

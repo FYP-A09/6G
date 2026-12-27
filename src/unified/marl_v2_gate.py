@@ -32,11 +32,14 @@ TUNED = (0.65, 0.4, 0.4)
 MARGIN = 0.0
 
 
-def predicted_reward(env, action, demand_hat):
+def predicted_reward(env, action, demand_hat, truth=False):
+    """Reward of `action` for the next interval if the demand is `demand_hat`. A decision uses the capacity that is known when it is
+    made, as every controller does; truth=True uses the capacity the next interval will really have, to judge a decision afterwards.
+    The two differ only in the interval in which a fault or an interference event starts or ends."""
     cfg = env.cfg
     a = np.clip(np.asarray(action, float), 0, None)
     a = a / np.maximum(a.sum(axis=1, keepdims=True), 1e-9)
-    cap = env.capacity_at(env.t + 1)
+    cap = env.capacity_at(env.t + int(truth))
     q = qos(demand_hat, a[:, :3] * cap[:, None], cfg)
     sla = (q["sla_ok"] * np.array(cfg.slice_weight)).sum(axis=1)
     total = demand_hat.sum(axis=1)

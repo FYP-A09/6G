@@ -562,12 +562,12 @@ def _gate_job(job):
     px = PacketEnv.px or PacketQoS()
     PacketEnv.px = px
 
-    def value(env, a, d, packet):
-        cap, keep = env.capacity_at(env.t + 1), g.qos
+    def value(env, a, d, packet, truth=False):
+        cap, keep = env.capacity_at(env.t + int(truth)), g.qos
         if packet:
             g.qos = lambda dd, alloc, cfg, rng=None: px(dd, alloc, cap, cfg)
         try:
-            return g.predicted_reward(env, a, d)
+            return g.predicted_reward(env, a, d, truth)
         finally:
             g.qos = keep
     for w in ("week", "holiday"):
@@ -584,7 +584,7 @@ def _gate_job(job):
                 b = fb(env, obs)
                 f, d = env.forecast[env.t].astype(float), env.demand[env.t + 1].astype(float)
                 ok = value(env, a, f, model == "packet") >= value(env, b, f, model == "packet")
-                good = value(env, a, d, True) >= value(env, b, d, True)
+                good = value(env, a, d, True, True) >= value(env, b, d, True, True)
                 app += ok.sum(); fa += (ok & ~good).sum(); fr += (~ok & good).sum(); tot += len(ok)
                 obs, r, _, done, _ = env.step(np.where(ok[:, None], a, b))
                 rew.append(r.mean())

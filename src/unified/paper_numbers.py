@@ -488,6 +488,27 @@ def alarm_section():
     return mac
 
 
+def audit_section():
+    """Macros and table for audit_checks.py: how much each known imperfection of the evaluation moves the results."""
+    A = J("audit_checks.json")
+    C, S, pc = A["clusters"], A["surface"], lambda x: "/".join(f"{100 * v:.0f}" for v in x)
+    mac = macro("auUnits", C["units"]) + macro("auSig", C["significant_by_block"]) + macro("auStill", C["still_significant"]) + macro("auLost", len(C["lost"])) \
+        + macro("auSmallestP", f"{C['smallest_possible_p']:.3f}") + macro("auCorr", f"{max(v['neighbour_correlation'] for v in C['tests'].values()):.2f}")
+    mac += macro("auClock", f"{max(A['clock'][w]['largest_change'] for w in ('week', 'holiday')):.4f}") + macro("auOutage", f"{A['outage']['largest_change']:.4f}") + macro("auGate", f"{A['gate']['largest_change']:.4f}")
+    mac += "".join(macro(f"auIn{k}", pc(A["insample"][q])) for k, q in (("Train", "training_days"), ("Val", "validation"), ("Week", "week"), ("Hol", "holiday")))
+    mac += macro("auFilled", f"{100 * S['largest_filled']:.1f}") + macro("auBelow", f"{100 * min(v['below_lowest_load'] for q in ('smpc', 'mappo') for v in S[q].values()):.0f} to {100 * max(v['below_lowest_load'] for q in ('smpc', 'mappo') for v in S[q].values()):.0f}")
+    net, win = {"base": "Original", "burst": "Bursty", "slot": "1~ms slots", "maxci": "Max-C/I"}, {"week": "week", "holiday": "holiday"}
+    lab = {"mappo": "MAPPO", "smpc": "stochastic MPC", "mpc": "MPC", "smpc_informed": "informed MPC", "rule_retuned": "re-tuned rule", "mappo_ft": "fine-tuned MAPPO", "act:24": "24 chosen points", "careful": "self-correcting twin"}
+    pv, rows = lambda p: "$<$0.001" if p < 0.001 else f"{p:.3f}", []
+    for k in ("base|week|mappo-mpc", "base|week|mappo-smpc", "base|week|mappo-rule_retuned", "base|holiday|mappo-smpc") + tuple(f"{n}|{w}|{g}-smpc" for g in ("act:24", "careful") for w in ("week", "holiday") for n in net):
+        v = C["tests"][k]
+        n, w, q = k.split("|")
+        a, b = q.rsplit("-", 1)
+        rows.append(f"{lab[a][0].upper() + lab[a][1:]} $-$ {'plain twin' if a in ('act:24', 'careful') else lab[b]} & {net[n]}, {win[w]} & ${v['mean']:+.4f}$ & {pv(v['blocks_p'])} & {pv(v['squares_p'])} & {v['squares_same_sign']}/{C['units']} & ${v['neighbour_correlation']:.2f}$ \\\\")
+    (OUT / "tab_audit.tex").write_text("\n".join(rows) + "\n", encoding="utf-8")
+    return mac
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     FIG.mkdir(parents=True, exist_ok=True)
@@ -800,9 +821,9 @@ def main():
             W, S = wkey[wn], cc["summary"][wn]
             for r, R in (("city_10000", "City"), ("centre_900", "Centre"), ("outer_9100", "Outer"), ("block_25", "Block")):
                 for k, K in (("equal", "Equal"), ("rule_tuned", "Tuned"), ("mpc", "Mpc")):
-                    mac += macro(f"cc{K}{R}{W}", F3(S[r][k]))
+                    mac += macro(f"cc{K}{R}{W}", F3(S[r][k])) + macro(f"cc{K}{R}{W}Four", F4(S[r][k]))
                 for fam, K in (("ippo", "Ippo"), ("mappo", "Mappo")):
-                    mac += macro(f"cc{K}{R}{W}", F3(S[r][fam]["mean"]))
+                    mac += macro(f"cc{K}{R}{W}", F3(S[r][fam]["mean"])) + macro(f"cc{K}{R}{W}Four", F4(S[r][fam]["mean"]))
                     g = S[r][f"{fam}_gain_over_best_rule"]
                     mac += macro(f"cc{K}Gain{R}{W}", f"{g['mean']:+.4f}") + macro(f"cc{K}Pos{R}{W}", f"{g['seeds_positive']}/{g['seeds']}")
                     mac += macro(f"cc{K}Rule{R}{W}", clab[g["best_rule"]].lower())
@@ -843,7 +864,7 @@ def main():
                 if f"{fam}_vs_best" not in S:
                     continue
                 g = S[f"{fam}_vs_best"]
-                mac += macro(f"wi{S2}{V2}{K}Gain", f"{g['gain']:+.3f}") + macro(f"wi{S2}{V2}{K}Pos", f"{g['seeds_positive']}/{g['seeds']}")
+                mac += macro(f"wi{S2}{V2}{K}Gain", f"{g['gain']:+.3f}") + macro(f"wi{S2}{V2}{K}GainAbs", f"{abs(g['gain']):.3f}") + macro(f"wi{S2}{V2}{K}Pos", f"{g['seeds_positive']}/{g['seeds']}")
 
     # ---------------- capacity-aware, event-trained actors (marl_v2_events.json) ----------------
     if (REP / "marl_v2_events.json").exists():
@@ -1203,8 +1224,8 @@ def main():
                     mac += macro(f"cbc{G}{W}{K}AboveMpc", f"{x['seeds_above_smpc']}/{x['seeds']}") + macro(f"cbc{G}{W}{K}AboveMappo", f"{x['seeds_above_mappo_mean']}/{x['seeds']}")
     if (REP / "whatif_combined.json").exists():
         wc = J("whatif_combined.json")["results"]
-        evs = [("flash", "reactive", "Flash crowd, reactive", "FlRe"), ("flash", "informed", "Flash crowd, informed", "FlIn"), ("outage", "reactive", "Site outage, reactive", "OuRe"),
-               ("outage", "informed", "Site outage, informed", "OuIn"), ("degrade", "reactive", "Capacity loss", "De"), ("interfere", "reactive", "Interference spike", "If")]
+        evs = [("flash", "reactive", "Flash crowd, unplanned", "FlRe"), ("flash", "informed", "Flash crowd, planned", "FlIn"), ("outage", "reactive", "Site outage, unplanned", "OuRe"),
+               ("outage", "informed", "Site outage, planned", "OuIn"), ("degrade", "reactive", "Capacity loss", "De"), ("interfere", "reactive", "Interference spike", "If")]
         fams = [("rule_tuned", "Tuned"), ("mpc", "Mpc"), ("smpc", "Smpc"), ("mappo", "Mappo"), ("resmappo", "Res"), ("mixft", "Mix"), ("oneres", "OneRes"), ("onedir", "OneDir"), ("one", "One"), ("onegate", "Gate")]
         rows = []
         for ev, va, label, E_ in evs:
@@ -1279,7 +1300,7 @@ def main():
     mac += macro("simuKnee", f"{100 * sw['knee_header_fix']:.0f}")          # the sweep repeated on the corrected simulator build
     mac += macro("surrKnee", f"{100 * sw['knee_p95_doubles_at_utilisation']['surrogate']:.0f}")
     mac += macro("simuRho", f"{sw['spearman_header_fix']:.2f}")
-    mac += packet_section() + robust_section() + other_section() + self_section() + alarm_section()
+    mac += packet_section() + robust_section() + other_section() + self_section() + alarm_section() + audit_section()
     (OUT / "numbers.tex").write_text("% generated by src/unified/paper_numbers.py -- do not edit\n" + mac, encoding="utf-8")
     survey = ROOT / "papers" / "survey" / "generated"
     survey.mkdir(parents=True, exist_ok=True)

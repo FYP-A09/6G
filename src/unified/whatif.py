@@ -134,7 +134,8 @@ def taught(mu):
     return out + [(n.replace("one_", "onegate_"), gated(p)) for n, p in out if n.startswith("one_")]
 
 
-def main(mode="all"):
+def main(mode="all", only=()):
+    """The rehearsals; `only` (name prefixes) rescores those controllers and keeps the others from the existing report."""
     torch.set_num_threads(8)
     torch.set_flush_denormal(True)
     t_start = time.time()
@@ -233,6 +234,9 @@ def main(mode="all"):
            "affected_cells": {k: len(v) for k, v in affected.items()}, "windows": windows, "results": {}}
     demo, nominal = {}, {}
     name_out = "whatif.json" if mode == "all" else "whatif_combined.json"
+    old = json.loads((REP / name_out).read_text(encoding="utf-8")) if only else None
+    if only and mode == "all":
+        demo = dict(np.load(CK / "whatif_demo.npz"))
     nom = UnifiedSlicingEnv(np.ascontiguousarray(D[base - t0:base - t0 + L][:, CELLS]), NB, ModelConfig(),
                             episode_len=DAY, forecast=np.ascontiguousarray(F_nom))
     for which in ("flash", "outage", "degrade", "interfere"):
@@ -241,7 +245,7 @@ def main(mode="all"):
         for variant, F in fcs.items():
             env = UnifiedSlicingEnv(dem, NB, ModelConfig(), episode_len=DAY, forecast=F,
                                     capacity_factor=cap, coupling_factor=cpl)
-            res = {}
+            res = old["results"][which][variant]["per_controller"] if only else {}
             learned = [(n, p) for n, p, _ in learners(env)]
             learned += [(n.replace("mappo_", "mappogate_"), gated(p)) for n, p in learned if n.startswith("mappo_")]
             for f in sorted(CK.glob("marl_v2_events_*.pt")):           # capacity-aware / event-trained actors
@@ -260,9 +264,11 @@ def main(mode="all"):
                 def make(mu):
                     return [("smpc", smpc.pooled_policy(sc["params"], np.array(sc["pooled_quantiles"]), mu, base))] + taught(mu)
                 todo = base_ctrls[2:] + [x for x in learned if x[0].startswith("mappo_")] + make(trailing(F))
-                for name, pol in base_ctrls[2:] + make(trailing(F_nom)) if not nominal else []:
+                for name, pol in [x for x in base_ctrls[2:] + make(trailing(F_nom)) if not only or x[0].startswith(only)] if not nominal else []:
                     nominal[name] = run_day(nom, pol, 1)         # the ordinary day, with its own trailing mean
             for name, pol in todo:
+                if only and not name.startswith(only):
+                    continue
                 a = time.time()
                 R, OK = run_day(env, pol, 1)
                 if name not in nominal:
@@ -299,4 +305,4 @@ def main(mode="all"):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1] if len(sys.argv) > 1 else "all")
+    main(sys.argv[1] if len(sys.argv) > 1 else "all", tuple(sys.argv[2:]))

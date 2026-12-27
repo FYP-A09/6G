@@ -189,7 +189,7 @@ every number is in `reports/unified/` (`paper_stats.json` for the 25-cell compar
   a *residual* actor multiplies the tuned rule's split by softmax(z) (zero-initialised, so it starts at the rule);
   a *constrained* actor is Lagrangian MAPPO with a 99.5% URLLC target (dual ascent on the multiplier). The residual actor,
   trained on ordinary traffic only, matches MAPPO on the held-out week (0.908, URLLC 99.1% vs 92.3% for the tuned rule),
-  is the best controller under random events (0.8994 vs 0.8983 capacity-aware, 0.8932 MAPPO; worst-episode URLLC 98% vs 65%),
+  scores 0.8994 under random events (0.8983 capacity-aware, 0.8932 MAPPO; worst-episode URLLC 98% vs 65%; only the combined actor below does better),
   and in the unseen what-if tests matches or beats the tuned rule everywhere (outage 0.414 vs 0.415 with URLLC 90%;
   capacity loss and interference better on 10/10 seeds). The constrained actor reaches 99.6% URLLC under random events
   but only 68% around the unseen outage. The constraint does protect the tail of its training distribution (worst 10% of
@@ -217,13 +217,13 @@ every number is in `reports/unified/` (`paper_stats.json` for the 25-cell compar
   candidates) for the expected reward over 8 conformal residual scenarios, normalised by the recent traffic level; H, the
   scenario scale and the interference price tuned on validation days. One step: 0.9069 on the week (MAPPO 0.9080, 9/10
   seeds above; the margin MPC 0.8979), 0.9840 on the holiday window (MAPPO 0.9823, 0/10 above), 0.8983 under
-  random events (MAPPO 0.8932, residual actor 0.8994; tail miss 6.2%), and the best controller under both new traffic mixes (6G growth 0.797, massive IoT 0.794). Three steps add
-  nothing (0.9064), and even with perfect information a 4-step plan gains 0.0001 over one step: the horizon does not
+  random events (MAPPO 0.8932, residual actor 0.8994; tail miss 6.2%), and far ahead of the learners trained on ordinary traffic under both new mixes (6G growth 0.797, massive IoT 0.794). Three steps add
+  nothing (0.9064), and even with perfect information a 4-step plan gains less than 0.0001 over one step: the horizon does not
   matter for this reward, the uncertainty treatment does.
   City-wide, zero-shot (quantiles pooled over the 25 training cells): 0.9948 on the week (MPC 0.9944, MAPPO 0.9939, all
   10 seeds below), 0.9560 in the loaded centre (residual actor 0.9561), at about 8x the MPC's computation (14 CPU-hours).
 - **Distilling the stochastic MPC into the actor** (`smpc_distill.py`, `smpc_distill.json`, `smpc_distill_city.json`, 10 seeds):
-  DAgger on the MPC's splits, then 4,000 MAPPO episodes on the reward. The best controller of the week: 0.9091 (MAPPO 0.9080,
+  DAgger on the MPC's splits, then 4,000 MAPPO episodes on the reward. No controller scores higher on the week: 0.9091 (MAPPO 0.9080,
   teacher 0.9069; above MAPPO on 7/7 days, worst seed 0.9087 above MAPPO's best 0.9084), at an actor's cost instead of 59 ms
   per decision. The teacher makes the difference: MAPPO with the same extra input (recent traffic level) but no teacher scores
   0.9077. Only part of the teacher's robustness is inherited (6G growth 0.764 vs 0.797, massive IoT 0.715 vs 0.794), and the

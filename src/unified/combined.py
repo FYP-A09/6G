@@ -190,7 +190,8 @@ def files():
     return [(*f.stem.split("_")[1:], f) for v in VARIANTS for f in sorted(CK.glob(f"combined_{v}_[0-9]*.pt"))]
 
 
-def report():
+def report(only=()):
+    """Score every actor; `only` rescores the named variants and keeps the others from combined.json."""
     from scipy import stats
 
     from unified.marl_v2_safe import cvar
@@ -204,9 +205,11 @@ def report():
     for name in ("growth_6g", "massive_iot"):
         Ds, Fs = scaled(D, F, SCENARIOS[name])
         wins[name] = (plain_env(Ds, Fs, a, 52 * DAY), a, 7, smpc.trailing_mean(Fs))
-    runs = {}
+    runs = json.loads((REP / "combined.json").read_text(encoding="utf-8"))["runs"] if only else {}
     jobs = [(v, s, f, "actor") for v, s, f in files()] + [("onegate", s, f, "actor") for v, s, f in files() if v == "one"] + [("onebc", s, f, "cloned") for v, s, f in files() if v == "one"]
     for v, s, f, key in jobs:
+        if only and v not in only:
+            continue
         pol0, residual, ck = load(f, key)
         r = {"val": ck["val"]}
         for w, (env, base, n, mu) in wins.items():
@@ -251,4 +254,4 @@ def city():
 
 
 if __name__ == "__main__":
-    {"train": lambda: train(sys.argv[2], int(sys.argv[3])), "report": report, "city": city}[sys.argv[1]]()
+    {"train": lambda: train(sys.argv[2], int(sys.argv[3])), "report": lambda: report(tuple(sys.argv[2:])), "city": city}[sys.argv[1]]()

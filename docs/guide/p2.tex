@@ -200,7 +200,7 @@ Stochastic MPC & \smSOneGr & \smSOneIot \\
 \textbf{Meaning.} A learner is only as good as the traffic it has seen. The optimiser solves each case anew and stays strong. Learning from the optimiser works, but its robustness must be taught too: imitation on ordinary days keeps \mxKeptPlainIot\% of its advantage under massive IoT, imitation on random mixes \mxKeptMixIot\%.
 
 \section{One actor with every remedy}\label{sec:combined}
-The combined actor is a residual on the rule, taught by the stochastic MPC, on random mixes and random events. On the twin it is the best controller we have: \cbOneWeek{} on the week and \cbOneEvents{} under random events, with the lightest tail (the worst tenth of cases miss URLLC in \cbOneCvar\%; plain MAPPO \sfMappoCvar\%). Two warnings came with it. Around the rehearsed outage, heavier than anything in its training, it still fails and needs the gate. And Part III shows that its
+The combined actor is a residual on the rule, taught by the stochastic MPC, on random mixes and random events. On the twin no controller scores higher: \cbOneWeek{} on the week (as the actor taught on ordinary traffic) and \cbOneEvents{} under random events, with the lightest tail (the worst tenth of cases miss URLLC in \cbOneCvar\%; plain MAPPO \sfMappoCvar\%). Two warnings came with it. Around the rehearsed outage, heavier than anything in its training, it still fails and needs the gate. And Part III shows that its
 lead does not survive outside the twin.
 
 \section{The approval gate}\label{sec:gate}
