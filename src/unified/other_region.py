@@ -16,6 +16,7 @@ import gzip
 import hashlib
 import json
 import os
+import ssl
 import sys
 import time
 import urllib.request
@@ -48,9 +49,19 @@ def cache(region):
 
 
 # ---------- download ----------
+def web(url, timeout):
+    """Opens an address; certificates are checked against certifi's list where it is installed, because Python's own can be out of date."""
+    try:
+        import certifi
+        ctx = ssl.create_default_context(cafile=certifi.where())
+    except ImportError:
+        ctx = None
+    return urllib.request.urlopen(url, timeout=timeout, context=ctx)
+
+
 def listing(doi):
     """[{id, name, bytes, md5}] of a Dataverse dataset."""
-    with urllib.request.urlopen(f"{SERVER}/api/datasets/:persistentId/?persistentId={doi}", timeout=60) as r:
+    with web(f"{SERVER}/api/datasets/:persistentId/?persistentId={doi}", timeout=60) as r:
         files = json.load(r)["data"]["latestVersion"]["files"]
     return [{"id": f["dataFile"]["id"], "name": f["dataFile"]["filename"], "bytes": f["dataFile"]["filesize"], "md5": f["dataFile"]["md5"]} for f in files]
 
@@ -58,7 +69,7 @@ def listing(doi):
 def download(entry, path):
     """Stores the file gzipped (the disk is small) and returns its text; the MD5 sum is that of the original bytes."""
     if not path.exists():
-        with urllib.request.urlopen(f"{SERVER}/api/access/datafile/{entry['id']}", timeout=120) as r:
+        with web(f"{SERVER}/api/access/datafile/{entry['id']}", timeout=120) as r:
             raw = r.read()
         if hashlib.md5(raw).hexdigest() != entry["md5"]:
             raise OSError(f"{entry['name']}: MD5 sum differs")
